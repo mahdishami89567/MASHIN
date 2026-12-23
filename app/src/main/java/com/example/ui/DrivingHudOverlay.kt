@@ -1,0 +1,765 @@
+package com.example.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.GameEngineViewModel
+import com.example.ModeResultState
+import com.example.data.ControlType
+import com.example.data.GameMode
+import com.example.data.GameSettings
+import com.example.data.GearboxMode
+import com.example.data.HudTelemetry
+import com.example.engine.CityBuilder
+import com.example.engine.MinimapBuilding
+import com.example.formatToman
+import com.example.ui.theme.AmberGauge
+import com.example.ui.theme.CrimsonRedline
+import com.example.ui.theme.CyanNos
+import com.example.ui.theme.ElevatedGunmetal
+import com.example.ui.theme.EmeraldOk
+import com.example.ui.theme.GlassBorder
+import com.example.ui.theme.GlassPanel
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+fun DrivingHudOverlay(
+    vm: GameEngineViewModel,
+    telemetry: HudTelemetry,
+    settings: GameSettings,
+    activeMode: GameMode,
+    isPaused: Boolean,
+    photoMode: Boolean,
+    modeResult: ModeResultState?,
+    minimapBuildings: List<MinimapBuilding>,
+) {
+    var utilityExpanded by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (photoMode) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = GlassPanel,
+                border = BorderStroke(1.dp, GlassBorder),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(16.dp)
+                    .clickable { vm.togglePhotoMode() }
+                    .testTag("exit_photo_mode"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Default.CameraAlt, contentDescription = "خروج از حالت عکاسی", tint = AmberGauge, modifier = Modifier.size(18.dp))
+                    Text("خروج از عکاسی", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
+                }
+            }
+            return@Box
+        }
+
+        // Top Bar (Minimap on left physical side, Mode score/banner center, Pause/Camera/Utility right)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                // Minimap + FPS
+                Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CityMinimap(telemetry = telemetry, buildings = minimapBuildings)
+                    Surface(shape = RoundedCornerShape(8.dp), color = GlassPanel) {
+                        Text(
+                            text = "${telemetry.fps} FPS • ${telemetry.cameraMode.titleFa}",
+                            style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+
+                // Center Mode Telemetry / Status Banner
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (activeMode != GameMode.FREE_DRIVE) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = GlassPanel,
+                            border = BorderStroke(1.dp, AmberGauge.copy(alpha = 0.45f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "${telemetry.modeTimerSec.toInt()}s",
+                                    style = MaterialTheme.typography.titleMedium.copy(color = CrimsonRedline, fontWeight = FontWeight.Bold),
+                                )
+                                Text(
+                                    text = when (activeMode) {
+                                        GameMode.TIME_TRIAL -> "${telemetry.checkpointsPassed}/${telemetry.checkpointsTotal}"
+                                        GameMode.TRAFFIC -> "سبقت: ${telemetry.nearMissCount}"
+                                        else -> "امتیاز: ${telemetry.modeScore}"
+                                    },
+                                    style = MaterialTheme.typography.titleMedium.copy(color = AmberGauge, fontWeight = FontWeight.Bold),
+                                )
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = telemetry.isDrifting && telemetry.driftScoreActive > 15) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = CrimsonRedline.copy(alpha = 0.85f),
+                        ) {
+                            Text(
+                                text = "دریفت +${telemetry.driftScoreActive}  (x${telemetry.driftCombo})",
+                                style = MaterialTheme.typography.titleMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+
+                    if (telemetry.statusBannerFa != null) {
+                        Surface(shape = RoundedCornerShape(10.dp), color = GlassPanel, border = BorderStroke(1.dp, CyanNos.copy(alpha = 0.5f))) {
+                            Text(
+                                text = telemetry.statusBannerFa,
+                                style = MaterialTheme.typography.labelLarge.copy(color = CyanNos, fontWeight = FontWeight.SemiBold),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    if (telemetry.nearGasStation) {
+                        Surface(shape = RoundedCornerShape(10.dp), color = EmeraldOk.copy(alpha = 0.88f)) {
+                            Text(
+                                text = "پمپ بنزین: برای سوخت‌گیری و تعمیر توقف کنید",
+                                style = MaterialTheme.typography.labelMedium.copy(color = Color.Black, fontWeight = FontWeight.Bold),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+
+                // Right Top Controls: Camera, Reset, Utility Drawer, Pause
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HudIconButton(Icons.Default.Videocam, "تغییر دوربین", testTag = "camera_cycle_button") { vm.cycleCamera() }
+                        HudIconButton(Icons.Default.Refresh, "برگشت به جاده", testTag = "reset_road_button") { vm.resetToRoad() }
+                        HudIconButton(
+                            if (utilityExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            "ابزارهای خودرو",
+                            testTag = "utility_toggle_button",
+                        ) { utilityExpanded = !utilityExpanded }
+                        HudIconButton(Icons.Default.Pause, "توقف بازی", testTag = "pause_button") { vm.togglePause() }
+                    }
+
+                    AnimatedVisibility(visible = utilityExpanded) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = GlassPanel,
+                            border = BorderStroke(1.dp, GlassBorder),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                HudSmallChip("چراغ", telemetry.headlightsOn, AmberGauge) { vm.toggleHeadlights() }
+                                HudSmallChip("نور بالا", telemetry.highBeamOn, CyanNos) { vm.toggleHighBeam() }
+                                HudSmallChip("چپ", telemetry.leftSignal, EmeraldOk) { vm.toggleLeftSignal() }
+                                HudSmallChip("راست", telemetry.rightSignal, EmeraldOk) { vm.toggleRightSignal() }
+                                HudSmallChip("فلاشر", telemetry.hazardOn, CrimsonRedline) { vm.toggleHazard() }
+                                IconButton(onClick = { vm.toggleWipers() }) {
+                                    Icon(Icons.Default.WaterDrop, contentDescription = "برف‌پاک‌کن", tint = if (telemetry.wipersOn) CyanNos else TextSecondary)
+                                }
+                                IconButton(onClick = { vm.cycleTimeOfDay() }) {
+                                    Icon(Icons.Default.WbSunny, contentDescription = "تغییر زمان", tint = AmberGauge)
+                                }
+                                IconButton(onClick = { vm.togglePhotoMode() }) {
+                                    Icon(Icons.Default.CameraAlt, contentDescription = "حالت عکاسی", tint = TextPrimary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom Controls & Center Dashboard Cluster (LTR physical layout!)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            val steerBlock: @Composable () -> Unit = {
+                when (settings.controlType) {
+                    ControlType.BUTTONS -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            HoldButton(
+                                label = "",
+                                color = GlassPanel,
+                                borderColor = GlassBorder,
+                                modifier = Modifier.size(78.dp).testTag("steer_left_button"),
+                                onPressChange = { p -> vm.updateInput { it.copy(steerLeft = p) } },
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "پیچ به چپ", tint = TextPrimary, modifier = Modifier.size(44.dp))
+                            }
+                            HoldButton(
+                                label = "",
+                                color = GlassPanel,
+                                borderColor = GlassBorder,
+                                modifier = Modifier.size(78.dp).testTag("steer_right_button"),
+                                onPressChange = { p -> vm.updateInput { it.copy(steerRight = p) } },
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "پیچ به راست", tint = TextPrimary, modifier = Modifier.size(44.dp))
+                            }
+                        }
+                    }
+                    ControlType.STEERING_WHEEL -> {
+                        RotarySteeringWheel(
+                            onSteerChange = { s -> vm.updateInput { it.copy(wheelSteer = s) } },
+                        )
+                    }
+                    ControlType.TILT -> {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = GlassPanel,
+                            border = BorderStroke(1.dp, CyanNos.copy(alpha = 0.5f)),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text("کنترل حرکتی فعال", style = MaterialTheme.typography.labelMedium.copy(color = CyanNos))
+                                Text("گوشی را کج کنید", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
+                            }
+                        }
+                    }
+                }
+            }
+
+            val pedalsBlock: @Composable () -> Unit = {
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Gear shift + Horn + NOS row
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        HoldButton(
+                            label = "بوق",
+                            color = GlassPanel,
+                            borderColor = AmberGauge.copy(alpha = 0.5f),
+                            modifier = Modifier.size(width = 58.dp, height = 48.dp).testTag("horn_button"),
+                            onPressChange = { p -> vm.updateInput { it.copy(horn = p) } },
+                        )
+                        HoldButton(
+                            label = "NOS",
+                            color = CyanNos.copy(alpha = 0.25f),
+                            borderColor = CyanNos,
+                            modifier = Modifier.size(width = 62.dp, height = 48.dp).testTag("nos_button"),
+                            onPressChange = { p -> vm.updateInput { it.copy(nos = p) } },
+                        ) {
+                            Icon(Icons.Default.FlashOn, contentDescription = "نیترو", tint = CyanNos, modifier = Modifier.size(22.dp))
+                        }
+                        if (settings.gearboxMode != GearboxMode.AUTO) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = GlassPanel,
+                                border = BorderStroke(1.dp, GlassBorder),
+                                modifier = Modifier.height(48.dp).clickable { vm.shiftDown() }.testTag("shift_down_button"),
+                            ) {
+                                Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                    Text("دنده −", color = AmberGauge, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = GlassPanel,
+                                border = BorderStroke(1.dp, GlassBorder),
+                                modifier = Modifier.height(48.dp).clickable { vm.shiftUp() }.testTag("shift_up_button"),
+                            ) {
+                                Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                    Text("دنده +", color = EmeraldOk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    // Main Pedals row
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+                        if (settings.gearboxMode == GearboxMode.MANUAL_CLUTCH) {
+                            HoldButton(
+                                label = "کلاچ",
+                                color = ElevatedGunmetal.copy(alpha = 0.85f),
+                                borderColor = TextSecondary,
+                                modifier = Modifier.size(width = 58.dp, height = 84.dp).testTag("clutch_pedal"),
+                                onPressChange = { p -> vm.updateInput { it.copy(clutch = if (p) 1f else 0f) } },
+                            )
+                        }
+                        HoldButton(
+                            label = "دستی",
+                            color = ElevatedGunmetal.copy(alpha = 0.85f),
+                            borderColor = AmberGauge,
+                            modifier = Modifier.size(width = 62.dp, height = 74.dp).testTag("handbrake_button"),
+                            onPressChange = { p -> vm.updateInput { it.copy(handbrake = p) } },
+                        )
+                        HoldButton(
+                            label = "ترمز",
+                            color = CrimsonRedline.copy(alpha = 0.34f),
+                            borderColor = CrimsonRedline,
+                            modifier = Modifier.size(width = 76.dp, height = 96.dp).testTag("brake_pedal"),
+                            onPressChange = { p -> vm.updateInput { it.copy(brake = if (p) 1f else 0f) } },
+                        )
+                        HoldButton(
+                            label = "گاز",
+                            color = EmeraldOk.copy(alpha = 0.32f),
+                            borderColor = EmeraldOk,
+                            modifier = Modifier.size(width = 86.dp, height = 114.dp).testTag("gas_pedal"),
+                            onPressChange = { p -> vm.updateInput { it.copy(throttle = if (p) 1f else 0f) } },
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                if (settings.flipControls) pedalsBlock() else steerBlock()
+                SpeedometerCluster(telemetry = telemetry, fuelEnabled = settings.fuelEnabled)
+                if (settings.flipControls) steerBlock() else pedalsBlock()
+            }
+        }
+
+        // Pause Modal Dialog
+        if (isPaused) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xAA070A0F))
+                    .clickable(enabled = false) {},
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = GlassPanel,
+                    border = BorderStroke(1.dp, GlassBorder),
+                    modifier = Modifier.width(300.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("بازی متوقف شد", style = MaterialTheme.typography.headlineMedium.copy(color = TextPrimary))
+                        Button(
+                            onClick = { vm.togglePause() },
+                            colors = ButtonDefaults.buttonColors(containerColor = CrimsonRedline),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("ادامه رانندگی", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { vm.repairCar(); vm.togglePause() },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("تعمیر و سوخت‌گیری")
+                        }
+                        OutlinedButton(
+                            onClick = { vm.resetToRoad(); vm.togglePause() },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            Text("برگشت به نقطه شروع")
+                        }
+                        OutlinedButton(
+                            onClick = { vm.returnToGarage() },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("بازگشت به گاراژ")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Mode Result Reward Dialog
+        if (modeResult != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xBB070A0F)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = GlassPanel,
+                    border = BorderStroke(1.dp, AmberGauge.copy(alpha = 0.6f)),
+                    modifier = Modifier.width(320.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("پایان ${modeResult.mode.titleFa}", style = MaterialTheme.typography.headlineMedium.copy(color = AmberGauge))
+                        Text("امتیاز: ${modeResult.score}", style = MaterialTheme.typography.titleLarge.copy(color = TextPrimary))
+                        Text("پاداش: +${formatToman(modeResult.rewardToman)} تومان", style = MaterialTheme.typography.titleMedium.copy(color = EmeraldOk, fontWeight = FontWeight.Bold))
+                        Text("تجربه: +${modeResult.rewardXp} XP", style = MaterialTheme.typography.bodyLarge.copy(color = CyanNos))
+                        Spacer(Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { vm.startDriving(modeResult.mode) },
+                                colors = ButtonDefaults.buttonColors(containerColor = CrimsonRedline),
+                                modifier = Modifier.weight(1f).height(48.dp),
+                            ) {
+                                Text("تکرار", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { vm.returnToGarage() },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                            ) {
+                                Text("گاراژ")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedometerCluster(telemetry: HudTelemetry, fuelEnabled: Boolean) {
+    val gearText = when (telemetry.gear) {
+        -1 -> "R"
+        0 -> "N"
+        else -> "${telemetry.gear}"
+    }
+    val rpmFrac = (telemetry.rpm / telemetry.maxRpm).coerceIn(0f, 1f)
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = GlassPanel,
+        border = BorderStroke(1.dp, GlassBorder),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Circular RPM Arc + Speed
+            Box(modifier = Modifier.size(86.dp), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val stroke = 6.dp.toPx()
+                    drawArc(
+                        color = Color.White.copy(alpha = 0.14f),
+                        startAngle = 135f, sweepAngle = 270f, useCenter = false,
+                        topLeft = Offset(stroke, stroke),
+                        size = Size(size.width - stroke * 2, size.height - stroke * 2),
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                    drawArc(
+                        color = if (rpmFrac > 0.84f) CrimsonRedline else AmberGauge,
+                        startAngle = 135f, sweepAngle = 270f * rpmFrac, useCenter = false,
+                        topLeft = Offset(stroke, stroke),
+                        size = Size(size.width - stroke * 2, size.height - stroke * 2),
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "${telemetry.speedKmh}",
+                        style = MaterialTheme.typography.headlineMedium.copy(color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold),
+                    )
+                    Text("km/h", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(if (telemetry.gear == -1) CrimsonRedline else ElevatedGunmetal),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(gearText, style = MaterialTheme.typography.titleMedium.copy(color = AmberGauge, fontWeight = FontWeight.Bold))
+                }
+                MiniBar("NOS", telemetry.nosPercent, CyanNos)
+                MiniBar("بدنه", telemetry.healthPercent, if (telemetry.healthPercent < 0.4f) CrimsonRedline else EmeraldOk)
+                if (fuelEnabled) {
+                    MiniBar("سوخت", telemetry.fuelPercent, AmberGauge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniBar(label: String, value: Float, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.sp))
+        Box(
+            modifier = Modifier
+                .width(42.dp)
+                .height(5.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Color.White.copy(alpha = 0.14f)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(value.coerceIn(0f, 1f))
+                    .height(5.dp)
+                    .background(color),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding>) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = GlassPanel,
+        border = BorderStroke(1.dp, GlassBorder),
+        modifier = Modifier.size(92.dp),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+            val worldSpan = CityBuilder.WORLD_HALF * 1.65f
+            val cx = size.width * 0.5f; val cy = size.height * 0.5f
+            val scale = size.width / worldSpan
+
+            // Roads overlay (flip X so +X left maps naturally? Keep standard top-down)
+            val roadColor = Color(0xFF475569)
+            val ring = CityBuilder.RING_OFFSET * scale
+            drawLine(roadColor, Offset(cx, 0f), Offset(cx, size.height), 4f)
+            drawLine(roadColor, Offset(0f, cy), Offset(size.width, cy), 4f)
+            drawRect(roadColor, Offset(cx - ring, cy - ring), Size(ring * 2f, ring * 2f), style = Stroke(4f))
+
+            // Buildings
+            for (b in buildings) {
+                val left = cx - b.maxX * scale
+                val top = cy - b.maxZ * scale
+                val w = (b.maxX - b.minX) * scale
+                val h = (b.maxZ - b.minZ) * scale
+                drawRect(Color(0xFF1E293B), Offset(left, top), Size(w, h))
+            }
+
+            // Traffic dots
+            for ((tx, tz) in telemetry.trafficDots) {
+                drawCircle(AmberGauge.copy(alpha = 0.7f), 2.2f, Offset(cx - tx * scale, cy - tz * scale))
+            }
+
+            // Checkpoint beacon
+            if (telemetry.hasCheckpoint) {
+                drawCircle(CyanNos, 5f, Offset(cx - telemetry.checkpointX * scale, cy - telemetry.checkpointZ * scale))
+            }
+
+            // Player directional triangle
+            val px = cx - telemetry.playerX * scale
+            val py = cy - telemetry.playerZ * scale
+            val yawDeg = Math.toDegrees(telemetry.playerYawRad.toDouble()).toFloat()
+            rotate(degrees = -yawDeg, pivot = Offset(px, py)) {
+                val path = Path().apply {
+                    moveTo(px, py - 6f)
+                    lineTo(px - 4.5f, py + 5f)
+                    lineTo(px + 4.5f, py + 5f)
+                    close()
+                }
+                drawPath(path, CrimsonRedline)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RotarySteeringWheel(onSteerChange: (Float) -> Unit) {
+    var angleDeg by remember { mutableFloatStateOf(0f) }
+    Box(
+        modifier = Modifier
+            .size(124.dp)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragEnd = { angleDeg = 0f; onSteerChange(0f) },
+                    onDragCancel = { angleDeg = 0f; onSteerChange(0f) },
+                    onDrag = { change, _ ->
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        val v = change.position - c
+                        val a = (atan2(v.x, -v.y) * 180f / PI.toFloat()).coerceIn(-115f, 115f)
+                        angleDeg = a
+                        // +1 = left, -1 = right
+                        onSteerChange((-a / 90f).coerceIn(-1f, 1f))
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val r = size.minDimension * 0.44f
+            val c = Offset(size.width / 2f, size.height / 2f)
+            rotate(angleDeg, c) {
+                drawCircle(Color(0x99121821), r)
+                drawCircle(Color(0xFFE2E8F0), r, style = Stroke(12.dp.toPx()))
+                // Spokes
+                drawLine(Color(0xFF94A3B8), Offset(c.x - r + 6f, c.y), Offset(c.x + r - 6f, c.y), 7.dp.toPx())
+                drawLine(Color(0xFF94A3B8), c, Offset(c.x, c.y + r - 6f), 7.dp.toPx())
+                // Red racing top stripe
+                drawLine(CrimsonRedline, Offset(c.x, c.y - r - 5f), Offset(c.x, c.y - r + 11f), 6.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(CrimsonRedline, 12.dp.toPx(), c)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HoldButton(
+    label: String,
+    color: Color,
+    borderColor: Color,
+    modifier: Modifier = Modifier,
+    onPressChange: (Boolean) -> Unit,
+    iconContent: (@Composable () -> Unit)? = null,
+) {
+    var pressed by remember { mutableStateOf(false) }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (pressed) borderColor.copy(alpha = 0.65f) else color,
+        border = BorderStroke(if (pressed) 2.dp else 1.2.dp, borderColor),
+        modifier = modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                pressed = true
+                onPressChange(true)
+                waitForUpOrCancellation()
+                pressed = false
+                onPressChange(false)
+            }
+        },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (iconContent != null) iconContent()
+            if (label.isNotEmpty()) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HudIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    Surface(shape = CircleShape, color = GlassPanel, border = BorderStroke(1.dp, GlassBorder)) {
+        IconButton(onClick = onClick, modifier = Modifier.testTag(testTag)) {
+            Icon(icon, contentDescription = contentDescription, tint = TextPrimary)
+        }
+    }
+}
+
+@Composable
+private fun HudSmallChip(label: String, active: Boolean, activeColor: Color, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (active) activeColor.copy(alpha = 0.28f) else Color.Transparent,
+        border = BorderStroke(1.dp, if (active) activeColor else GlassBorder),
+        modifier = Modifier
+            .height(48.dp)
+            .clickable(onClick = onClick),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall.copy(color = if (active) activeColor else TextSecondary, fontWeight = FontWeight.Bold))
+        }
+    }
+}

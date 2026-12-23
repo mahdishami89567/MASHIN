@@ -1,0 +1,6 @@
+{
+  "name": "دنده آخر",
+  "description": "بازی ماشین‌سواری سه‌بعدی ایرانی با فیزیک واقعی، خودروهای ایرانی، تیونینگ، گاراژ سه‌بعدی و شهر ایرانی",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

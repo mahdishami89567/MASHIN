@@ -1,0 +1,256 @@
+package com.example.engine
+
+import android.opengl.GLES20
+
+class LitShaderProgram {
+    val programId: Int
+
+    val uMvp: Int
+    val uModel: Int
+    val uColor: Int
+    val uUseTexture: Int
+    val uTexture: Int
+    val uUseVertexColor: Int
+    val uLightDir: Int
+    val uLightColor: Int
+    val uAmbientColor: Int
+    val uGroundBounceColor: Int
+    val uCameraPos: Int
+    val uSpecularStrength: Int
+    val uShininess: Int
+    val uMetallic: Int
+    val uEmissive: Int
+    val uFogColor: Int
+    val uFogStart: Int
+    val uFogEnd: Int
+    val uAlpha: Int
+    val uHeadlightPos: Int
+    val uHeadlightDir: Int
+    val uHeadlightOn: Int
+    val uWetness: Int
+
+    val aPos: Int
+    val aNormal: Int
+    val aUv: Int
+    val aColor: Int
+
+    init {
+        val vs = """
+            uniform mat4 uMvp;
+            uniform mat4 uModel;
+            attribute vec3 aPos;
+            attribute vec3 aNormal;
+            attribute vec2 aUv;
+            attribute vec3 aColor;
+            varying vec3 vWorldPos;
+            varying vec3 vWorldNormal;
+            varying vec2 vUv;
+            varying vec3 vVertColor;
+            void main() {
+                vec4 worldPos = uModel * vec4(aPos, 1.0);
+                vWorldPos = worldPos.xyz;
+                vWorldNormal = normalize(mat3(uModel) * aNormal);
+                vUv = aUv;
+                vVertColor = aColor;
+                gl_Position = uMvp * vec4(aPos, 1.0);
+            }
+        """.trimIndent()
+
+        val fs = """
+            precision mediump float;
+            uniform vec3 uColor;
+            uniform float uUseTexture;
+            uniform sampler2D uTexture;
+            uniform float uUseVertexColor;
+            uniform vec3 uLightDir;
+            uniform vec3 uLightColor;
+            uniform vec3 uAmbientColor;
+            uniform vec3 uGroundBounceColor;
+            uniform vec3 uCameraPos;
+            uniform float uSpecularStrength;
+            uniform float uShininess;
+            uniform float uMetallic;
+            uniform vec3 uEmissive;
+            uniform vec3 uFogColor;
+            uniform float uFogStart;
+            uniform float uFogEnd;
+            uniform float uAlpha;
+            uniform vec3 uHeadlightPos;
+            uniform vec3 uHeadlightDir;
+            uniform float uHeadlightOn;
+            uniform float uWetness;
+
+            varying vec3 vWorldPos;
+            varying vec3 vWorldNormal;
+            varying vec2 vUv;
+            varying vec3 vVertColor;
+
+            void main() {
+                vec3 N = normalize(vWorldNormal);
+                vec3 V = normalize(uCameraPos - vWorldPos);
+                vec3 L = normalize(uLightDir);
+
+                vec3 baseColor = uColor;
+                if (uUseVertexColor > 0.5) {
+                    baseColor *= vVertColor;
+                }
+                if (uUseTexture > 0.5) {
+                    vec4 texel = texture2D(uTexture, vUv);
+                    baseColor *= texel.rgb;
+                }
+
+                // Hemisphere ambient (sky top + warm asphalt bounce bottom)
+                float hemi = N.y * 0.5 + 0.5;
+                vec3 ambient = mix(uGroundBounceColor, uAmbientColor, hemi) * baseColor;
+
+                // Directional sun/moon diffuse
+                float ndl = max(dot(N, L), 0.0);
+                vec3 diffuse = uLightColor * ndl * baseColor;
+
+                // Blinn-Phong specular + wet road boost
+                vec3 H = normalize(L + V);
+                float effectiveSpec = uSpecularStrength + uWetness * (1.0 - step(0.1, abs(N.x) + abs(N.z))) * 0.55;
+                float effectiveShine = max(uShininess, 4.0);
+                float specPow = pow(max(dot(N, H), 0.0), effectiveShine);
+                vec3 specTint = mix(vec3(1.0), baseColor, uMetallic);
+                vec3 specular = uLightColor * specPow * effectiveSpec * specTint;
+
+                // Fresnel sky rim reflection for glossy/metallic car paint & glass
+                float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+                vec3 rimRefl = mix(uGroundBounceColor, uAmbientColor * 1.4 + uLightColor * 0.35, clamp(reflect(-V, N).y * 0.5 + 0.5, 0.0, 1.0));
+                vec3 envTerm = rimRefl * fresnel * (0.22 + uMetallic * 0.45 + uWetness * 0.15) * step(0.25, uSpecularStrength);
+
+                // Player headlight spot illumination on road & buildings
+                vec3 headlightTerm = vec3(0.0);
+                if (uHeadlightOn > 0.5) {
+                    vec3 toFrag = vWorldPos - uHeadlightPos;
+                    float dist = length(toFrag);
+                    if (dist < 42.0 && dist > 0.2) {
+                        vec3 dirToFrag = toFrag / dist;
+                        float cone = dot(dirToFrag, normalize(uHeadlightDir));
+                        float spot = smoothstep(0.68, 0.94, cone);
+                        float atten = (1.0 - dist / 42.0);
+                        atten = atten * atten;
+                        float hNdl = max(dot(N, -dirToFrag), 0.2);
+                        headlightTerm = baseColor * vec3(1.0, 0.95, 0.82) * spot * atten * hNdl * 2.1;
+                    }
+                }
+
+                vec3 col = ambient + diffuse + specular + envTerm + headlightTerm + uEmissive;
+
+                // Atmospheric distance fog
+                float camDist = length(uCameraPos - vWorldPos);
+                float fogFactor = clamp((camDist - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);
+                col = mix(col, uFogColor, fogFactor * fogFactor * 0.85 + fogFactor * 0.15);
+
+                gl_FragColor = vec4(col, uAlpha);
+            }
+        """.trimIndent()
+
+        programId = compileAndLink(vs, fs)
+        uMvp = GLES20.glGetUniformLocation(programId, "uMvp")
+        uModel = GLES20.glGetUniformLocation(programId, "uModel")
+        uColor = GLES20.glGetUniformLocation(programId, "uColor")
+        uUseTexture = GLES20.glGetUniformLocation(programId, "uUseTexture")
+        uTexture = GLES20.glGetUniformLocation(programId, "uTexture")
+        uUseVertexColor = GLES20.glGetUniformLocation(programId, "uUseVertexColor")
+        uLightDir = GLES20.glGetUniformLocation(programId, "uLightDir")
+        uLightColor = GLES20.glGetUniformLocation(programId, "uLightColor")
+        uAmbientColor = GLES20.glGetUniformLocation(programId, "uAmbientColor")
+        uGroundBounceColor = GLES20.glGetUniformLocation(programId, "uGroundBounceColor")
+        uCameraPos = GLES20.glGetUniformLocation(programId, "uCameraPos")
+        uSpecularStrength = GLES20.glGetUniformLocation(programId, "uSpecularStrength")
+        uShininess = GLES20.glGetUniformLocation(programId, "uShininess")
+        uMetallic = GLES20.glGetUniformLocation(programId, "uMetallic")
+        uEmissive = GLES20.glGetUniformLocation(programId, "uEmissive")
+        uFogColor = GLES20.glGetUniformLocation(programId, "uFogColor")
+        uFogStart = GLES20.glGetUniformLocation(programId, "uFogStart")
+        uFogEnd = GLES20.glGetUniformLocation(programId, "uFogEnd")
+        uAlpha = GLES20.glGetUniformLocation(programId, "uAlpha")
+        uHeadlightPos = GLES20.glGetUniformLocation(programId, "uHeadlightPos")
+        uHeadlightDir = GLES20.glGetUniformLocation(programId, "uHeadlightDir")
+        uHeadlightOn = GLES20.glGetUniformLocation(programId, "uHeadlightOn")
+        uWetness = GLES20.glGetUniformLocation(programId, "uWetness")
+
+        aPos = GLES20.glGetAttribLocation(programId, "aPos")
+        aNormal = GLES20.glGetAttribLocation(programId, "aNormal")
+        aUv = GLES20.glGetAttribLocation(programId, "aUv")
+        aColor = GLES20.glGetAttribLocation(programId, "aColor")
+    }
+}
+
+class UnlitShaderProgram {
+    val programId: Int
+    val uMvp: Int
+    val uColor: Int
+    val uAlpha: Int
+    val aPos: Int
+    val aColor: Int
+
+    init {
+        val vs = """
+            uniform mat4 uMvp;
+            attribute vec3 aPos;
+            attribute vec3 aColor;
+            varying vec3 vColor;
+            void main() {
+                vColor = aColor;
+                gl_Position = uMvp * vec4(aPos, 1.0);
+            }
+        """.trimIndent()
+        val fs = """
+            precision mediump float;
+            uniform vec3 uColor;
+            uniform float uAlpha;
+            varying vec3 vColor;
+            void main() {
+                gl_FragColor = vec4(uColor * vColor, uAlpha);
+            }
+        """.trimIndent()
+        programId = compileAndLink(vs, fs)
+        uMvp = GLES20.glGetUniformLocation(programId, "uMvp")
+        uColor = GLES20.glGetUniformLocation(programId, "uColor")
+        uAlpha = GLES20.glGetUniformLocation(programId, "uAlpha")
+        aPos = GLES20.glGetAttribLocation(programId, "aPos")
+        aColor = GLES20.glGetAttribLocation(programId, "aColor")
+    }
+}
+
+private fun compileAndLink(vsCode: String, fsCode: String): Int {
+    val vs = compileShader(GLES20.GL_VERTEX_SHADER, vsCode)
+    val fs = compileShader(GLES20.GL_FRAGMENT_SHADER, fsCode)
+    val program = GLES20.glCreateProgram()
+    GLES20.glAttachShader(program, vs)
+    GLES20.glAttachShader(program, fs)
+    GLES20.glLinkProgram(program)
+    val linkStatus = IntArray(1)
+    GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linkStatus, 0)
+    if (linkStatus[0] == 0) {
+        val log = GLES20.glGetProgramInfoLog(program)
+        GLES20.glDeleteProgram(program)
+        throw RuntimeException("GL program link failed: $log")
+    }
+    GLES20.glDeleteShader(vs)
+    GLES20.glDeleteShader(fs)
+    return program
+}
+
+private fun compileShader(type: Int, code: String): Int {
+    val shader = GLES20.glCreateShader(type)
+    GLES20.glShaderSource(shader, code)
+    GLES20.glCompileShader(shader)
+    val status = IntArray(1)
+    GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
+    if (status[0] == 0) {
+        val log = GLES20.glGetShaderInfoLog(shader)
+        GLES20.glDeleteShader(shader)
+        throw RuntimeException("GL shader compile failed: $log")
+    }
+    return shader
+}
+
+fun rgbToFloats(rgb: Int): FloatArray = floatArrayOf(
+    ((rgb shr 16) and 0xFF) / 255f,
+    ((rgb shr 8) and 0xFF) / 255f,
+    (rgb and 0xFF) / 255f,
+)

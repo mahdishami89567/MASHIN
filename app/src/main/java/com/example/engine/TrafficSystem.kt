@@ -1,0 +1,142 @@
+package com.example.engine
+
+import com.example.data.GameSettings
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.random.Random
+
+class TrafficCar(
+    var x: Float,
+    var z: Float,
+    var yawRad: Float,
+    var speed: Float,
+    val targetSpeed: Float,
+    val colorRgb: Int,
+    val length: Float,
+    val width: Float,
+    val isTaxi: Boolean,
+    var axisX: Boolean,
+    var dirSign: Float,
+    var laneCoord: Float,
+    var nearMissCooldown: Float = 0f,
+)
+
+class TrafficSystem {
+    val cars = mutableListOf<TrafficCar>()
+    var nearMissEventsThisFrame = 0
+        private set
+    private var initialized = false
+
+    private val palette = listOf(
+        0xECEFF1, // white
+        0x90A4AE, // silver
+        0xF9A825, // yellow Iranian taxi
+        0x1565C0, // blue Nissan pickup
+        0x37474F, // charcoal
+        0xB71C1C, // dark red
+        0x2E7D32, // green
+    )
+
+    fun ensureCount(targetCount: Int) {
+        if (!initialized) {
+            initialized = true
+            spawnInitial(targetCount)
+            return
+        }
+        while (cars.size > targetCount) cars.removeAt(cars.lastIndex)
+        while (cars.size < targetCount) cars.add(makeCar(cars.size))
+    }
+
+    private fun spawnInitial(count: Int) {
+        cars.clear()
+        for (i in 0 until count) {
+            cars.add(makeCar(i))
+        }
+    }
+
+    private fun makeCar(seedIndex: Int): TrafficCar {
+        val rng = Random(seedIndex * 31 + 7)
+        val roads = listOf(-CityBuilder.RING_OFFSET, CityBuilder.RING_OFFSET)
+        val axisX = seedIndex % 2 == 0
+        val roadCenter = roads[seedIndex % roads.size]
+        val dirSign = if ((seedIndex / 2) % 2 == 0) 1f else -1f
+        val laneOffset = if (dirSign > 0) -4.2f else 4.2f
+        val laneCoord = roadCenter + laneOffset
+        val along = rng.nextFloat() * 260f - 130f
+        val x = if (axisX) along else laneCoord
+        val z = if (axisX) laneCoord else along
+        val yaw = if (axisX) (if (dirSign > 0) Math.PI.toFloat() * 0.5f else -Math.PI.toFloat() * 0.5f)
+        else (if (dirSign > 0) 0f else Math.PI.toFloat())
+        val col = palette[seedIndex % palette.size]
+        val isTaxi = col == 0xF9A825
+        val targetSpd = rng.nextFloat() * 6f + 11f
+        return TrafficCar(
+            x = x, z = z, yawRad = yaw,
+            speed = targetSpd, targetSpeed = targetSpd,
+            colorRgb = col,
+            length = if (col == 0x1565C0) 4.6f else 4.1f,
+            width = 1.75f,
+            isTaxi = isTaxi,
+            axisX = axisX, dirSign = dirSign,
+            laneCoord = laneCoord,
+        )
+    }
+
+    fun step(dt: Float, player: VehiclePhysics, settings: GameSettings) {
+        nearMissEventsThisFrame = 0
+        val pSpeed = player.speedMs
+        val maxSpan = CityBuilder.RING_OFFSET + 48f
+
+        for (i in cars.indices) {
+            val c = cars[i]
+            if (c.nearMissCooldown > 0f) c.nearMissCooldown -= dt
+
+            // Check distance to player for braking & collision
+            val dx = player.x - c.x
+            val dz = player.z - c.z
+            val dist = sqrt(dx * dx + dz * dz)
+
+            var desiredSpeed = c.targetSpeed
+            val fwdX = sin(c.yawRad)
+            val fwdZ = cos(c.yawRad)
+            val dotAhead = dx * fwdX + dz * fwdZ
+            val latDist = abs(-dx * fwdZ + dz * fwdX)
+            if (dotAhead > 2f && dotAhead < 18f && latDist < 2.8f) {
+                desiredSpeed = 0f
+            }
+
+            // Smooth accel/brake
+            val accelRate = if (desiredSpeed < c.speed) 9f else 4f
+            c.speed += (desiredSpeed - c.speed) * (accelRate * dt).coerceAtMost(1f)
+
+            c.x += fwdX * c.speed * dt
+            c.z += fwdZ * c.speed * dt
+
+            // Wrap around cleanly at boulevard ends
+            if (c.axisX) {
+                if (c.x > maxSpan) c.x = -maxSpan
+                if (c.x < -maxSpan) c.x = maxSpan
+            } else {
+                if (c.z > maxSpan) c.z = -maxSpan
+                if (c.z < -maxSpan) c.z = maxSpan
+            }
+
+            // Collision with player car
+            val hitDist = 2.65f
+            if (dist < hitDist && dist > 0.01f) {
+                val nx = dx / dist
+                val nz = dz / dist
+                player.x = c.x + nx * hitDist
+                player.z = c.z + nz * hitDist
+                player.resolveImpact(nx, nz, settings)
+                c.speed = 0f
+            } else if (dist < 5.2f && pSpeed > 11f && c.nearMissCooldown <= 0f && !player.crashedThisFrame) {
+                nearMissEventsThisFrame++
+                c.nearMissCooldown = 2.8f
+            }
+        }
+    }
+}

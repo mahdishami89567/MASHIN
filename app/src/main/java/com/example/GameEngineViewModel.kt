@@ -1,0 +1,488 @@
+package com.example
+
+import android.app.Application
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.view.Display
+import android.view.Surface
+import androidx.lifecycle.AndroidViewModel
+import com.example.data.AppScreen
+import com.example.data.CameraMode
+import com.example.data.CarCatalog
+import com.example.data.CarCustomization
+import com.example.data.ControlInput
+import com.example.data.ControlType
+import com.example.data.GameMode
+import com.example.data.GamePreferences
+import com.example.data.GameSettings
+import com.example.data.GarageSheet
+import com.example.data.HudTelemetry
+import com.example.data.PlayerProfile
+import com.example.data.TimeOfDay
+import com.example.data.TuningLevels
+import com.example.data.WeatherType
+import com.example.engine.EngineAudioPlayer
+import com.example.engine.GameRenderer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.text.NumberFormat
+import java.util.Locale
+
+data class ModeResultState(
+    val mode: GameMode,
+    val score: Int,
+    val rewardToman: Long,
+    val rewardXp: Int,
+    val elapsedSec: Float,
+)
+
+class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEventListener {
+    private val prefs = GamePreferences(app)
+    val audioPlayer = EngineAudioPlayer()
+
+    private val _screen = MutableStateFlow(AppScreen.SPLASH)
+    val screen: StateFlow<AppScreen> = _screen.asStateFlow()
+
+    private val _loadProgress = MutableStateFlow(0.05f)
+    val loadProgress: StateFlow<Float> = _loadProgress.asStateFlow()
+
+    private val _loadStatus = MutableStateFlow("در حال آماده‌سازی...")
+    val loadStatus: StateFlow<String> = _loadStatus.asStateFlow()
+
+    private val _garageSheet = MutableStateFlow(GarageSheet.NONE)
+    val garageSheet: StateFlow<GarageSheet> = _garageSheet.asStateFlow()
+
+    private val _profile = MutableStateFlow(prefs.loadProfile())
+    val profile: StateFlow<PlayerProfile> = _profile.asStateFlow()
+
+    private val _settings = MutableStateFlow(prefs.loadSettings())
+    val settings: StateFlow<GameSettings> = _settings.asStateFlow()
+
+    private val _activeMode = MutableStateFlow(GameMode.FREE_DRIVE)
+    val activeMode: StateFlow<GameMode> = _activeMode.asStateFlow()
+
+    private val _previewCarId = MutableStateFlow(_profile.value.selectedCarId)
+    val previewCarId: StateFlow<String> = _previewCarId.asStateFlow()
+
+    private val _customization = MutableStateFlow(prefs.loadCustomization(_profile.value.selectedCarId))
+    val customization: StateFlow<CarCustomization> = _customization.asStateFlow()
+
+    private val _tuning = MutableStateFlow(prefs.loadTuning(_profile.value.selectedCarId))
+    val tuning: StateFlow<TuningLevels> = _tuning.asStateFlow()
+
+    private val _telemetry = MutableStateFlow(HudTelemetry())
+    val telemetry: StateFlow<HudTelemetry> = _telemetry.asStateFlow()
+
+    private val _isPaused = MutableStateFlow(false)
+    val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
+
+    private val _photoMode = MutableStateFlow(false)
+    val photoMode: StateFlow<Boolean> = _photoMode.asStateFlow()
+
+    private val _modeResult = MutableStateFlow<ModeResultState?>(null)
+    val modeResult: StateFlow<ModeResultState?> = _modeResult.asStateFlow()
+
+    private val _toastMessage = MutableStateFlow<String?>(null)
+    val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
+
+    private val _input = MutableStateFlow(ControlInput())
+    val input: StateFlow<ControlInput> = _input.asStateFlow()
+
+    private val sensorManager = app.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    private var glReady = false
+    private var isTestDrive = false
+
+    val renderer = GameRenderer(
+        audioPlayer = audioPlayer,
+        onLoadProgress = { p, msg ->
+            _loadProgress.value = p
+            _loadStatus.value = msg
+            if (p >= 1f && !glReady) {
+                glReady = true
+                if (_screen.value == AppScreen.SPLASH) {
+                    _screen.value = AppScreen.GARAGE
+                }
+            }
+        },
+        onTelemetry = { t -> _telemetry.value = t },
+        onCrashVibrate = { intensity -> vibrateCrash(intensity) },
+        onModeFinished = { mode, score, rewardToman, xp, elapsed ->
+            handleModeFinished(mode, score, rewardToman, xp, elapsed)
+        },
+        onGasStationRefuel = {
+            _toastMessage.value = "سوخت‌گیری و تعمیر در پمپ بنزین انجام شد"
+        },
+    )
+
+    init {
+        syncRendererState()
+    }
+
+    fun syncRendererState() {
+        val carId = _previewCarId.value
+        renderer.activeCarSpec = CarCatalog.byId(carId)
+        renderer.activeCustomization = _customization.value
+        renderer.activeTuning = _tuning.value
+        renderer.activeSettings = _settings.value
+        renderer.activeMode = _activeMode.value
+        renderer.isGarageMode = _screen.value != AppScreen.DRIVING
+        renderer.isPaused = _isPaused.value
+        renderer.controlInput = _input.value
+    }
+
+    fun onHostResume() {
+        audioPlayer.start()
+        updateTiltSensorRegistration()
+    }
+
+    fun onHostPause() {
+        audioPlayer.stop()
+        sensorManager.unregisterListener(this)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        audioPlayer.stop()
+        sensorManager.unregisterListener(this)
+    }
+
+    fun openSheet(sheet: GarageSheet) {
+        _garageSheet.value = sheet
+        // Close doors automatically when leaving customize sheet
+        if (sheet != GarageSheet.CUSTOMIZE) {
+            val c = _customization.value
+            if (c.doorsOpen || c.hoodOpen || c.trunkOpen) {
+                updateCustomization(c.copy(doorsOpen = false, hoodOpen = false, trunkOpen = false))
+            }
+        }
+    }
+
+    fun selectMode(mode: GameMode) {
+        _activeMode.value = mode
+        renderer.activeMode = mode
+    }
+
+    fun startDriving(mode: GameMode = _activeMode.value, testDriveCarId: String? = null) {
+        isTestDrive = testDriveCarId != null
+        val targetId = testDriveCarId ?: _profile.value.selectedCarId
+        _previewCarId.value = targetId
+        _customization.value = prefs.loadCustomization(targetId)
+        _tuning.value = prefs.loadTuning(targetId)
+        _activeMode.value = mode
+        _garageSheet.value = GarageSheet.NONE
+        _isPaused.value = false
+        _photoMode.value = false
+        _modeResult.value = null
+        _input.value = ControlInput()
+        _screen.value = AppScreen.DRIVING
+        syncRendererState()
+        renderer.plateDirty = true
+        renderer.requestStartMode(mode)
+        updateTiltSensorRegistration()
+    }
+
+    fun returnToGarage() {
+        // Save session distance
+        val dist = _telemetry.value.distanceSessionKm
+        if (dist > 0.05f && !isTestDrive) {
+            val updated = _profile.value.copy(totalDistanceKm = _profile.value.totalDistanceKm + dist)
+            _profile.value = updated
+            prefs.saveProfile(updated)
+        }
+        isTestDrive = false
+        val ownedId = _profile.value.selectedCarId
+        _previewCarId.value = ownedId
+        _customization.value = prefs.loadCustomization(ownedId)
+        _tuning.value = prefs.loadTuning(ownedId)
+        _input.value = ControlInput()
+        _isPaused.value = false
+        _photoMode.value = false
+        _modeResult.value = null
+        _screen.value = AppScreen.GARAGE
+        syncRendererState()
+        renderer.plateDirty = true
+        sensorManager.unregisterListener(this)
+    }
+
+    fun togglePause() {
+        val next = !_isPaused.value
+        _isPaused.value = next
+        renderer.isPaused = next
+    }
+
+    fun togglePhotoMode() {
+        _photoMode.value = !_photoMode.value
+    }
+
+    fun cycleCamera() {
+        val all = CameraMode.entries
+        val next = all[(renderer.cameraMode.ordinal + 1) % all.size]
+        renderer.cameraMode = next
+    }
+
+    fun setCamera(mode: CameraMode) {
+        renderer.cameraMode = mode
+    }
+
+    fun setLookBack(down: Boolean) { renderer.lookBack = down }
+    fun toggleHeadlights() { renderer.headlightsOn = !renderer.headlightsOn }
+    fun toggleHighBeam() { renderer.highBeamOn = !renderer.highBeamOn }
+    fun toggleLeftSignal() {
+        renderer.leftSignal = !renderer.leftSignal
+        if (renderer.leftSignal) renderer.rightSignal = false
+    }
+    fun toggleRightSignal() {
+        renderer.rightSignal = !renderer.rightSignal
+        if (renderer.rightSignal) renderer.leftSignal = false
+    }
+    fun toggleHazard() { renderer.hazardOn = !renderer.hazardOn }
+    fun toggleWipers() { renderer.wipersOn = !renderer.wipersOn }
+    fun shiftUp() { renderer.physics.shiftUp() }
+    fun shiftDown() { renderer.physics.shiftDown() }
+    fun setReverse() { renderer.physics.setReverse() }
+    fun resetToRoad() { renderer.requestResetToRoad() }
+    fun repairCar() { renderer.requestRepair() }
+
+    fun updateInput(transform: (ControlInput) -> ControlInput) {
+        val next = transform(_input.value)
+        _input.value = next
+        renderer.controlInput = next
+    }
+
+    // Garage orbit & zoom gestures
+    fun orbitGarage(deltaX: Float, deltaY: Float) {
+        renderer.garageOrbitYawDeg = (renderer.garageOrbitYawDeg - deltaX * 0.35f) % 360f
+        renderer.garageOrbitPitchDeg = (renderer.garageOrbitPitchDeg + deltaY * 0.22f).coerceIn(6f, 52f)
+    }
+
+    fun zoomGarage(scaleFactor: Float) {
+        renderer.garageZoomDist = (renderer.garageZoomDist / scaleFactor).coerceIn(3.6f, 10.5f)
+    }
+
+    // Showroom car actions
+    fun previewCar(carId: String) {
+        _previewCarId.value = carId
+        _customization.value = prefs.loadCustomization(carId)
+        _tuning.value = prefs.loadTuning(carId)
+        syncRendererState()
+        renderer.plateDirty = true
+    }
+
+    fun selectOwnedCar(carId: String) {
+        if (carId !in _profile.value.ownedCarIds) return
+        val updated = _profile.value.copy(selectedCarId = carId)
+        _profile.value = updated
+        prefs.saveProfile(updated)
+        previewCar(carId)
+        _toastMessage.value = "${CarCatalog.byId(carId).nameFa} انتخاب شد"
+    }
+
+    fun buyCar(carId: String): Boolean {
+        val spec = CarCatalog.byId(carId)
+        val p = _profile.value
+        if (carId in p.ownedCarIds) {
+            selectOwnedCar(carId); return true
+        }
+        if (p.cashToman < spec.priceToman) {
+            _toastMessage.value = "موجودی کافی نیست!"
+            return false
+        }
+        val updated = p.copy(
+            cashToman = p.cashToman - spec.priceToman,
+            ownedCarIds = p.ownedCarIds + carId,
+            selectedCarId = carId,
+        )
+        _profile.value = updated
+        prefs.saveProfile(updated)
+        previewCar(carId)
+        _toastMessage.value = "${spec.nameFa} خریداری شد!"
+        return true
+    }
+
+    fun sellCar(carId: String): Boolean {
+        val p = _profile.value
+        val spec = CarCatalog.byId(carId)
+        if (carId !in p.ownedCarIds || p.ownedCarIds.size <= 1) {
+            _toastMessage.value = "حداقل باید یک خودرو در گاراژ بماند"
+            return false
+        }
+        val refund = (spec.priceToman * 0.72).toLong()
+        val remaining = p.ownedCarIds - carId
+        val nextSelected = if (p.selectedCarId == carId) remaining.first() else p.selectedCarId
+        val updated = p.copy(
+            cashToman = p.cashToman + refund,
+            ownedCarIds = remaining,
+            selectedCarId = nextSelected,
+        )
+        _profile.value = updated
+        prefs.saveProfile(updated)
+        previewCar(nextSelected)
+        _toastMessage.value = "${spec.nameFa} به مبلغ ${formatToman(refund)} تومان فروخته شد"
+        return true
+    }
+
+    fun updateCustomization(c: CarCustomization) {
+        val carId = _previewCarId.value
+        val prev = _customization.value
+        _customization.value = c
+        renderer.activeCustomization = c
+        if (prev.plateLeft != c.plateLeft || prev.plateLetter != c.plateLetter ||
+            prev.plateMid != c.plateMid || prev.plateCity != c.plateCity
+        ) {
+            renderer.plateDirty = true
+        }
+        if (carId in _profile.value.ownedCarIds) {
+            prefs.saveCustomization(carId, c)
+        }
+    }
+
+    fun upgradeTuningPart(part: String, cost: Long): Boolean {
+        val carId = _previewCarId.value
+        if (carId !in _profile.value.ownedCarIds) {
+            _toastMessage.value = "ابتدا خودرو را خریداری کنید"
+            return false
+        }
+        val t = _tuning.value
+        val next = when (part) {
+            "engine" -> if (t.engine < 4) t.copy(engine = t.engine + 1) else return false
+            "turbo" -> if (t.turbo < 4) t.copy(turbo = t.turbo + 1) else return false
+            "exhaust" -> if (t.exhaust < 4) t.copy(exhaust = t.exhaust + 1) else return false
+            "brakes" -> if (t.brakes < 4) t.copy(brakes = t.brakes + 1) else return false
+            "tires" -> if (t.tires < 4) t.copy(tires = t.tires + 1) else return false
+            "weight" -> if (t.weightReduction < 4) t.copy(weightReduction = t.weightReduction + 1) else return false
+            "nos" -> if (t.nos < 4) t.copy(nos = t.nos + 1) else return false
+            else -> return false
+        }
+        if (_profile.value.cashToman < cost) {
+            _toastMessage.value = "موجودی کافی نیست!"
+            return false
+        }
+        val updatedProfile = _profile.value.copy(cashToman = _profile.value.cashToman - cost)
+        _profile.value = updatedProfile
+        prefs.saveProfile(updatedProfile)
+        _tuning.value = next
+        renderer.activeTuning = next
+        prefs.saveTuning(carId, next)
+        _toastMessage.value = "ارتقا با موفقیت نصب شد!"
+        return true
+    }
+
+    fun updateFinalDrive(bias: Float) {
+        val carId = _previewCarId.value
+        val next = _tuning.value.copy(finalDriveBias = bias.coerceIn(0.85f, 1.15f))
+        _tuning.value = next
+        renderer.activeTuning = next
+        if (carId in _profile.value.ownedCarIds) prefs.saveTuning(carId, next)
+    }
+
+    fun updateSettings(transform: (GameSettings) -> GameSettings) {
+        val next = transform(_settings.value)
+        _settings.value = next
+        renderer.activeSettings = next
+        prefs.saveSettings(next)
+        updateTiltSensorRegistration()
+    }
+
+    fun cycleTimeOfDay() {
+        val all = TimeOfDay.entries
+        updateSettings { it.copy(timeOfDay = all[(it.timeOfDay.ordinal + 1) % all.size]) }
+    }
+
+    fun cycleWeather() {
+        val all = WeatherType.entries
+        updateSettings { it.copy(weather = all[(it.weather.ordinal + 1) % all.size]) }
+    }
+
+    fun updateUsername(newName: String) {
+        val clean = newName.trim().take(20)
+        if (clean.isEmpty()) return
+        val updated = _profile.value.copy(username = clean)
+        _profile.value = updated
+        prefs.saveProfile(updated)
+        _toastMessage.value = "نام کاربری ذخیره شد"
+    }
+
+    fun clearToast() { _toastMessage.value = null }
+
+    private fun handleModeFinished(mode: GameMode, score: Int, rewardToman: Long, rewardXp: Int, elapsedSec: Float) {
+        val p = _profile.value
+        val newXp = p.xp + rewardXp
+        val xpPerLevel = 500
+        val newLevel = p.level + (newXp / xpPerLevel)
+        val remXp = newXp % xpPerLevel
+        val levelBonus = if (newLevel > p.level) 25_000_000L * (newLevel - p.level) else 0L
+        val updated = p.copy(
+            cashToman = p.cashToman + rewardToman + levelBonus,
+            level = newLevel,
+            xp = remXp,
+            bestDriftScore = if (mode == GameMode.DRIFT) maxOf(p.bestDriftScore, score) else p.bestDriftScore,
+            bestTrafficScore = if (mode == GameMode.TRAFFIC) maxOf(p.bestTrafficScore, score) else p.bestTrafficScore,
+            bestTimeTrialSec = if (mode == GameMode.TIME_TRIAL && elapsedSec > 0f && (p.bestTimeTrialSec == 0f || elapsedSec < p.bestTimeTrialSec)) elapsedSec else p.bestTimeTrialSec,
+        )
+        _profile.value = updated
+        prefs.saveProfile(updated)
+        _modeResult.value = ModeResultState(mode, score, rewardToman + levelBonus, rewardXp, elapsedSec)
+    }
+
+    private fun updateTiltSensorRegistration() {
+        sensorManager.unregisterListener(this)
+        if (_screen.value == AppScreen.DRIVING && _settings.value.controlType == ControlType.TILT && accelerometer != null) {
+            sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME)
+        }
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event?.sensor?.type != Sensor.TYPE_ACCELEROMETER) return
+        if (_screen.value != AppScreen.DRIVING || _settings.value.controlType != ControlType.TILT) return
+        val dm = getApplication<Application>().getSystemService(DisplayManager::class.java)
+        val rot = dm?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
+        val rawTilt = when (rot) {
+            Surface.ROTATION_90 -> -event.values[1]
+            Surface.ROTATION_270 -> event.values[1]
+            Surface.ROTATION_180 -> -event.values[0]
+            else -> event.values[0]
+        }
+        val normalized = (rawTilt / 4.2f * _settings.value.tiltSensitivity).coerceIn(-1f, 1f)
+        val deadzone = if (kotlin.math.abs(normalized) < 0.08f) 0f else normalized
+        updateInput { it.copy(wheelSteer = deadzone) }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
+    private fun vibrateCrash(intensity: Float) {
+        val app = getApplication<Application>()
+        val ms = (45 + intensity * 95).toLong()
+        val amp = (80 + intensity * 175).toInt().coerceIn(40, 255)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = app.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                vm.defaultVibrator.vibrate(VibrationEffect.createOneShot(ms, amp))
+            } else {
+                @Suppress("DEPRECATION")
+                val v = app.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    v.vibrate(VibrationEffect.createOneShot(ms, amp))
+                } else {
+                    @Suppress("DEPRECATION")
+                    v.vibrate(ms)
+                }
+            }
+        }
+    }
+}
+
+fun formatToman(value: Long): String {
+    val nf = NumberFormat.getInstance(Locale.US)
+    return nf.format(value)
+}

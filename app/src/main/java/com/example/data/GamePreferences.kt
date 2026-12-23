@@ -1,0 +1,191 @@
+package com.example.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+class GamePreferences(context: Context) {
+    private val prefs = context.getSharedPreferences("dandeh_akhar_save", Context.MODE_PRIVATE)
+
+    fun loadProfile(): PlayerProfile {
+        val raw = prefs.getString("profile_json", null) ?: return PlayerProfile()
+        return runCatching {
+            val j = JSONObject(raw)
+            val ownedArr = j.optJSONArray("ownedCarIds") ?: JSONArray().put("pride_131")
+            val ownedSet = mutableSetOf<String>()
+            for (i in 0 until ownedArr.length()) ownedSet.add(ownedArr.getString(i))
+            if (ownedSet.isEmpty()) ownedSet.add("pride_131")
+            PlayerProfile(
+                username = j.optString("username", "راننده مهمان"),
+                isGuest = j.optBoolean("isGuest", true),
+                cashToman = j.optLong("cashToman", 180_000_000L),
+                level = j.optInt("level", 1),
+                xp = j.optInt("xp", 0),
+                totalDistanceKm = j.optDouble("totalDistanceKm", 0.0).toFloat(),
+                bestDriftScore = j.optInt("bestDriftScore", 0),
+                bestTrafficScore = j.optInt("bestTrafficScore", 0),
+                bestTimeTrialSec = j.optDouble("bestTimeTrialSec", 0.0).toFloat(),
+                ownedCarIds = ownedSet,
+                selectedCarId = j.optString("selectedCarId", "pride_131").let {
+                    if (it in ownedSet) it else ownedSet.first()
+                },
+            )
+        }.getOrDefault(PlayerProfile())
+    }
+
+    fun saveProfile(profile: PlayerProfile) {
+        val arr = JSONArray()
+        profile.ownedCarIds.forEach { arr.put(it) }
+        val j = JSONObject().apply {
+            put("username", profile.username)
+            put("isGuest", profile.isGuest)
+            put("cashToman", profile.cashToman)
+            put("level", profile.level)
+            put("xp", profile.xp)
+            put("totalDistanceKm", profile.totalDistanceKm.toDouble())
+            put("bestDriftScore", profile.bestDriftScore)
+            put("bestTrafficScore", profile.bestTrafficScore)
+            put("bestTimeTrialSec", profile.bestTimeTrialSec.toDouble())
+            put("ownedCarIds", arr)
+            put("selectedCarId", profile.selectedCarId)
+        }
+        prefs.edit().putString("profile_json", j.toString()).apply()
+    }
+
+    fun loadSettings(): GameSettings {
+        val raw = prefs.getString("settings_json", null) ?: return GameSettings()
+        return runCatching {
+            val j = JSONObject(raw)
+            GameSettings(
+                controlType = safeEnum(j.optString("controlType"), ControlType.BUTTONS),
+                gearboxMode = safeEnum(j.optString("gearboxMode"), GearboxMode.AUTO),
+                absEnabled = j.optBoolean("absEnabled", true),
+                tcsEnabled = j.optBoolean("tcsEnabled", true),
+                escEnabled = j.optBoolean("escEnabled", true),
+                driftAssist = j.optBoolean("driftAssist", true),
+                trafficDensity = j.optDouble("trafficDensity", 0.65).toFloat(),
+                graphicsQuality = safeEnum(j.optString("graphicsQuality"), GraphicsQuality.MEDIUM),
+                timeOfDay = safeEnum(j.optString("timeOfDay"), TimeOfDay.SUNSET),
+                weather = safeEnum(j.optString("weather"), WeatherType.CLEAR),
+                engineVolume = j.optDouble("engineVolume", 0.7).toFloat(),
+                sfxVolume = j.optDouble("sfxVolume", 0.75).toFloat(),
+                fuelEnabled = j.optBoolean("fuelEnabled", false),
+                damageEnabled = j.optBoolean("damageEnabled", true),
+                flipControls = j.optBoolean("flipControls", false),
+                tiltSensitivity = j.optDouble("tiltSensitivity", 1.0).toFloat(),
+                vibrateOnCrash = j.optBoolean("vibrateOnCrash", true),
+            )
+        }.getOrDefault(GameSettings())
+    }
+
+    fun saveSettings(s: GameSettings) {
+        val j = JSONObject().apply {
+            put("controlType", s.controlType.name)
+            put("gearboxMode", s.gearboxMode.name)
+            put("absEnabled", s.absEnabled)
+            put("tcsEnabled", s.tcsEnabled)
+            put("escEnabled", s.escEnabled)
+            put("driftAssist", s.driftAssist)
+            put("trafficDensity", s.trafficDensity.toDouble())
+            put("graphicsQuality", s.graphicsQuality.name)
+            put("timeOfDay", s.timeOfDay.name)
+            put("weather", s.weather.name)
+            put("engineVolume", s.engineVolume.toDouble())
+            put("sfxVolume", s.sfxVolume.toDouble())
+            put("fuelEnabled", s.fuelEnabled)
+            put("damageEnabled", s.damageEnabled)
+            put("flipControls", s.flipControls)
+            put("tiltSensitivity", s.tiltSensitivity.toDouble())
+            put("vibrateOnCrash", s.vibrateOnCrash)
+        }
+        prefs.edit().putString("settings_json", j.toString()).apply()
+    }
+
+    fun loadCustomization(carId: String): CarCustomization {
+        val spec = CarCatalog.byId(carId)
+        val raw = prefs.getString("custom_$carId", null)
+            ?: return CarCustomization(bodyColorRgb = spec.defaultColorRgb)
+        return runCatching {
+            val j = JSONObject(raw)
+            CarCustomization(
+                bodyColorRgb = j.optInt("bodyColorRgb", spec.defaultColorRgb),
+                paintFinish = safeEnum(j.optString("paintFinish"), PaintFinish.GLOSS),
+                roofColorRgb = if (j.has("roofColorRgb") && !j.isNull("roofColorRgb")) j.getInt("roofColorRgb") else null,
+                windowTint = j.optDouble("windowTint", 0.35).toFloat(),
+                spoiler = safeEnum(j.optString("spoiler"), SpoilerType.NONE),
+                neonEnabled = j.optBoolean("neonEnabled", false),
+                neonColorRgb = j.optInt("neonColorRgb", 0x00E5FF),
+                rimStyle = safeEnum(j.optString("rimStyle"), RimStyle.STEEL),
+                rimColorRgb = j.optInt("rimColorRgb", 0xCBD5E1),
+                caliperColorRgb = j.optInt("caliperColorRgb", 0xE53935),
+                frontRideHeight = j.optDouble("frontRideHeight", 0.0).toFloat(),
+                rearRideHeight = j.optDouble("rearRideHeight", 0.0).toFloat(),
+                camberDeg = j.optDouble("camberDeg", 0.0).toFloat(),
+                plateLeft = j.optString("plateLeft", "۱۱"),
+                plateLetter = j.optString("plateLetter", "ب"),
+                plateMid = j.optString("plateMid", "۳۴۵"),
+                plateCity = j.optString("plateCity", "۱۱"),
+                doorsOpen = false,
+                hoodOpen = false,
+                trunkOpen = false,
+            )
+        }.getOrDefault(CarCustomization(bodyColorRgb = spec.defaultColorRgb))
+    }
+
+    fun saveCustomization(carId: String, c: CarCustomization) {
+        val j = JSONObject().apply {
+            put("bodyColorRgb", c.bodyColorRgb)
+            put("paintFinish", c.paintFinish.name)
+            if (c.roofColorRgb != null) put("roofColorRgb", c.roofColorRgb) else put("roofColorRgb", JSONObject.NULL)
+            put("windowTint", c.windowTint.toDouble())
+            put("spoiler", c.spoiler.name)
+            put("neonEnabled", c.neonEnabled)
+            put("neonColorRgb", c.neonColorRgb)
+            put("rimStyle", c.rimStyle.name)
+            put("rimColorRgb", c.rimColorRgb)
+            put("caliperColorRgb", c.caliperColorRgb)
+            put("frontRideHeight", c.frontRideHeight.toDouble())
+            put("rearRideHeight", c.rearRideHeight.toDouble())
+            put("camberDeg", c.camberDeg.toDouble())
+            put("plateLeft", c.plateLeft)
+            put("plateLetter", c.plateLetter)
+            put("plateMid", c.plateMid)
+            put("plateCity", c.plateCity)
+        }
+        prefs.edit().putString("custom_$carId", j.toString()).apply()
+    }
+
+    fun loadTuning(carId: String): TuningLevels {
+        val raw = prefs.getString("tuning_$carId", null) ?: return TuningLevels()
+        return runCatching {
+            val j = JSONObject(raw)
+            TuningLevels(
+                engine = j.optInt("engine", 0),
+                turbo = j.optInt("turbo", 0),
+                exhaust = j.optInt("exhaust", 0),
+                brakes = j.optInt("brakes", 0),
+                tires = j.optInt("tires", 0),
+                weightReduction = j.optInt("weightReduction", 0),
+                nos = j.optInt("nos", 0),
+                finalDriveBias = j.optDouble("finalDriveBias", 1.0).toFloat(),
+            )
+        }.getOrDefault(TuningLevels())
+    }
+
+    fun saveTuning(carId: String, t: TuningLevels) {
+        val j = JSONObject().apply {
+            put("engine", t.engine)
+            put("turbo", t.turbo)
+            put("exhaust", t.exhaust)
+            put("brakes", t.brakes)
+            put("tires", t.tires)
+            put("weightReduction", t.weightReduction)
+            put("nos", t.nos)
+            put("finalDriveBias", t.finalDriveBias.toDouble())
+        }
+        prefs.edit().putString("tuning_$carId", j.toString()).apply()
+    }
+
+    private inline fun <reified T : Enum<T>> safeEnum(name: String, default: T): T =
+        enumValues<T>().firstOrNull { it.name == name } ?: default
+}

@@ -1,0 +1,978 @@
+package com.example.engine
+
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
+import android.opengl.Matrix
+import android.os.SystemClock
+import com.example.data.CameraMode
+import com.example.data.CarCatalog
+import com.example.data.CarCustomization
+import com.example.data.CarSpec
+import com.example.data.ControlInput
+import com.example.data.GameMode
+import com.example.data.GameSettings
+import com.example.data.HudTelemetry
+import com.example.data.TimeOfDay
+import com.example.data.TuningLevels
+import com.example.data.WeatherType
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+class GameRenderer(
+    private val audioPlayer: EngineAudioPlayer,
+    private val onLoadProgress: (Float, String) -> Unit,
+    private val onTelemetry: (HudTelemetry) -> Unit,
+    private val onCrashVibrate: (Float) -> Unit,
+    private val onModeFinished: (GameMode, Int, Long, Int, Float) -> Unit,
+    private val onGasStationRefuel: () -> Unit,
+) : GLSurfaceView.Renderer {
+
+    private lateinit var litShader: LitShaderProgram
+    private lateinit var unlitShader: UnlitShaderProgram
+    private lateinit var textures: ProceduralTextures
+    private lateinit var city: CityScene
+    private lateinit var particles: ParticleSystem
+    private val traffic = TrafficSystem()
+    private val carModels = mutableMapOf<String, CarModel>()
+    private lateinit var trafficSedanModel: CarModel
+    private lateinit var trafficPickupModel: CarModel
+
+    private val projMatrix = FloatArray(16)
+    private val viewMatrix = FloatArray(16)
+    private val vpMatrix = FloatArray(16)
+    private val modelMatrix = FloatArray(16)
+    private val mvpMatrix = FloatArray(16)
+    private val subMatrix = FloatArray(16)
+    private val wheelMatrix = FloatArray(16)
+
+    // Volatile state written from UI thread, read cleanly by GL thread
+    @Volatile var isGarageMode = true
+    @Volatile var isPaused = false
+    @Volatile var activeMode = GameMode.FREE_DRIVE
+    @Volatile var activeCarSpec: CarSpec = CarCatalog.cars.first()
+    @Volatile var activeCustomization = CarCustomization()
+    @Volatile var activeTuning = TuningLevels()
+    @Volatile var activeSettings = GameSettings()
+    @Volatile var controlInput = ControlInput()
+    @Volatile var cameraMode = CameraMode.CHASE_CLOSE
+    @Volatile var lookBack = false
+    @Volatile var headlightsOn = false
+    @Volatile var highBeamOn = false
+    @Volatile var leftSignal = false
+    @Volatile var rightSignal = false
+    @Volatile var hazardOn = false
+    @Volatile var wipersOn = false
+    @Volatile var garageOrbitYawDeg = 36f
+    @Volatile var garageOrbitPitchDeg = 14f
+    @Volatile var garageZoomDist = 6.2f
+    @Volatile var plateDirty = true
+    @Volatile private var lastPlateKey = ""
+
+    // Physics & animation state (GL thread only)
+    val physics = VehiclePhysics(CarCatalog.cars.first(), TuningLevels())
+    private var lastFrameMs = 0L
+    private var animTimeSec = 0f
+    private var camX = 0f; private var camY = 3.2f; private var camZ = -72f
+    private var camLookX = 0f; private var camLookY = 1.1f; private var camLookZ = -65f
+    private var camShake = 0f
+    private var aspectRatio = 16f / 9f
+    private var currentFov = 58f
+    private var hudEmitAccum = 0f
+    private var fpsFrameCount = 0
+    private var fpsAccum = 0f
+    private var currentFps = 60
+
+    // Animated panel open angles in garage
+    private var hoodAngle = 0f
+    private var trunkAngle = 0f
+    private var doorAngle = 0f
+    private var wiperAngle = 0f
+
+    // Mode tracking state
+    private var driftAccumScore = 0f
+    private var driftCombo = 1
+    private var driftComboTimer = 0f
+    private var modeScore = 0
+    private var modeTimerSec = 0f
+    private var nearMissCount = 0
+    private var checkpointIdx = 0
+    private var modeFinished = false
+    private var refuelCooldown = 0f
+    private var statusBanner: String? = null
+    private var bannerTimer = 0f
+    private var pendingReset = false
+    private var pendingRepair = false
+    private var pendingModeStart = false
+    private var ready = false
+
+    fun requestResetToRoad() { pendingReset = true }
+    fun requestRepair() { pendingRepair = true }
+    fun requestStartMode(mode: GameMode) {
+        activeMode = mode
+        pendingModeStart = true
+        isPaused = false
+    }
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        ready = false
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDepthFunc(GLES20.GL_LEQUAL)
+        GLES20.glEnable(GLES20.GL_CULL_FACE)
+        GLES20.glCullFace(GLES20.GL_BACK)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+
+        onLoadProgress(0.18f, "آماده‌سازی موتور سه‌بعدی...")
+        litShader = LitShaderProgram()
+        unlitShader = UnlitShaderProgram()
+
+        onLoadProgress(0.42f, "تولید بافت‌های آسفالت، ساختمان و تابلوها...")
+        textures = ProceduralTextures()
+
+        onLoadProgress(0.68f, "ساخت شهر سه‌بعدی و میدان‌ها...")
+        city = CityBuilder.buildCity()
+        particles = ParticleSystem(260)
+
+        onLoadProgress(0.86f, "بارگذاری مدل‌های خودرو و ترافیک...")
+        carModels.clear()
+        val initialModel = CarMeshBuilder.buildCar(activeCarSpec)
+        carModels[activeCarSpec.id] = initialModel
+        trafficSedanModel = CarMeshBuilder.buildCar(CarCatalog.byId("peugeot_405"))
+        trafficPickupModel = CarMeshBuilder.buildCar(CarCatalog.byId("nissan_blue"))
+
+        traffic.ensureCount((activeSettings.graphicsQuality.maxTraffic * activeSettings.trafficDensity).toInt().coerceAtLeast(0))
+        physics.spec = activeCarSpec
+        physics.tuning = activeTuning
+        physics.resetToRoad(0f, -68f, 0f)
+        lastFrameMs = SystemClock.elapsedRealtime()
+        ready = true
+        onLoadProgress(1.0f, "آماده حرکت!")
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        GLES20.glViewport(0, 0, width, height)
+        aspectRatio = width.toFloat() / height.coerceAtLeast(1).toFloat()
+        Matrix.perspectiveM(projMatrix, 0, currentFov, aspectRatio, 0.18f, activeSettings.graphicsQuality.drawDistance + 160f)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        if (!ready) return
+        val now = SystemClock.elapsedRealtime()
+        val rawDt = ((now - lastFrameMs) / 1000f).coerceIn(0.001f, 0.05f)
+        lastFrameMs = now
+        val dt = if (isPaused && !isGarageMode) 0f else rawDt
+        animTimeSec += rawDt
+
+        // FPS tracker
+        fpsFrameCount++
+        fpsAccum += rawDt
+        if (fpsAccum >= 0.5f) {
+            currentFps = (fpsFrameCount / fpsAccum).toInt().coerceIn(1, 120)
+            fpsFrameCount = 0
+            fpsAccum = 0f
+        }
+
+        // Lazy build selected car model on GL thread
+        val spec = activeCarSpec
+        val playerModel = carModels.getOrPut(spec.id) { CarMeshBuilder.buildCar(spec) }
+        physics.spec = spec
+        physics.tuning = activeTuning
+
+        // Update Iranian license plate texture when changed
+        val cust = activeCustomization
+        val plateKey = "${cust.plateLeft}|${cust.plateLetter}|${cust.plateMid}|${cust.plateCity}"
+        if (plateDirty || plateKey != lastPlateKey) {
+            textures.updatePlateTexture(cust.plateLeft, cust.plateLetter, cust.plateMid, cust.plateCity)
+            lastPlateKey = plateKey
+            plateDirty = false
+        }
+
+        // Process UI requests
+        if (pendingReset) {
+            pendingReset = false
+            physics.resetToRoad(0f, -68f, 0f)
+            camShake = 0f
+        }
+        if (pendingRepair) {
+            pendingRepair = false
+            physics.repairAndRefuel()
+            showBanner("خودرو تعمیر و سوخت‌گیری شد!")
+        }
+        if (pendingModeStart) {
+            pendingModeStart = false
+            startModeInternal()
+        }
+
+        if (bannerTimer > 0f) {
+            bannerTimer -= rawDt
+            if (bannerTimer <= 0f) statusBanner = null
+        }
+
+        // Animate garage doors/hood/trunk smoothly
+        val targetHood = if (isGarageMode && cust.hoodOpen) 52f else 0f
+        val targetTrunk = if (isGarageMode && cust.trunkOpen) 48f else 0f
+        val targetDoor = if (isGarageMode && cust.doorsOpen) 56f else 0f
+        hoodAngle += (targetHood - hoodAngle) * (6f * rawDt).coerceAtMost(1f)
+        trunkAngle += (targetTrunk - trunkAngle) * (6f * rawDt).coerceAtMost(1f)
+        doorAngle += (targetDoor - doorAngle) * (6f * rawDt).coerceAtMost(1f)
+
+        val rainActive = activeSettings.weather == WeatherType.RAIN
+        if (wipersOn || (rainActive && !isGarageMode)) {
+            wiperAngle = (sin(animTimeSec * 4.8f) * 0.5f + 0.5f) * 78f
+        } else {
+            wiperAngle += (0f - wiperAngle) * (6f * rawDt).coerceAtMost(1f)
+        }
+
+        // Configure lighting & sky atmosphere
+        val env = computeLighting(isGarageMode, activeSettings.timeOfDay, activeSettings.weather, activeSettings.graphicsQuality.drawDistance)
+        GLES20.glClearColor(env.skyR, env.skyG, env.skyB, 1f)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+
+        if (isGarageMode) {
+            audioPlayer.update(false, 850f, 6800f, 0f, false, false, 0f, 0f, 0f)
+            renderGarage(playerModel, cust, env, rawDt)
+        } else {
+            renderDriving(playerModel, cust, env, dt, rawDt)
+        }
+    }
+
+    private fun startModeInternal() {
+        physics.resetToRoad(0f, -68f, 0f)
+        physics.repairAndRefuel()
+        driftAccumScore = 0f
+        driftCombo = 1
+        driftComboTimer = 0f
+        modeScore = 0
+        nearMissCount = 0
+        checkpointIdx = 0
+        modeFinished = false
+        modeTimerSec = when (activeMode) {
+            GameMode.TIME_TRIAL -> 60f
+            GameMode.DRIFT -> 90f
+            GameMode.TRAFFIC -> 90f
+            GameMode.FREE_DRIVE -> 0f
+        }
+        camX = physics.x - sin(physics.yawRad) * 6.5f
+        camY = 2.6f
+        camZ = physics.z - cos(physics.yawRad) * 6.5f
+        camLookX = physics.x
+        camLookY = 1.15f
+        camLookZ = physics.z + 4.5f
+        showBanner(activeMode.titleFa)
+    }
+
+    private fun renderGarage(model: CarModel, cust: CarCustomization, env: SceneLighting, dt: Float) {
+        // Gentle idle orbit when user isn't dragging
+        garageOrbitYawDeg = (garageOrbitYawDeg + dt * 6f) % 360f
+        val yawRad = Math.toRadians(garageOrbitYawDeg.toDouble()).toFloat()
+        val pitchRad = Math.toRadians(garageOrbitPitchDeg.coerceIn(6f, 52f).toDouble()).toFloat()
+        val dist = garageZoomDist.coerceIn(3.6f, 10.5f)
+        val cx = sin(yawRad) * cos(pitchRad) * dist
+        val cy = (sin(pitchRad) * dist + 0.85f).coerceAtLeast(0.7f)
+        val cz = cos(yawRad) * cos(pitchRad) * dist
+
+        Matrix.perspectiveM(projMatrix, 0, 48f, aspectRatio, 0.2f, 80f)
+        Matrix.setLookAtM(viewMatrix, 0, cx, cy, cz, 0f, 0.72f, 0f, 0f, 1f, 0f)
+        Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
+
+        GLES20.glUseProgram(litShader.programId)
+        applyCommonUniforms(env, cx, cy, cz, 0f, 1f, 0f, 0f, 0f, 1f, false, 0.15f)
+
+        // Studio walls & ceiling
+        Matrix.setIdentityM(modelMatrix, 0)
+        drawLitMesh(city.garageRoomMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.28f, 18f, 0.15f, 0f, 0f, 0f, 1f)
+        // Reflective turntable floor
+        drawLitMesh(city.garageFloorMesh, modelMatrix, 1f, 1f, 1f, false, textures.garageFloorTex, 0.75f, 48f, 0.45f, 0f, 0f, 0f, 1f)
+
+        // Draw player's customized car centered at origin facing +Z
+        drawCar(
+            model = model,
+            cust = cust,
+            worldX = 0f, worldY = 0.06f, worldZ = 0f,
+            yawRad = 0f,
+            pitchDeg = 0f, rollDeg = 0f,
+            wheelSpinDeg = 0f,
+            steerRad = 0.18f,
+            lightsOn = true, highBeam = false,
+            braking = false, reversing = false,
+            leftSig = false, rightSig = false,
+            wiperDeg = 0f,
+            isGarage = true,
+        )
+    }
+
+    private fun renderDriving(model: CarModel, cust: CarCustomization, env: SceneLighting, dt: Float, rawDt: Float) {
+        val settings = activeSettings
+        val targetTraffic = (settings.graphicsQuality.maxTraffic * settings.trafficDensity).toInt().coerceAtLeast(0)
+        traffic.ensureCount(targetTraffic)
+
+        if (dt > 0f && !modeFinished) {
+            physics.step(dt, controlInput, settings, city.colliders, city.roundabout, city.worldHalfSize)
+            traffic.step(dt, physics, settings)
+
+            if (physics.crashedThisFrame) {
+                camShake = (camShake + physics.crashIntensity * 0.42f).coerceAtMost(0.55f)
+                audioPlayer.triggerCrash(physics.crashIntensity)
+                if (settings.vibrateOnCrash) onCrashVibrate(physics.crashIntensity)
+                if (settings.graphicsQuality.particlesEnabled) {
+                    particles.emitSparks(physics.x, 0.6f, physics.z, 16)
+                }
+            }
+
+            // Tire smoke & NOS / Exhaust particles
+            if (settings.graphicsQuality.particlesEnabled) {
+                val fwdX = sin(physics.yawRad); val fwdZ = cos(physics.yawRad)
+                val leftX = cos(physics.yawRad); val leftZ = -sin(physics.yawRad)
+                if (physics.isDrifting || physics.isWheelSpinning) {
+                    val rwX = physics.x - fwdX * (model.spec.wheelBase * 0.5f)
+                    val rwZ = physics.z - fwdZ * (model.spec.wheelBase * 0.5f)
+                    val hw = model.spec.width * 0.46f
+                    particles.emit(rwX + leftX * hw, 0.18f, rwZ + leftZ * hw, -fwdX * 0.5f, 0.7f, -fwdZ * 0.5f, 0.55f, 0.85f, 0.86f, 0.88f, 0.36f)
+                    particles.emit(rwX - leftX * hw, 0.18f, rwZ - leftZ * hw, -fwdX * 0.5f, 0.7f, -fwdZ * 0.5f, 0.55f, 0.85f, 0.86f, 0.88f, 0.36f)
+                }
+                if (physics.nosActive) {
+                    val exX = physics.x + fwdX * model.exhaustZ + leftX * model.exhaustX
+                    val exZ = physics.z + fwdZ * model.exhaustZ + leftZ * model.exhaustX
+                    particles.emit(exX, model.spec.clearance + 0.16f, exZ, -fwdX * 5f, 0.2f, -fwdZ * 5f, 0.20f, 0.12f, 0.85f, 1.0f, 0.24f)
+                }
+            }
+
+            // Gas station proximity auto-refuel prompt / action
+            if (refuelCooldown > 0f) refuelCooldown -= dt
+            val gdx = physics.x - city.gasStationX
+            val gdz = physics.z - city.gasStationZ
+            val nearGas = (gdx * gdx + gdz * gdz) < 150f
+            if (nearGas && physics.speedMs < 2f && (physics.fuelLevel < 0.92f || physics.health < 0.95f) && refuelCooldown <= 0f) {
+                physics.repairAndRefuel()
+                refuelCooldown = 6f
+                showBanner("سوخت‌گیری و تعمیر کامل انجام شد!")
+                onGasStationRefuel()
+            }
+
+            updateGameModeLogic(dt)
+            particles.step(dt)
+        }
+
+        // Update synthesized engine audio
+        audioPlayer.update(
+            driving = !isPaused && !modeFinished,
+            rpm = physics.rpm,
+            maxRpm = physics.maxRpm,
+            throttle = controlInput.throttle,
+            drifting = physics.isDrifting,
+            horn = controlInput.horn,
+            turbo = physics.turboBoost,
+            engineVol = settings.engineVolume,
+            sfxVol = settings.sfxVolume,
+        )
+
+        // Update camera position & dynamic FOV boost
+        val speedKmh = physics.speedMs * 3.6f
+        val targetFov = (56f + (speedKmh / 240f) * 16f).coerceIn(56f, 74f)
+        currentFov += (targetFov - currentFov) * (5f * rawDt).coerceAtMost(1f)
+        camShake = (camShake - rawDt * 1.4f).coerceAtLeast(0f)
+        updateDrivingCamera(model, rawDt)
+
+        Matrix.perspectiveM(projMatrix, 0, currentFov, aspectRatio, 0.20f, settings.graphicsQuality.drawDistance + 180f)
+        Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, camLookX, camLookY, camLookZ, 0f, 1f, 0f)
+        Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
+
+        val fwdX = sin(physics.yawRad); val fwdZ = cos(physics.yawRad)
+        val nightBoost = if (settings.timeOfDay == TimeOfDay.NIGHT || settings.timeOfDay == TimeOfDay.SUNSET) 1f else 0f
+        val effectiveHeadlights = headlightsOn || settings.timeOfDay == TimeOfDay.NIGHT
+        val wetness = if (settings.weather == WeatherType.RAIN) 0.85f else 0.0f
+
+        GLES20.glUseProgram(litShader.programId)
+        applyCommonUniforms(
+            env = env,
+            camX = camX, camY = camY, camZ = camZ,
+            hlX = physics.x + fwdX * (model.spec.length * 0.45f),
+            hlY = 0.75f,
+            hlZ = physics.z + fwdZ * (model.spec.length * 0.45f),
+            hDirX = fwdX,
+            hDirY = if (highBeamOn) -0.02f else -0.10f,
+            hDirZ = fwdZ,
+            hlOn = effectiveHeadlights,
+            wetness = wetness,
+        )
+
+        // Draw Iranian city environment
+        Matrix.setIdentityM(modelMatrix, 0)
+        drawLitMesh(city.groundGrassMesh, modelMatrix, 1f, 1f, 1f, false, textures.grassTex, 0.04f, 4f, 0f, 0f, 0f, 0f, 1f)
+        drawLitMesh(city.roadsMesh, modelMatrix, 1f, 1f, 1f, false, textures.roadTex, 0.18f + wetness * 0.45f, 14f, 0f, 0f, 0f, 0f, 1f)
+        drawLitMesh(city.markingsMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.15f, 8f, 0f, 0f, 0f, 0f, 1f)
+        drawLitMesh(city.sidewalksMesh, modelMatrix, 1f, 1f, 1f, false, textures.sidewalkTex, 0.08f, 6f, 0f, 0f, 0f, 0f, 1f)
+
+        val bTexA = if (settings.timeOfDay == TimeOfDay.NIGHT) textures.buildingNightTexA else textures.buildingDayTexA
+        val bTexB = if (settings.timeOfDay == TimeOfDay.NIGHT) textures.buildingNightTexB else textures.buildingDayTexB
+        val bEmissive = if (settings.timeOfDay == TimeOfDay.NIGHT) 0.30f else 0.0f
+        drawLitMesh(city.buildingsMeshA, modelMatrix, 1f, 1f, 1f, false, bTexA, 0.10f, 10f, 0f, bEmissive * 0.9f, bEmissive * 0.8f, bEmissive * 0.5f, 1f)
+        drawLitMesh(city.buildingsMeshB, modelMatrix, 1f, 1f, 1f, false, bTexB, 0.12f, 12f, 0f, bEmissive * 0.8f, bEmissive * 0.85f, bEmissive * 0.9f, 1f)
+        drawLitMesh(city.roofsAndTrimMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.12f, 8f, 0f, 0f, 0f, 0f, 1f)
+        drawLitMesh(city.propsMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.16f, 10f, 0f, 0f, 0f, 0f, 1f)
+        drawLitMesh(city.foliageMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.04f, 4f, 0f, 0f, 0f, 0f, 1f)
+        drawLitMesh(city.mountainMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.02f, 4f, 0f, 0f, 0f, 0f, 1f)
+        drawLitMesh(
+            city.lampBulbsMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.2f, 8f, 0f,
+            nightBoost * 1.0f, nightBoost * 0.82f, nightBoost * 0.45f, 1f,
+        )
+
+        // Persian shopfront & road signs
+        for (sp in city.signs) {
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, sp.x, sp.y, sp.z)
+            Matrix.rotateM(modelMatrix, 0, sp.yawDeg, 0f, 1f, 0f)
+            Matrix.scaleM(modelMatrix, 0, sp.w, sp.h, 1f)
+            val tex = if (sp.isRoadSign) textures.roadSignTex else textures.shopSigns[sp.texIndex % textures.shopSigns.size]
+            val sigGlow = if (settings.timeOfDay == TimeOfDay.NIGHT) 0.40f else 0.05f
+            drawLitMesh(city.signQuadMesh, modelMatrix, 1f, 1f, 1f, false, tex, 0.08f, 6f, 0f, sigGlow, sigGlow, sigGlow, 1f)
+        }
+
+        // Active Time-Trial Checkpoint Arch
+        if (activeMode == GameMode.TIME_TRIAL && !modeFinished && checkpointIdx < city.checkpoints.size) {
+            val cp = city.checkpoints[checkpointIdx]
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, cp.x, 0f, cp.z)
+            Matrix.rotateM(modelMatrix, 0, cp.yawDeg, 0f, 1f, 0f)
+            drawLitMesh(city.checkpointArchMesh, modelMatrix, 0f, 0.92f, 1f, false, 0, 0.4f, 12f, 0f, 0f, 0.72f, 0.85f, 0.82f)
+        }
+
+        // Draw AI Traffic cars
+        for (tc in traffic.cars) {
+            val tModel = if (tc.colorRgb == 0x1565C0) trafficPickupModel else trafficSedanModel
+            drawSimpleTrafficCar(tModel, tc, effectiveHeadlights)
+        }
+
+        // Draw Player car (skip outer shell clipping inside cockpit? keep interior visible!)
+        val blinkOn = ((animTimeSec * 2.4f).toInt() % 2 == 0)
+        drawCar(
+            model = model,
+            cust = cust,
+            worldX = physics.x, worldY = physics.y, worldZ = physics.z,
+            yawRad = physics.yawRad,
+            pitchDeg = physics.pitchDeg,
+            rollDeg = physics.rollDeg,
+            wheelSpinDeg = physics.wheelSpinDeg,
+            steerRad = physics.steerVisualRad,
+            lightsOn = effectiveHeadlights,
+            highBeam = highBeamOn && effectiveHeadlights,
+            braking = physics.isBraking,
+            reversing = physics.gear == -1,
+            leftSig = (leftSignal || hazardOn) && blinkOn,
+            rightSig = (rightSignal || hazardOn) && blinkOn,
+            wiperDeg = wiperAngle,
+            isGarage = false,
+        )
+
+        // Particles & Rain
+        if (settings.graphicsQuality.particlesEnabled) {
+            particles.drawParticles(unlitShader, vpMatrix, camX, camZ)
+        }
+        if (settings.weather == WeatherType.RAIN) {
+            particles.drawRain(unlitShader, vpMatrix, physics.x, physics.z, settings.graphicsQuality.rainCount, rawDt)
+        }
+
+        // Emit HUD telemetry at ~20Hz so UI stays buttery smooth
+        hudEmitAccum += rawDt
+        if (hudEmitAccum >= 0.05f) {
+            hudEmitAccum = 0f
+            val gdx = physics.x - city.gasStationX
+            val gdz = physics.z - city.gasStationZ
+            val hasCp = activeMode == GameMode.TIME_TRIAL && !modeFinished && checkpointIdx < city.checkpoints.size
+            val cp = if (hasCp) city.checkpoints[checkpointIdx] else null
+            onTelemetry(
+                HudTelemetry(
+                    speedKmh = (physics.speedMs * 3.6f).toInt(),
+                    rpm = physics.rpm,
+                    maxRpm = physics.maxRpm,
+                    gear = physics.gear,
+                    nosPercent = physics.nosLevel,
+                    fuelPercent = physics.fuelLevel,
+                    engineTempC = physics.engineTempC,
+                    healthPercent = physics.health,
+                    headlightsOn = effectiveHeadlights,
+                    highBeamOn = highBeamOn,
+                    leftSignal = leftSignal,
+                    rightSignal = rightSignal,
+                    hazardOn = hazardOn,
+                    wipersOn = wipersOn || settings.weather == WeatherType.RAIN,
+                    steeringAngle = physics.steerVisualRad,
+                    driftScoreActive = driftAccumScore.toInt(),
+                    driftCombo = driftCombo,
+                    modeScore = modeScore,
+                    modeTimerSec = modeTimerSec,
+                    checkpointsPassed = checkpointIdx,
+                    checkpointsTotal = city.checkpoints.size,
+                    nearMissCount = nearMissCount,
+                    distanceSessionKm = physics.distanceMeters / 1000f,
+                    fps = currentFps,
+                    cameraMode = cameraMode,
+                    playerX = physics.x,
+                    playerZ = physics.z,
+                    playerYawRad = physics.yawRad,
+                    nearGasStation = (gdx * gdx + gdz * gdz) < 220f,
+                    statusBannerFa = statusBanner,
+                    trafficDots = traffic.cars.map { Pair(it.x, it.z) },
+                    checkpointX = cp?.x ?: 0f,
+                    checkpointZ = cp?.z ?: 0f,
+                    hasCheckpoint = hasCp,
+                    modeFinished = modeFinished,
+                    crashedWarning = physics.crashedThisFrame,
+                    isDrifting = physics.isDrifting,
+                    isReversing = physics.gear == -1,
+                ),
+            )
+        }
+    }
+
+    private fun updateGameModeLogic(dt: Float) {
+        when (activeMode) {
+            GameMode.FREE_DRIVE -> {
+                if (physics.isDrifting) {
+                    driftAccumScore += dt * physics.slipAngleDeg * physics.speedMs * 0.4f
+                }
+            }
+            GameMode.DRIFT -> {
+                modeTimerSec = (modeTimerSec - dt).coerceAtLeast(0f)
+                if (physics.isDrifting) {
+                    val pts = dt * physics.slipAngleDeg * physics.speedMs * 1.15f
+                    driftAccumScore += pts
+                    driftComboTimer = 2.2f
+                    if (driftAccumScore > 600 && driftCombo < 2) driftCombo = 2
+                    if (driftAccumScore > 1600 && driftCombo < 3) driftCombo = 3
+                    if (driftAccumScore > 3000 && driftCombo < 4) driftCombo = 4
+                } else {
+                    if (driftComboTimer > 0f) {
+                        driftComboTimer -= dt
+                    } else if (driftAccumScore > 10f) {
+                        val banked = (driftAccumScore * driftCombo).toInt()
+                        modeScore += banked
+                        showBanner("+$banked امتیاز دریفت!")
+                        driftAccumScore = 0f
+                        driftCombo = 1
+                    }
+                }
+                if (physics.crashedThisFrame && driftAccumScore > 30f) {
+                    driftAccumScore = 0f
+                    driftCombo = 1
+                    showBanner("برخورد! کمبو سوخت")
+                }
+                if (modeTimerSec <= 0f) {
+                    modeScore += (driftAccumScore * driftCombo).toInt()
+                    driftAccumScore = 0f
+                    modeFinished = true
+                    val reward = (modeScore * 4500L).coerceIn(5_000_000L, 160_000_000L)
+                    val xp = (modeScore / 20).coerceIn(60, 600)
+                    onModeFinished(activeMode, modeScore, reward, xp, 0f)
+                }
+            }
+            GameMode.TRAFFIC -> {
+                modeTimerSec = (modeTimerSec - dt).coerceAtLeast(0f)
+                if (traffic.nearMissEventsThisFrame > 0) {
+                    nearMissCount += traffic.nearMissEventsThisFrame
+                    val bonus = (physics.speedMs * 10f).toInt() * traffic.nearMissEventsThisFrame
+                    modeScore += bonus
+                    showBanner("سبقت نزدیک! +$bonus")
+                }
+                if (modeTimerSec <= 0f) {
+                    modeFinished = true
+                    val reward = (modeScore * 6000L + nearMissCount * 2_500_000L).coerceIn(6_000_000L, 180_000_000L)
+                    val xp = (modeScore / 15 + nearMissCount * 25).coerceIn(80, 650)
+                    onModeFinished(activeMode, modeScore, reward, xp, 0f)
+                }
+            }
+            GameMode.TIME_TRIAL -> {
+                modeTimerSec = (modeTimerSec - dt).coerceAtLeast(0f)
+                if (checkpointIdx < city.checkpoints.size) {
+                    val cp = city.checkpoints[checkpointIdx]
+                    val dx = physics.x - cp.x
+                    val dz = physics.z - cp.z
+                    if (dx * dx + dz * dz < 81f) {
+                        checkpointIdx++
+                        modeScore += 250
+                        modeTimerSec += 9f
+                        showBanner("چک‌پوینت $checkpointIdx از ${city.checkpoints.size} (+۹ ثانیه)")
+                        if (checkpointIdx >= city.checkpoints.size) {
+                            modeFinished = true
+                            val elapsed = 60f + (city.checkpoints.size * 9f) - modeTimerSec
+                            val reward = 45_000_000L + (modeTimerSec.toLong() * 1_200_000L)
+                            onModeFinished(activeMode, modeScore, reward, 320, elapsed.coerceAtLeast(10f))
+                        }
+                    }
+                }
+                if (modeTimerSec <= 0f && !modeFinished) {
+                    modeFinished = true
+                    onModeFinished(activeMode, modeScore, 4_000_000L, 50, 0f)
+                }
+            }
+        }
+    }
+
+    private fun updateDrivingCamera(model: CarModel, rawDt: Float) {
+        val fwdX = sin(physics.yawRad); val fwdZ = cos(physics.yawRad)
+        val leftX = cos(physics.yawRad); val leftZ = -sin(physics.yawRad)
+        val lookSign = if (lookBack) -1f else 1f
+
+        val shakeX = if (camShake > 0.01f) (sin(animTimeSec * 52f) * camShake) else 0f
+        val shakeY = if (camShake > 0.01f) (cos(animTimeSec * 61f) * camShake * 0.6f) else 0f
+
+        when (cameraMode) {
+            CameraMode.CHASE_CLOSE -> {
+                val dist = 6.2f
+                val tx = physics.x - fwdX * dist * lookSign + shakeX
+                val tz = physics.z - fwdZ * dist * lookSign
+                val ty = 2.45f + shakeY
+                val smooth = (7.8f * rawDt).coerceAtMost(1f)
+                camX += (tx - camX) * smooth
+                camY += (ty - camY) * smooth
+                camZ += (tz - camZ) * smooth
+                camLookX = physics.x + fwdX * 4.5f * lookSign
+                camLookY = 1.15f
+                camLookZ = physics.z + fwdZ * 4.5f * lookSign
+            }
+            CameraMode.CHASE_FAR -> {
+                val dist = 9.4f
+                val tx = physics.x - fwdX * dist * lookSign + shakeX
+                val tz = physics.z - fwdZ * dist * lookSign
+                val ty = 3.9f + shakeY
+                val smooth = (6.2f * rawDt).coerceAtMost(1f)
+                camX += (tx - camX) * smooth
+                camY += (ty - camY) * smooth
+                camZ += (tz - camZ) * smooth
+                camLookX = physics.x + fwdX * 5.0f * lookSign
+                camLookY = 1.3f
+                camLookZ = physics.z + fwdZ * 5.0f * lookSign
+            }
+            CameraMode.COCKPIT -> {
+                val chassisY = model.spec.clearance + (activeCustomization.frontRideHeight + activeCustomization.rearRideHeight) * 0.5f
+                val eyeLocalX = model.steerPivotX
+                val eyeLocalY = chassisY + model.spec.height * 0.68f
+                val eyeLocalZ = model.steerPivotZ - 0.34f
+                camX = physics.x + fwdX * eyeLocalZ + leftX * eyeLocalX + shakeX * 0.25f
+                camY = physics.y + eyeLocalY + shakeY * 0.2f
+                camZ = physics.z + fwdZ * eyeLocalZ + leftZ * eyeLocalX
+                camLookX = camX + fwdX * 14f * lookSign
+                camLookY = camY - 0.35f
+                camLookZ = camZ + fwdZ * 14f * lookSign
+            }
+            CameraMode.HOOD -> {
+                val chassisY = model.spec.clearance + activeCustomization.frontRideHeight
+                val zOff = model.spec.length * 0.14f
+                camX = physics.x + fwdX * zOff + shakeX * 0.3f
+                camY = physics.y + chassisY + model.spec.height * 0.64f + shakeY * 0.2f
+                camZ = physics.z + fwdZ * zOff
+                camLookX = camX + fwdX * 16f * lookSign
+                camLookY = camY - 0.55f
+                camLookZ = camZ + fwdZ * 16f * lookSign
+            }
+            CameraMode.BUMPER -> {
+                val zOff = model.spec.length * 0.52f
+                camX = physics.x + fwdX * zOff + shakeX * 0.3f
+                camY = physics.y + 0.56f + shakeY * 0.15f
+                camZ = physics.z + fwdZ * zOff
+                camLookX = camX + fwdX * 18f * lookSign
+                camLookY = 0.62f
+                camLookZ = camZ + fwdZ * 18f * lookSign
+            }
+            CameraMode.CINEMATIC -> {
+                val orbit = animTimeSec * 0.45f
+                camX = physics.x + sin(orbit) * 7.8f
+                camY = 2.8f + sin(animTimeSec * 0.8f) * 0.5f
+                camZ = physics.z + cos(orbit) * 7.8f
+                camLookX = physics.x
+                camLookY = 1.0f
+                camLookZ = physics.z
+            }
+        }
+        // Soft clamp camera inside city perimeter so it never clips out of bounds
+        camX = camX.coerceIn(-city.worldHalfSize + 1f, city.worldHalfSize - 1f)
+        camZ = camZ.coerceIn(-city.worldHalfSize + 1f, city.worldHalfSize - 1f)
+    }
+
+    private fun drawCar(
+        model: CarModel,
+        cust: CarCustomization,
+        worldX: Float, worldY: Float, worldZ: Float,
+        yawRad: Float,
+        pitchDeg: Float, rollDeg: Float,
+        wheelSpinDeg: Float, steerRad: Float,
+        lightsOn: Boolean, highBeam: Boolean,
+        braking: Boolean, reversing: Boolean,
+        leftSig: Boolean, rightSig: Boolean,
+        wiperDeg: Float,
+        isGarage: Boolean,
+    ) {
+        val spec = model.spec
+        val bodyCol = rgbToFloats(cust.bodyColorRgb)
+        val roofCol = if (cust.roofColorRgb != null) rgbToFloats(cust.roofColorRgb) else bodyCol
+        val rimCol = rgbToFloats(cust.rimColorRgb)
+        val calCol = rgbToFloats(cust.caliperColorRgb)
+        val neonCol = rgbToFloats(cust.neonColorRgb)
+        val f = cust.paintFinish
+        val avgRide = (cust.frontRideHeight + cust.rearRideHeight) * 0.5f
+        val bodyBaseY = (spec.clearance + avgRide).coerceAtLeast(0.06f)
+        val rakeDeg = ((cust.frontRideHeight - cust.rearRideHeight) * 18f).coerceIn(-4f, 4f)
+
+        // Base world car transform (ground level)
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.translateM(modelMatrix, 0, worldX, worldY, worldZ)
+        Matrix.rotateM(modelMatrix, 0, Math.toDegrees(yawRad.toDouble()).toFloat(), 0f, 1f, 0f)
+
+        // Contact Shadow
+        if (activeSettings.graphicsQuality.shadowsEnabled || isGarage) {
+            drawLitMesh(model.shadowQuad, modelMatrix, 0f, 0f, 0f, false, 0, 0f, 1f, 0f, 0f, 0f, 0f, 0.52f)
+        }
+        // Neon underglow
+        if (cust.neonEnabled) {
+            drawLitMesh(
+                model.neonQuad, modelMatrix,
+                neonCol[0], neonCol[1], neonCol[2], false, 0,
+                0f, 1f, 0f, neonCol[0] * 0.9f, neonCol[1] * 0.9f, neonCol[2] * 0.9f, 0.42f,
+            )
+        }
+
+        // Elevated suspended chassis matrix (with pitch/roll/ride-height!)
+        System.arraycopy(modelMatrix, 0, subMatrix, 0, 16)
+        Matrix.translateM(subMatrix, 0, 0f, bodyBaseY, 0f)
+        Matrix.rotateM(subMatrix, 0, pitchDeg - rakeDeg, 1f, 0f, 0f)
+        Matrix.rotateM(subMatrix, 0, rollDeg, 0f, 0f, 1f)
+
+        // Main painted body
+        drawLitMesh(model.bodyMesh, subMatrix, bodyCol[0], bodyCol[1], bodyCol[2], true, 0, f.specular, f.shininess, f.metallic, 0f, 0f, 0f, 1f)
+        // Separate roof (dual-tone)
+        drawLitMesh(model.roofMesh, subMatrix, roofCol[0], roofCol[1], roofCol[2], true, 0, f.specular, f.shininess, f.metallic, 0f, 0f, 0f, 1f)
+        // Dark trim, bumpers, grilles, pillars, exhaust
+        drawLitMesh(model.trimMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.25f, 14f, 0.2f, 0f, 0f, 0f, 1f)
+
+        // Hinged Hood
+        val hoodM = FloatArray(16)
+        System.arraycopy(subMatrix, 0, hoodM, 0, 16)
+        Matrix.translateM(hoodM, 0, 0f, model.hoodPivotY, model.hoodPivotZ)
+        Matrix.rotateM(hoodM, 0, -hoodAngle, 1f, 0f, 0f)
+        drawLitMesh(model.hoodMesh, hoodM, bodyCol[0], bodyCol[1], bodyCol[2], true, 0, f.specular, f.shininess, f.metallic, 0f, 0f, 0f, 1f)
+
+        // Hinged Trunk
+        val trunkM = FloatArray(16)
+        System.arraycopy(subMatrix, 0, trunkM, 0, 16)
+        Matrix.translateM(trunkM, 0, 0f, model.trunkPivotY, model.trunkPivotZ)
+        Matrix.rotateM(trunkM, 0, trunkAngle, 1f, 0f, 0f)
+        drawLitMesh(model.trunkMesh, trunkM, bodyCol[0], bodyCol[1], bodyCol[2], true, 0, f.specular, f.shininess, f.metallic, 0f, 0f, 0f, 1f)
+
+        // Hinged Left & Right Doors
+        val ldM = FloatArray(16)
+        System.arraycopy(subMatrix, 0, ldM, 0, 16)
+        Matrix.translateM(ldM, 0, model.doorPivotX, model.doorPivotY, model.doorPivotZ)
+        Matrix.rotateM(ldM, 0, -doorAngle, 0f, 1f, 0f)
+        drawLitMesh(model.leftDoorMesh, ldM, bodyCol[0], bodyCol[1], bodyCol[2], true, 0, f.specular, f.shininess, f.metallic, 0f, 0f, 0f, 1f)
+
+        val rdM = FloatArray(16)
+        System.arraycopy(subMatrix, 0, rdM, 0, 16)
+        Matrix.translateM(rdM, 0, -model.doorPivotX, model.doorPivotY, model.doorPivotZ)
+        Matrix.rotateM(rdM, 0, doorAngle, 0f, 1f, 0f)
+        drawLitMesh(model.rightDoorMesh, rdM, bodyCol[0], bodyCol[1], bodyCol[2], true, 0, f.specular, f.shininess, f.metallic, 0f, 0f, 0f, 1f)
+
+        // Spoilers
+        when (cust.spoiler) {
+            com.example.data.SpoilerType.LIP -> drawLitMesh(model.spoilerLipMesh, subMatrix, bodyCol[0], bodyCol[1], bodyCol[2], true, 0, f.specular, f.shininess, f.metallic, 0f, 0f, 0f, 1f)
+            com.example.data.SpoilerType.GT_WING -> drawLitMesh(model.spoilerGtMesh, subMatrix, 0.12f, 0.13f, 0.16f, true, 0, 0.55f, 36f, 0.4f, 0f, 0f, 0f, 1f)
+            com.example.data.SpoilerType.NONE -> {}
+        }
+
+        // Interior Cockpit + Rotating Steering Wheel
+        drawLitMesh(model.interiorMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.12f, 8f, 0f, 0f, 0f, 0f, 1f)
+        val swM = FloatArray(16)
+        System.arraycopy(subMatrix, 0, swM, 0, 16)
+        Matrix.translateM(swM, 0, model.steerPivotX, model.steerPivotY, model.steerPivotZ)
+        Matrix.rotateM(swM, 0, -18f, 1f, 0f, 0f) // tilted toward driver
+        Matrix.rotateM(swM, 0, -Math.toDegrees(steerRad.toDouble()).toFloat() * 3.8f, 0f, 0f, 1f)
+        drawLitMesh(model.steeringWheelMesh, swM, 1f, 1f, 1f, true, 0, 0.25f, 18f, 0.2f, 0f, 0f, 0f, 1f)
+
+        // Animated front wiper
+        val wpM = FloatArray(16)
+        System.arraycopy(subMatrix, 0, wpM, 0, 16)
+        Matrix.translateM(wpM, 0, -0.32f, model.wiperPivotY, model.wiperPivotZ)
+        Matrix.rotateM(wpM, 0, wiperDeg, 0f, 0f, 1f)
+        drawLitMesh(model.wiperMesh, wpM, 1f, 1f, 1f, true, 0, 0.3f, 12f, 0f, 0f, 0f, 0f, 1f)
+
+        // Lights (emissive control!)
+        val hlGlow = if (lightsOn) (if (highBeam) 1.55f else 1.15f) else 0.08f
+        drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.98f, 0.90f, true, 0, 0.9f, 64f, 0.2f, hlGlow, hlGlow * 0.95f, hlGlow * 0.80f, 1f)
+        val tailGlow = if (lightsOn) 0.55f else 0.05f
+        drawLitMesh(model.taillightsMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.5f, 32f, 0f, tailGlow, 0.03f, 0.03f, 1f)
+        val brkGlow = if (braking) 1.35f else 0f
+        drawLitMesh(model.brakeLightsMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.6f, 32f, 0f, brkGlow, 0.02f, 0.02f, 1f)
+        val revGlow = if (reversing) 1.0f else 0f
+        drawLitMesh(model.reverseLightsMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.4f, 24f, 0f, revGlow, revGlow, revGlow, 1f)
+        val lSig = if (leftSig) 1.1f else 0f
+        val rSig = if (rightSig) 1.1f else 0f
+        drawLitMesh(model.leftSignalMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.3f, 16f, 0f, lSig, lSig * 0.6f, 0f, 1f)
+        drawLitMesh(model.rightSignalMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.3f, 16f, 0f, rSig, rSig * 0.6f, 0f, 1f)
+
+        // Iranian License Plates
+        drawLitMesh(model.plateFrontMesh, subMatrix, 1f, 1f, 1f, false, textures.plateTex, 0.2f, 12f, 0f, 0.06f, 0.06f, 0.06f, 1f)
+        drawLitMesh(model.plateRearMesh, subMatrix, 1f, 1f, 1f, false, textures.plateTex, 0.2f, 12f, 0f, 0.06f, 0.06f, 0.06f, 1f)
+
+        // 4 Independent Rotating Wheels (with steering pivot on front + camber!)
+        val halfTrack = spec.width * 0.47f
+        val halfWb = spec.wheelBase * 0.5f
+        val wheelY = spec.wheelRadius
+        val rimMesh = model.rimMeshFor(cust.rimStyle)
+        val steerDeg = Math.toDegrees(steerRad.toDouble()).toFloat()
+
+        val wheelPositions = listOf(
+            Triple(halfTrack, halfWb, true),   // Front Left
+            Triple(-halfTrack, halfWb, true),  // Front Right
+            Triple(halfTrack, -halfWb, false), // Rear Left
+            Triple(-halfTrack, -halfWb, false),// Rear Right
+        )
+        for ((wx, wz, isFront) in wheelPositions) {
+            System.arraycopy(modelMatrix, 0, wheelMatrix, 0, 16)
+            Matrix.translateM(wheelMatrix, 0, wx, wheelY, wz)
+            if (isFront) Matrix.rotateM(wheelMatrix, 0, steerDeg, 0f, 1f, 0f)
+            // Negative camber tilts top of wheel inward toward car center
+            val camberAngle = if (wx > 0f) -cust.camberDeg else cust.camberDeg
+            Matrix.rotateM(wheelMatrix, 0, camberAngle, 0f, 0f, 1f)
+            // Brake caliper stays non-spinning
+            drawLitMesh(model.caliperMesh, wheelMatrix, calCol[0], calCol[1], calCol[2], false, 0, 0.4f, 24f, 0.3f, 0f, 0f, 0f, 1f)
+            // Tire + Rim rotate around X axle
+            Matrix.rotateM(wheelMatrix, 0, wheelSpinDeg, 1f, 0f, 0f)
+            drawLitMesh(model.tireMesh, wheelMatrix, 1f, 1f, 1f, true, 0, 0.08f, 6f, 0f, 0f, 0f, 0f, 1f)
+            drawLitMesh(rimMesh, wheelMatrix, rimCol[0], rimCol[1], rimCol[2], true, 0, 0.85f, 64f, 0.72f, 0f, 0f, 0f, 1f)
+        }
+
+        // Tinted semi-transparent Glass drawn LAST so interior shows cleanly inside!
+        GLES20.glDepthMask(false)
+        val tintAlpha = (0.30f + cust.windowTint * 0.58f).coerceIn(0.28f, 0.90f)
+        val glassDark = (0.12f - cust.windowTint * 0.08f).coerceAtLeast(0.03f)
+        drawLitMesh(model.glassMesh, subMatrix, glassDark, glassDark + 0.04f, glassDark + 0.08f, false, 0, 1.1f, 88f, 0.5f, 0f, 0f, 0f, tintAlpha)
+        GLES20.glDepthMask(true)
+    }
+
+    private fun drawSimpleTrafficCar(model: CarModel, tc: TrafficCar, headlightsOn: Boolean) {
+        val c = rgbToFloats(tc.colorRgb)
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.translateM(modelMatrix, 0, tc.x, 0f, tc.z)
+        Matrix.rotateM(modelMatrix, 0, Math.toDegrees(tc.yawRad.toDouble()).toFloat(), 0f, 1f, 0f)
+
+        if (activeSettings.graphicsQuality.shadowsEnabled) {
+            drawLitMesh(model.shadowQuad, modelMatrix, 0f, 0f, 0f, false, 0, 0f, 1f, 0f, 0f, 0f, 0f, 0.45f)
+        }
+        System.arraycopy(modelMatrix, 0, subMatrix, 0, 16)
+        Matrix.translateM(subMatrix, 0, 0f, model.spec.clearance, 0f)
+        drawLitMesh(model.bodyMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
+        drawLitMesh(model.roofMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
+        drawLitMesh(model.trimMesh, subMatrix, 0.14f, 0.15f, 0.17f, false, 0, 0.2f, 10f, 0f, 0f, 0f, 0f, 1f)
+        drawLitMesh(model.glassMesh, subMatrix, 0.08f, 0.11f, 0.15f, false, 0, 0.9f, 64f, 0.4f, 0f, 0f, 0f, 0.85f)
+        val hl = if (headlightsOn) 1.0f else 0.05f
+        drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.95f, 0.8f, false, 0, 0.5f, 24f, 0f, hl, hl * 0.9f, hl * 0.7f, 1f)
+        val tl = if (headlightsOn || tc.speed < 2f) 0.75f else 0.08f
+        drawLitMesh(model.taillightsMesh, subMatrix, 1f, 0.08f, 0.08f, false, 0, 0.4f, 16f, 0f, tl, 0.02f, 0.02f, 1f)
+
+        val ht = model.spec.width * 0.46f
+        val hw = model.spec.wheelBase * 0.5f
+        for ((wx, wz) in listOf(Pair(ht, hw), Pair(-ht, hw), Pair(ht, -hw), Pair(-ht, -hw))) {
+            System.arraycopy(modelMatrix, 0, wheelMatrix, 0, 16)
+            Matrix.translateM(wheelMatrix, 0, wx, model.spec.wheelRadius, wz)
+            drawLitMesh(model.tireMesh, wheelMatrix, 0.12f, 0.12f, 0.13f, false, 0, 0.08f, 6f, 0f, 0f, 0f, 0f, 1f)
+        }
+    }
+
+    private fun drawLitMesh(
+        mesh: GpuMesh,
+        modelM: FloatArray,
+        r: Float, g: Float, b: Float,
+        useVertColor: Boolean,
+        texId: Int,
+        specStrength: Float, shininess: Float, metallic: Float,
+        emR: Float, emG: Float, emB: Float,
+        alpha: Float,
+    ) {
+        Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelM, 0)
+        GLES20.glUniformMatrix4fv(litShader.uMvp, 1, false, mvpMatrix, 0)
+        GLES20.glUniformMatrix4fv(litShader.uModel, 1, false, modelM, 0)
+        GLES20.glUniform3f(litShader.uColor, r, g, b)
+        GLES20.glUniform1f(litShader.uUseVertexColor, if (useVertColor) 1f else 0f)
+        if (texId != 0) {
+            GLES20.glUniform1f(litShader.uUseTexture, 1f)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId)
+            GLES20.glUniform1i(litShader.uTexture, 0)
+        } else {
+            GLES20.glUniform1f(litShader.uUseTexture, 0f)
+        }
+        GLES20.glUniform1f(litShader.uSpecularStrength, specStrength)
+        GLES20.glUniform1f(litShader.uShininess, shininess)
+        GLES20.glUniform1f(litShader.uMetallic, metallic)
+        GLES20.glUniform3f(litShader.uEmissive, emR, emG, emB)
+        GLES20.glUniform1f(litShader.uAlpha, alpha)
+        mesh.drawLit(litShader)
+    }
+
+    private fun applyCommonUniforms(
+        env: SceneLighting,
+        camX: Float, camY: Float, camZ: Float,
+        hlX: Float, hlY: Float, hlZ: Float,
+        hDirX: Float, hDirY: Float, hDirZ: Float,
+        hlOn: Boolean,
+        wetness: Float,
+    ) {
+        GLES20.glUniform3f(litShader.uLightDir, env.lightDirX, env.lightDirY, env.lightDirZ)
+        GLES20.glUniform3f(litShader.uLightColor, env.lightR, env.lightG, env.lightB)
+        GLES20.glUniform3f(litShader.uAmbientColor, env.ambR, env.ambG, env.ambB)
+        GLES20.glUniform3f(litShader.uGroundBounceColor, env.gndR, env.gndG, env.gndB)
+        GLES20.glUniform3f(litShader.uCameraPos, camX, camY, camZ)
+        GLES20.glUniform3f(litShader.uFogColor, env.skyR, env.skyG, env.skyB)
+        GLES20.glUniform1f(litShader.uFogStart, env.fogStart)
+        GLES20.glUniform1f(litShader.uFogEnd, env.fogEnd)
+        GLES20.glUniform3f(litShader.uHeadlightPos, hlX, hlY, hlZ)
+        GLES20.glUniform3f(litShader.uHeadlightDir, hDirX, hDirY, hDirZ)
+        GLES20.glUniform1f(litShader.uHeadlightOn, if (hlOn) 1f else 0f)
+        GLES20.glUniform1f(litShader.uWetness, wetness)
+    }
+
+    private fun showBanner(text: String) {
+        statusBanner = text
+        bannerTimer = 2.6f
+    }
+
+    private data class SceneLighting(
+        val skyR: Float, val skyG: Float, val skyB: Float,
+        val lightDirX: Float, val lightDirY: Float, val lightDirZ: Float,
+        val lightR: Float, val lightG: Float, val lightB: Float,
+        val ambR: Float, val ambG: Float, val ambB: Float,
+        val gndR: Float, val gndG: Float, val gndB: Float,
+        val fogStart: Float, val fogEnd: Float,
+    )
+
+    private fun computeLighting(garage: Boolean, time: TimeOfDay, weather: WeatherType, drawDist: Float): SceneLighting {
+        if (garage) {
+            return SceneLighting(
+                skyR = 0.05f, skyG = 0.06f, skyB = 0.09f,
+                lightDirX = 0.45f, lightDirY = 0.85f, lightDirZ = 0.55f,
+                lightR = 1.05f, lightG = 1.02f, lightB = 0.98f,
+                ambR = 0.42f, ambG = 0.46f, ambB = 0.55f,
+                gndR = 0.12f, gndG = 0.13f, gndB = 0.18f,
+                fogStart = 18f, fogEnd = 48f,
+            )
+        }
+        val base = when (time) {
+            TimeOfDay.MORNING -> SceneLighting(0.62f, 0.76f, 0.92f, 0.7f, 0.55f, 0.4f, 0.95f, 0.90f, 0.82f, 0.45f, 0.50f, 0.60f, 0.24f, 0.22f, 0.20f, drawDist * 0.45f, drawDist)
+            TimeOfDay.NOON -> SceneLighting(0.46f, 0.72f, 0.96f, 0.3f, 0.95f, 0.25f, 1.05f, 1.03f, 0.98f, 0.48f, 0.56f, 0.66f, 0.28f, 0.26f, 0.24f, drawDist * 0.52f, drawDist)
+            TimeOfDay.SUNSET -> SceneLighting(0.86f, 0.48f, 0.32f, -0.78f, 0.28f, 0.55f, 1.05f, 0.66f, 0.42f, 0.42f, 0.34f, 0.42f, 0.24f, 0.16f, 0.14f, drawDist * 0.38f, drawDist * 0.95f)
+            TimeOfDay.NIGHT -> SceneLighting(0.04f, 0.06f, 0.12f, -0.3f, 0.85f, 0.45f, 0.26f, 0.32f, 0.46f, 0.16f, 0.19f, 0.28f, 0.08f, 0.08f, 0.10f, drawDist * 0.28f, drawDist * 0.80f)
+        }
+        return when (weather) {
+            WeatherType.CLEAR -> base
+            WeatherType.CLOUDY -> base.copy(skyR = base.skyR * 0.78f, skyG = base.skyG * 0.80f, skyB = base.skyB * 0.84f, lightR = base.lightR * 0.72f, lightG = base.lightG * 0.74f, lightB = base.lightB * 0.78f)
+            WeatherType.RAIN -> base.copy(skyR = base.skyR * 0.50f, skyG = base.skyG * 0.56f, skyB = base.skyB * 0.66f, lightR = base.lightR * 0.55f, lightG = base.lightG * 0.60f, lightB = base.lightB * 0.70f, fogStart = drawDist * 0.18f, fogEnd = drawDist * 0.68f)
+            WeatherType.FOG -> base.copy(fogStart = 18f, fogEnd = drawDist * 0.42f, lightR = base.lightR * 0.7f, lightG = base.lightG * 0.7f, lightB = base.lightB * 0.72f)
+        }
+    }
+
+    fun getMinimapBuildings(): List<MinimapBuilding> = if (::city.isInitialized) city.minimapBuildings else emptyList()
+}

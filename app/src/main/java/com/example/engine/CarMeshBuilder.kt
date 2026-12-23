@@ -1,0 +1,499 @@
+package com.example.engine
+
+import com.example.data.CarBodyStyle
+import com.example.data.CarSpec
+import com.example.data.RimStyle
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+class CarModel(
+    val spec: CarSpec,
+    val bodyMesh: GpuMesh,
+    val roofMesh: GpuMesh,
+    val hoodMesh: GpuMesh,
+    val trunkMesh: GpuMesh,
+    val leftDoorMesh: GpuMesh,
+    val rightDoorMesh: GpuMesh,
+    val glassMesh: GpuMesh,
+    val trimMesh: GpuMesh,
+    val interiorMesh: GpuMesh,
+    val steeringWheelMesh: GpuMesh,
+    val headlightsMesh: GpuMesh,
+    val taillightsMesh: GpuMesh,
+    val brakeLightsMesh: GpuMesh,
+    val reverseLightsMesh: GpuMesh,
+    val leftSignalMesh: GpuMesh,
+    val rightSignalMesh: GpuMesh,
+    val wiperMesh: GpuMesh,
+    val spoilerLipMesh: GpuMesh,
+    val spoilerGtMesh: GpuMesh,
+    val plateFrontMesh: GpuMesh,
+    val plateRearMesh: GpuMesh,
+    val tireMesh: GpuMesh,
+    val rimSteelMesh: GpuMesh,
+    val rimFiveSpokeMesh: GpuMesh,
+    val rimMultiSpokeMesh: GpuMesh,
+    val rimDeepDishMesh: GpuMesh,
+    val caliperMesh: GpuMesh,
+    val shadowQuad: GpuMesh,
+    val neonQuad: GpuMesh,
+    // Pivot positions in car local space (relative to chassis base)
+    val hoodPivotY: Float,
+    val hoodPivotZ: Float,
+    val trunkPivotY: Float,
+    val trunkPivotZ: Float,
+    val doorPivotX: Float,
+    val doorPivotY: Float,
+    val doorPivotZ: Float,
+    val steerPivotX: Float,
+    val steerPivotY: Float,
+    val steerPivotZ: Float,
+    val wiperPivotY: Float,
+    val wiperPivotZ: Float,
+    val exhaustX: Float,
+    val exhaustY: Float,
+    val exhaustZ: Float,
+) {
+    fun rimMeshFor(style: RimStyle): GpuMesh = when (style) {
+        RimStyle.STEEL -> rimSteelMesh
+        RimStyle.FIVE_SPOKE -> rimFiveSpokeMesh
+        RimStyle.MULTI_SPOKE -> rimMultiSpokeMesh
+        RimStyle.DEEP_DISH -> rimDeepDishMesh
+    }
+
+    fun dispose() {
+        listOf(
+            bodyMesh, roofMesh, hoodMesh, trunkMesh, leftDoorMesh, rightDoorMesh,
+            glassMesh, trimMesh, interiorMesh, steeringWheelMesh, headlightsMesh,
+            taillightsMesh, brakeLightsMesh, reverseLightsMesh, leftSignalMesh,
+            rightSignalMesh, wiperMesh, spoilerLipMesh, spoilerGtMesh, plateFrontMesh,
+            plateRearMesh, tireMesh, rimSteelMesh, rimFiveSpokeMesh, rimMultiSpokeMesh,
+            rimDeepDishMesh, caliperMesh, shadowQuad, neonQuad,
+        ).forEach { it.dispose() }
+    }
+}
+
+object CarMeshBuilder {
+    fun buildCar(spec: CarSpec): CarModel {
+        val L = spec.length
+        val W = spec.width
+        val H = spec.height
+        val hw = W * 0.5f
+        val hl = L * 0.5f
+        val wb = spec.wheelBase
+        val wr = spec.wheelRadius
+        val ww = spec.wheelWidth
+
+        // Local vertical layout: y = 0 is bottom of lower chassis/sill
+        val bodyH = when (spec.bodyStyle) {
+            CarBodyStyle.SUV_OFFROAD -> H * 0.42f
+            CarBodyStyle.PICKUP -> H * 0.36f
+            else -> H * 0.38f
+        }
+        val cabinH = when (spec.bodyStyle) {
+            CarBodyStyle.SUV_OFFROAD -> H * 0.43f
+            CarBodyStyle.PICKUP -> H * 0.44f
+            else -> H * 0.42f
+        }
+        val beltY = bodyH
+        val roofY = beltY + cabinH
+
+        // Longitudinal profile zones (car faces +Z)
+        val (hoodStartZ, windBottomZ, windTopZ, roofBackZ, rearGlassBottomZ) = when (spec.bodyStyle) {
+            CarBodyStyle.HATCHBACK -> floatArrayOf(hl * 0.96f, hl * 0.38f, hl * 0.08f, -hl * 0.72f, -hl * 0.92f)
+            CarBodyStyle.PICKUP -> floatArrayOf(hl * 0.95f, hl * 0.38f, hl * 0.14f, -hl * 0.08f, -hl * 0.12f)
+            CarBodyStyle.SUV_OFFROAD -> floatArrayOf(hl * 0.95f, hl * 0.38f, hl * 0.14f, -hl * 0.78f, -hl * 0.93f)
+            CarBodyStyle.CLASSIC_SEDAN -> floatArrayOf(hl * 0.97f, hl * 0.34f, hl * 0.12f, -hl * 0.32f, -hl * 0.54f)
+            CarBodyStyle.SPORT_SEDAN -> floatArrayOf(hl * 0.98f, hl * 0.34f, hl * 0.06f, -hl * 0.34f, -hl * 0.64f)
+            else -> floatArrayOf(hl * 0.96f, hl * 0.36f, hl * 0.10f, -hl * 0.36f, -hl * 0.62f)
+        }
+
+        val body = MeshBuilder()
+        val roof = MeshBuilder()
+        val hood = MeshBuilder()
+        val trunk = MeshBuilder()
+        val leftDoor = MeshBuilder()
+        val rightDoor = MeshBuilder()
+        val glass = MeshBuilder()
+        val trim = MeshBuilder()
+        val interior = MeshBuilder()
+        val steerWheel = MeshBuilder()
+        val headlights = MeshBuilder()
+        val taillights = MeshBuilder()
+        val brakeLights = MeshBuilder()
+        val reverseLights = MeshBuilder()
+        val leftSig = MeshBuilder()
+        val rightSig = MeshBuilder()
+        val wiper = MeshBuilder()
+        val spoilerLip = MeshBuilder()
+        val spoilerGt = MeshBuilder()
+        val plateFront = MeshBuilder()
+        val plateRear = MeshBuilder()
+
+        // 1) Lower sculpted body chassis
+        body.trapezoid(
+            y0 = 0.03f, y1 = beltY * 0.72f,
+            zB0 = -hl * 0.96f, zB1 = hl * 0.97f, wB = hw * 0.96f,
+            zT0 = -hl * 0.98f, zT1 = hl * 0.98f, wT = hw,
+            r = 1f, g = 1f, b = 1f,
+        )
+        // Upper shoulder line (leaving cutout feeling near top)
+        body.trapezoid(
+            y0 = beltY * 0.70f, y1 = beltY,
+            zB0 = -hl * 0.97f, zB1 = hl * 0.96f, wB = hw,
+            zT0 = -hl * 0.94f, zT1 = hl * 0.92f, wT = hw * 0.93f,
+            r = 0.97f, g = 0.97f, b = 0.97f,
+        )
+        // Wheel arches (flares)
+        val frontZ = wb * 0.5f
+        val rearZ = -wb * 0.5f
+        for (wz in listOf(frontZ, rearZ)) {
+            for (sx in listOf(-1f, 1f)) {
+                body.box(sx * hw * 0.96f, beltY * 0.50f, wz, 0.09f, beltY * 0.42f, wr * 2.15f, 0.95f, 0.95f, 0.95f)
+            }
+        }
+        // Pickup open cargo bed walls & floor
+        if (spec.bodyStyle == CarBodyStyle.PICKUP) {
+            val bedStart = -hl * 0.14f
+            val bedEnd = -hl * 0.96f
+            val bedMid = (bedStart + bedEnd) * 0.5f
+            val bedLen = bedStart - bedEnd
+            body.box(hw * 0.89f, beltY + 0.12f, bedMid, 0.11f, 0.28f, bedLen, 0.96f, 0.96f, 0.96f)
+            body.box(-hw * 0.89f, beltY + 0.12f, bedMid, 0.11f, 0.28f, bedLen, 0.96f, 0.96f, 0.96f)
+            body.box(0f, beltY + 0.12f, bedEnd + 0.06f, hw * 1.84f, 0.28f, 0.11f, 0.92f, 0.92f, 0.92f)
+            trim.box(0f, beltY + 0.02f, bedMid, hw * 1.66f, 0.06f, bedLen - 0.10f, 0.16f, 0.17f, 0.19f)
+            // Nissan-blue style side bed rail bars
+            trim.cylinderZ(hw * 0.90f, beltY + 0.34f, bedEnd + 0.12f, bedStart - 0.05f, 0.022f, 8, 0.80f, 0.82f, 0.86f)
+            trim.cylinderZ(-hw * 0.90f, beltY + 0.34f, bedEnd + 0.12f, bedStart - 0.05f, 0.022f, 8, 0.80f, 0.82f, 0.86f)
+        }
+
+        // Front & Rear bumpers + Side skirts + Grille + Diffuser
+        trim.box(0f, 0.11f, hl * 0.99f, W * 0.95f, 0.19f, 0.14f, 0.14f, 0.15f, 0.18f)
+        trim.box(0f, 0.12f, -hl * 0.99f, W * 0.95f, 0.21f, 0.14f, 0.14f, 0.15f, 0.18f)
+        // Lower front splitter & side skirts
+        trim.box(0f, 0.03f, hl * 1.02f, W * 0.90f, 0.045f, 0.16f, 0.08f, 0.09f, 0.10f)
+        trim.box(hw * 0.97f, 0.05f, 0f, 0.08f, 0.06f, wb * 0.82f, 0.10f, 0.11f, 0.13f)
+        trim.box(-hw * 0.97f, 0.05f, 0f, 0.08f, 0.06f, wb * 0.82f, 0.10f, 0.11f, 0.13f)
+        // Front radiator grille with horizontal slats
+        trim.box(0f, beltY * 0.56f, hl * 0.985f, W * 0.48f, beltY * 0.32f, 0.06f, 0.07f, 0.08f, 0.09f)
+        trim.box(0f, beltY * 0.62f, hl * 1.00f, W * 0.44f, 0.025f, 0.04f, 0.78f, 0.80f, 0.84f)
+        trim.box(0f, beltY * 0.50f, hl * 1.00f, W * 0.44f, 0.025f, 0.04f, 0.78f, 0.80f, 0.84f)
+        // Rear diffuser & exhaust tip(s)
+        val exhaustX = -hw * 0.58f
+        val exhaustY = 0.08f
+        val exhaustZ = -hl * 1.04f
+        trim.box(0f, 0.06f, -hl * 1.01f, W * 0.56f, 0.10f, 0.08f, 0.07f, 0.07f, 0.09f)
+        trim.cylinderZ(exhaustX, exhaustY, -hl * 0.96f, -hl * 1.08f, 0.042f, 10, 0.72f, 0.74f, 0.78f)
+        if (spec.bodyStyle == CarBodyStyle.SPORT_SEDAN || spec.bodyStyle == CarBodyStyle.SUV_OFFROAD) {
+            trim.cylinderZ(-exhaustX, exhaustY, -hl * 0.96f, -hl * 1.08f, 0.042f, 10, 0.72f, 0.74f, 0.78f)
+        }
+        // Dark underbody floor pan & wheel wells so you never see through the car
+        trim.box(0f, 0.01f, 0f, W * 0.86f, 0.04f, L * 0.90f, 0.05f, 0.06f, 0.07f)
+
+        // 2) Hinged Hood panel (pivot at windBottomZ so hood tilts open upward from front)
+        val hoodPivotY = beltY + 0.02f
+        val hoodPivotZ = windBottomZ
+        val hoodLen = hoodStartZ - windBottomZ
+        hood.trapezoid(
+            y0 = -0.02f, y1 = 0.045f,
+            zB0 = 0f, zB1 = hoodLen * 0.98f, wB = hw * 0.86f,
+            zT0 = 0f, zT1 = hoodLen * 0.92f, wT = hw * 0.78f,
+            r = 1f, g = 1f, b = 1f,
+        )
+        // Hood power bulge crease
+        hood.box(0f, 0.048f, hoodLen * 0.45f, hw * 0.65f, 0.02f, hoodLen * 0.72f, 0.96f, 0.96f, 0.96f)
+
+        // 3) Hinged Trunk lid (for sedans) or tailgate/hatch
+        val trunkPivotY = beltY + 0.02f
+        val trunkPivotZ = rearGlassBottomZ
+        val trunkLen = (rearGlassBottomZ - (-hl * 0.94f)).coerceAtLeast(0.20f)
+        if (spec.bodyStyle != CarBodyStyle.PICKUP && spec.bodyStyle != CarBodyStyle.HATCHBACK && spec.bodyStyle != CarBodyStyle.SUV_OFFROAD) {
+            trunk.trapezoid(
+                y0 = -0.02f, y1 = 0.045f,
+                zB0 = -trunkLen, zB1 = 0f, wB = hw * 0.84f,
+                zT0 = -trunkLen * 0.96f, zT1 = 0f, wT = hw * 0.78f,
+                r = 1f, g = 1f, b = 1f,
+            )
+        } else {
+            // Small rear cap lip for hatchback/SUV/pickup
+            trunk.box(0f, 0f, -0.08f, W * 0.76f, 0.05f, 0.16f, 0.95f, 0.95f, 0.95f)
+        }
+
+        // 4) Hinged Left & Right Doors (pivot at front A-pillar edge so they swing outward)
+        val doorPivotX = hw * 0.95f
+        val doorPivotY = beltY * 0.5f
+        val doorPivotZ = windBottomZ - 0.06f
+        val doorLen = (windBottomZ - (roofBackZ.coerceAtLeast(-hl * 0.28f))).coerceIn(0.85f, 1.35f)
+        // Left door (+X)
+        leftDoor.box(0.03f, 0f, -doorLen * 0.5f, 0.08f, beltY * 0.82f, doorLen, 1f, 1f, 1f)
+        leftDoor.box(0.075f, beltY * 0.25f, -doorLen * 0.72f, 0.03f, 0.04f, 0.16f, 0.15f, 0.16f, 0.18f) // handle
+        // Left side mirror
+        leftDoor.box(0.11f, beltY * 0.48f, -0.16f, 0.16f, 0.085f, 0.12f, 0.12f, 0.13f, 0.15f)
+        // Right door (-X)
+        rightDoor.box(-0.03f, 0f, -doorLen * 0.5f, 0.08f, beltY * 0.82f, doorLen, 1f, 1f, 1f)
+        rightDoor.box(-0.075f, beltY * 0.25f, -doorLen * 0.72f, 0.03f, 0.04f, 0.16f, 0.15f, 0.16f, 0.18f)
+        rightDoor.box(-0.11f, beltY * 0.48f, -0.16f, 0.16f, 0.085f, 0.12f, 0.12f, 0.13f, 0.15f)
+
+        // 5) Cabin Roof (separate mesh for dual-tone customization!) & Pillars
+        val roofW = hw * 0.78f
+        val roofMidZ = (windTopZ + roofBackZ) * 0.5f
+        val roofLen = (windTopZ - roofBackZ).coerceAtLeast(0.42f)
+        roof.trapezoid(
+            y0 = roofY - 0.06f, y1 = roofY + 0.01f,
+            zB0 = roofBackZ, zB1 = windTopZ, wB = roofW,
+            zT0 = roofBackZ + 0.05f, zT1 = windTopZ - 0.05f, wT = roofW * 0.94f,
+            r = 1f, g = 1f, b = 1f,
+        )
+        // A, B, C pillars (dark painted metal frames)
+        val pColor = 0.12f
+        for (sx in listOf(-1f, 1f)) {
+            // A-pillar
+            pillarSegment(trim, sx * hw * 0.87f, beltY, windBottomZ, sx * roofW * 0.97f, roofY - 0.04f, windTopZ, 0.045f, pColor)
+            // C-pillar
+            pillarSegment(trim, sx * hw * 0.87f, beltY, rearGlassBottomZ, sx * roofW * 0.97f, roofY - 0.04f, roofBackZ, 0.065f, pColor)
+            // B-pillar
+            if (spec.bodyStyle != CarBodyStyle.PICKUP) {
+                val bZ = (windTopZ + roofBackZ) * 0.55f
+                pillarSegment(trim, sx * hw * 0.88f, beltY, bZ, sx * roofW * 0.98f, roofY - 0.04f, bZ, 0.04f, pColor)
+            }
+        }
+
+        // 6) Tinted Glass Windows (front windshield, rear glass, side windows)
+        // Windshield (double-sided so visible from cockpit too)
+        glass.quadDoubleSided(
+            -hw * 0.84f, beltY + 0.02f, windBottomZ,
+            hw * 0.84f, beltY + 0.02f, windBottomZ,
+            roofW * 0.94f, roofY - 0.04f, windTopZ,
+            -roofW * 0.94f, roofY - 0.04f, windTopZ,
+            1f, 1f, 1f,
+        )
+        // Rear window
+        glass.quadDoubleSided(
+            hw * 0.83f, beltY + 0.02f, rearGlassBottomZ,
+            -hw * 0.83f, beltY + 0.02f, rearGlassBottomZ,
+            -roofW * 0.94f, roofY - 0.04f, roofBackZ,
+            roofW * 0.94f, roofY - 0.04f, roofBackZ,
+            1f, 1f, 1f,
+        )
+        // Left & right side windows
+        glass.quadDoubleSided(
+            hw * 0.87f, beltY + 0.02f, windBottomZ - 0.02f,
+            hw * 0.87f, beltY + 0.02f, rearGlassBottomZ + 0.02f,
+            roofW * 0.96f, roofY - 0.04f, roofBackZ + 0.02f,
+            roofW * 0.96f, roofY - 0.04f, windTopZ - 0.02f,
+            1f, 1f, 1f,
+        )
+        glass.quadDoubleSided(
+            -hw * 0.87f, beltY + 0.02f, rearGlassBottomZ + 0.02f,
+            -hw * 0.87f, beltY + 0.02f, windBottomZ - 0.02f,
+            -roofW * 0.96f, roofY - 0.04f, windTopZ - 0.02f,
+            -roofW * 0.96f, roofY - 0.04f, roofBackZ + 0.02f,
+            1f, 1f, 1f,
+        )
+
+        // 7) Interior Cockpit (dashboard, instrument cluster, console, seats, shifter, mirror)
+        val dashZ = windBottomZ - 0.16f
+        interior.box(0f, beltY * 0.88f, dashZ, W * 0.82f, 0.24f, 0.34f, 0.11f, 0.12f, 0.14f)
+        // Instrument cluster hood & glowing dial strip on driver (+X) side
+        interior.box(hw * 0.42f, beltY * 1.02f, dashZ + 0.06f, 0.34f, 0.11f, 0.16f, 0.08f, 0.09f, 0.11f)
+        interior.box(hw * 0.42f, beltY * 1.00f, dashZ - 0.01f, 0.28f, 0.06f, 0.02f, 0.95f, 0.35f, 0.25f)
+        // Center console & gear shifter
+        interior.box(0f, beltY * 0.56f, dashZ - 0.36f, 0.24f, 0.26f, 0.72f, 0.10f, 0.11f, 0.13f)
+        interior.cylinderY(0f, beltY * 0.68f, beltY * 0.88f, dashZ - 0.30f, 0.014f, 0.014f, 8, 0.65f, 0.68f, 0.72f)
+        interior.cylinderY(0f, beltY * 0.88f, beltY * 0.93f, dashZ - 0.30f, 0.032f, 0.028f, 8, 0.85f, 0.22f, 0.20f)
+        // Driver & passenger seats
+        for (sx in listOf(hw * 0.40f, -hw * 0.40f)) {
+            interior.box(sx, beltY * 0.48f, dashZ - 0.58f, 0.46f, 0.14f, 0.48f, 0.18f, 0.19f, 0.22f)
+            interior.box(sx, beltY * 0.84f, dashZ - 0.82f, 0.44f, 0.58f, 0.13f, 0.18f, 0.19f, 0.22f)
+            interior.box(sx, beltY * 1.20f, dashZ - 0.83f, 0.22f, 0.14f, 0.10f, 0.16f, 0.17f, 0.20f)
+        }
+        // Rear bench seat (except pickup)
+        if (spec.bodyStyle != CarBodyStyle.PICKUP) {
+            interior.box(0f, beltY * 0.50f, roofBackZ + 0.16f, W * 0.74f, 0.16f, 0.42f, 0.15f, 0.16f, 0.19f)
+            interior.box(0f, beltY * 0.85f, roofBackZ - 0.04f, W * 0.72f, 0.52f, 0.14f, 0.15f, 0.16f, 0.19f)
+        }
+        // Rear-view mirror hanging at top center of windshield
+        interior.box(0f, roofY - 0.13f, windTopZ + 0.02f, 0.18f, 0.055f, 0.04f, 0.10f, 0.11f, 0.13f)
+
+        // Steering wheel mesh (centered at origin, rotates around Z axis!)
+        val steerPivotX = hw * 0.42f
+        val steerPivotY = beltY * 0.94f
+        val steerPivotZ = dashZ - 0.22f
+        val swRadius = 0.16f
+        val swSegs = 18
+        for (i in 0 until swSegs) {
+            val a0 = (i * 2.0 * PI / swSegs).toFloat()
+            val a1 = ((i + 1) * 2.0 * PI / swSegs).toFloat()
+            val cx = (cos(a0) + cos(a1)) * 0.5f * swRadius
+            val cy = (sin(a0) + sin(a1)) * 0.5f * swRadius
+            steerWheel.box(cx, cy, 0f, 0.045f, 0.045f, 0.032f, 0.12f, 0.13f, 0.15f)
+        }
+        // Red top center racing marker on steering wheel
+        steerWheel.box(0f, swRadius, 0f, 0.036f, 0.042f, 0.036f, 0.92f, 0.18f, 0.18f)
+        // Spokes & hub
+        steerWheel.box(0f, 0f, 0f, 0.09f, 0.08f, 0.045f, 0.16f, 0.17f, 0.20f)
+        steerWheel.box(0f, -swRadius * 0.48f, 0f, 0.038f, swRadius * 0.85f, 0.025f, 0.55f, 0.58f, 0.62f)
+        steerWheel.box(swRadius * 0.48f, 0f, 0f, swRadius * 0.85f, 0.036f, 0.025f, 0.55f, 0.58f, 0.62f)
+        steerWheel.box(-swRadius * 0.48f, 0f, 0f, swRadius * 0.85f, 0.036f, 0.025f, 0.55f, 0.58f, 0.62f)
+
+        // 8) Lights (Headlights, Taillights, Brake Lights, Reverse Lights, Turn Signals)
+        val lightY = beltY * 0.64f
+        // Headlights
+        headlights.box(hw * 0.67f, lightY, hl * 0.98f, W * 0.22f, beltY * 0.24f, 0.07f, 1f, 0.98f, 0.90f)
+        headlights.box(-hw * 0.67f, lightY, hl * 0.98f, W * 0.22f, beltY * 0.24f, 0.07f, 1f, 0.98f, 0.90f)
+        // Taillights
+        taillights.box(hw * 0.69f, lightY + 0.02f, -hl * 0.98f, W * 0.24f, beltY * 0.21f, 0.07f, 0.85f, 0.08f, 0.08f)
+        taillights.box(-hw * 0.69f, lightY + 0.02f, -hl * 0.98f, W * 0.24f, beltY * 0.21f, 0.07f, 0.85f, 0.08f, 0.08f)
+        // Brake lights (center + outer high glow)
+        brakeLights.box(hw * 0.69f, lightY + 0.02f, -hl * 0.99f, W * 0.22f, beltY * 0.14f, 0.06f, 1f, 0.06f, 0.06f)
+        brakeLights.box(-hw * 0.69f, lightY + 0.02f, -hl * 0.99f, W * 0.22f, beltY * 0.14f, 0.06f, 1f, 0.06f, 0.06f)
+        brakeLights.box(0f, roofY - 0.09f, roofBackZ - 0.04f, W * 0.28f, 0.035f, 0.04f, 1f, 0.06f, 0.06f)
+        // Reverse lights
+        reverseLights.box(hw * 0.50f, lightY - 0.02f, -hl * 0.99f, 0.13f, 0.07f, 0.05f, 0.95f, 0.96f, 1f)
+        reverseLights.box(-hw * 0.50f, lightY - 0.02f, -hl * 0.99f, 0.13f, 0.07f, 0.05f, 0.95f, 0.96f, 1f)
+        // Turn signals (front + rear amber)
+        leftSig.box(hw * 0.85f, lightY, hl * 0.97f, 0.10f, 0.09f, 0.07f, 1f, 0.65f, 0.05f)
+        leftSig.box(hw * 0.86f, lightY, -hl * 0.97f, 0.10f, 0.09f, 0.07f, 1f, 0.65f, 0.05f)
+        rightSig.box(-hw * 0.85f, lightY, hl * 0.97f, 0.10f, 0.09f, 0.07f, 1f, 0.65f, 0.05f)
+        rightSig.box(-hw * 0.86f, lightY, -hl * 0.97f, 0.10f, 0.09f, 0.07f, 1f, 0.65f, 0.05f)
+
+        // 9) Wiper blade mesh (pivots around Z)
+        val wiperPivotY = beltY + 0.04f
+        val wiperPivotZ = windBottomZ + 0.03f
+        wiper.box(0.22f, 0.01f, 0.01f, 0.44f, 0.022f, 0.022f, 0.08f, 0.09f, 0.10f)
+
+        // 10) Spoilers (Lip + GT Wing)
+        val spZ = -hl * 0.92f
+        val spY = if (spec.bodyStyle == CarBodyStyle.HATCHBACK || spec.bodyStyle == CarBodyStyle.SUV_OFFROAD) roofY else beltY + 0.05f
+        spoilerLip.box(0f, spY + 0.035f, spZ, W * 0.82f, 0.05f, 0.14f, 1f, 1f, 1f)
+        // GT Wing
+        spoilerGt.box(hw * 0.46f, spY + 0.14f, spZ, 0.045f, 0.28f, 0.14f, 0.10f, 0.11f, 0.13f)
+        spoilerGt.box(-hw * 0.46f, spY + 0.14f, spZ, 0.045f, 0.28f, 0.14f, 0.10f, 0.11f, 0.13f)
+        spoilerGt.box(0f, spY + 0.29f, spZ - 0.03f, W * 0.98f, 0.035f, 0.28f, 1f, 1f, 1f)
+        spoilerGt.box(hw * 0.50f, spY + 0.29f, spZ - 0.03f, 0.025f, 0.14f, 0.30f, 0.10f, 0.11f, 0.13f)
+        spoilerGt.box(-hw * 0.50f, spY + 0.29f, spZ - 0.03f, 0.025f, 0.14f, 0.30f, 0.10f, 0.11f, 0.13f)
+
+        // 11) Iranian License Plates (front & rear, UV mapped upright)
+        val pw = 0.26f; val ph = 0.06f
+        plateFront.quad(-pw, 0.14f - ph, hl * 1.065f, pw, 0.14f - ph, hl * 1.065f, pw, 0.14f + ph, hl * 1.065f, -pw, 0.14f + ph, hl * 1.065f, 1f, 1f, 1f, 1f, 1f, 0f, 0f)
+        plateRear.quad(pw, beltY * 0.46f - ph, -hl * 1.065f, -pw, beltY * 0.46f - ph, -hl * 1.065f, -pw, beltY * 0.46f + ph, -hl * 1.065f, pw, beltY * 0.46f + ph, -hl * 1.065f, 1f, 1f, 1f, 1f, 1f, 0f, 0f)
+
+        // 12) Wheels (centered at origin, rotates around X axis!)
+        val tire = MeshBuilder()
+        tire.cylinderX(-ww * 0.5f, ww * 0.5f, 0f, 0f, wr, 18, 0.11f, 0.12f, 0.13f)
+        val caliper = MeshBuilder()
+        caliper.box(0f, wr * 0.26f, wr * 0.28f, ww * 0.72f, wr * 0.32f, wr * 0.22f, 1f, 1f, 1f)
+
+        val rimSteel = buildRimMesh(wr, ww, 0, 0.62f)
+        val rimFive = buildRimMesh(wr, ww, 5, 0.70f)
+        val rimMulti = buildRimMesh(wr, ww, 10, 0.72f)
+        val rimDeep = buildRimMesh(wr, ww, 8, 0.74f)
+
+        // 13) Ground Shadow & Neon Underglow Quads
+        val shadow = MeshBuilder()
+        shadow.planeY(0f, 0.015f, 0f, W * 1.18f, L * 1.08f, 0f, 0f, 0f)
+        val neon = MeshBuilder()
+        neon.planeY(0f, 0.025f, 0f, W * 1.32f, L * 1.16f, 1f, 1f, 1f)
+
+        return CarModel(
+            spec = spec,
+            bodyMesh = body.buildGpuMesh(),
+            roofMesh = roof.buildGpuMesh(),
+            hoodMesh = hood.buildGpuMesh(),
+            trunkMesh = trunk.buildGpuMesh(),
+            leftDoorMesh = leftDoor.buildGpuMesh(),
+            rightDoorMesh = rightDoor.buildGpuMesh(),
+            glassMesh = glass.buildGpuMesh(),
+            trimMesh = trim.buildGpuMesh(),
+            interiorMesh = interior.buildGpuMesh(),
+            steeringWheelMesh = steerWheel.buildGpuMesh(),
+            headlightsMesh = headlights.buildGpuMesh(),
+            taillightsMesh = taillights.buildGpuMesh(),
+            brakeLightsMesh = brakeLights.buildGpuMesh(),
+            reverseLightsMesh = reverseLights.buildGpuMesh(),
+            leftSignalMesh = leftSig.buildGpuMesh(),
+            rightSignalMesh = rightSig.buildGpuMesh(),
+            wiperMesh = wiper.buildGpuMesh(),
+            spoilerLipMesh = spoilerLip.buildGpuMesh(),
+            spoilerGtMesh = spoilerGt.buildGpuMesh(),
+            plateFrontMesh = plateFront.buildGpuMesh(),
+            plateRearMesh = plateRear.buildGpuMesh(),
+            tireMesh = tire.buildGpuMesh(),
+            rimSteelMesh = rimSteel.buildGpuMesh(),
+            rimFiveSpokeMesh = rimFive.buildGpuMesh(),
+            rimMultiSpokeMesh = rimMulti.buildGpuMesh(),
+            rimDeepDishMesh = rimDeep.buildGpuMesh(),
+            caliperMesh = caliper.buildGpuMesh(),
+            shadowQuad = shadow.buildGpuMesh(),
+            neonQuad = neon.buildGpuMesh(),
+            hoodPivotY = hoodPivotY,
+            hoodPivotZ = hoodPivotZ,
+            trunkPivotY = trunkPivotY,
+            trunkPivotZ = trunkPivotZ,
+            doorPivotX = doorPivotX,
+            doorPivotY = doorPivotY,
+            doorPivotZ = doorPivotZ,
+            steerPivotX = steerPivotX,
+            steerPivotY = steerPivotY,
+            steerPivotZ = steerPivotZ,
+            wiperPivotY = wiperPivotY,
+            wiperPivotZ = wiperPivotZ,
+            exhaustX = exhaustX,
+            exhaustY = exhaustY,
+            exhaustZ = exhaustZ,
+        )
+    }
+
+    private fun buildRimMesh(wr: Float, ww: Float, spokes: Int, rimRatio: Float): MeshBuilder {
+        val m = MeshBuilder()
+        val rr = wr * rimRatio
+        // Outer hub & inner disc lip
+        m.cylinderX(-ww * 0.54f, ww * 0.54f, 0f, 0f, rr * 0.34f, 12, 1f, 1f, 1f)
+        if (spokes == 0) {
+            // Classic steel rim disc with small lug holes effect
+            m.cylinderX(-ww * 0.515f, ww * 0.515f, 0f, 0f, rr * 0.94f, 14, 0.85f, 0.85f, 0.85f)
+            return m
+        }
+        // Spokes
+        val thick = if (spokes >= 10) 0.025f else 0.044f
+        for (i in 0 until spokes) {
+            val a = (i * 2.0 * PI / spokes).toFloat()
+            val c = cos(a); val s = sin(a)
+            val cy = s * rr * 0.54f
+            val cz = c * rr * 0.54f
+            val szY = thick + kotlin.math.abs(s) * rr * 0.72f
+            val szZ = thick + kotlin.math.abs(c) * rr * 0.72f
+            m.box(0f, cy, cz, ww * 1.07f, szY * 0.55f, szZ * 0.55f, 1f, 1f, 1f)
+        }
+        // Outer barrel ring segments
+        val segs = 14
+        for (i in 0 until segs) {
+            val a = (i * 2.0 * PI / segs).toFloat()
+            val cy = sin(a) * rr * 0.95f
+            val cz = cos(a) * rr * 0.95f
+            m.box(0f, cy, cz, ww * 1.08f, rr * 0.17f, rr * 0.17f, 0.96f, 0.96f, 0.96f)
+        }
+        return m
+    }
+
+    private fun pillarSegment(
+        m: MeshBuilder,
+        x0: Float, y0: Float, z0: Float,
+        x1: Float, y1: Float, z1: Float,
+        thick: Float,
+        shade: Float,
+    ) {
+        val steps = 3
+        for (i in 0 until steps) {
+            val t = (i + 0.5f) / steps
+            m.box(
+                x0 + (x1 - x0) * t,
+                y0 + (y1 - y0) * t,
+                z0 + (z1 - z0) * t,
+                thick, (y1 - y0) / steps + 0.03f, kotlin.math.abs(z1 - z0) / steps + thick,
+                shade, shade, shade + 0.02f,
+            )
+        }
+    }
+}
