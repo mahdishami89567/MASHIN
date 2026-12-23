@@ -67,6 +67,9 @@ class VehiclePhysics(
         pitchDeg = 0f; rollDeg = 0f
         gear = 1; rpm = 850f
         turboBoost = 0f; crashedThisFrame = false
+        speedMs = 0f; forwardSpeedMs = 0f; lateralSpeedMs = 0f
+        steerVisualRad = 0f; accumulator = 0f; shiftCooldown = 0f
+        slipAngleDeg = 0f; isDrifting = false
     }
 
     fun repairAndRefuel() {
@@ -91,6 +94,7 @@ class VehiclePhysics(
     }
 
     fun setReverse() {
+        if (abs(forwardSpeedMs) > 1.2f) return
         gear = -1
         shiftCooldown = 0.25f
     }
@@ -244,7 +248,7 @@ class VehiclePhysics(
         // TCS (Traction Control) curbs wheelspin on wet/low grip
         isWheelSpinning = abs(longAccel) > 7.5f * effGrip && throttle > 0.7f
         if (settings.tcsEnabled && isWheelSpinning) {
-            longAccel *= 0.85f
+            longAccel = longAccel.coerceIn(-7.5f * effGrip, 7.5f * effGrip)
         }
 
         // Brake & Handbrake forces
@@ -276,6 +280,7 @@ class VehiclePhysics(
 
         // Update longitudinal velocity
         var nextFwd = forwardSpeedMs + longAccel * dt
+        if ((brake > 0.01f || input.handbrake) && throttle < 0.05f && nextFwd * forwardSpeedMs < 0f) nextFwd = 0f
 
         // Lateral tire grip / Drift physics
         val isRwd = spec.drivetrain == Drivetrain.RWD
@@ -286,23 +291,24 @@ class VehiclePhysics(
         }
         val lateralGrip = effGrip * (if (settings.escEnabled) 1.15f else 0.92f) * driftFactor
         val targetYawRate = if (speedMs > 0.4f) {
-            val dir = if (forwardSpeedMs >= -0.2f) 1f else -1f
-            val baseTurn = steerVisualRad * (forwardSpeedMs / spec.wheelBase) * 1.12f * dir
+            val baseTurn = kotlin.math.tan(steerVisualRad) * (forwardSpeedMs / spec.wheelBase)
             // Handbrake / RWD tail kick
             val oversteer = if (input.handbrake && speedMs > 5f) {
                 rawSteer * 1.55f * (if (settings.driftAssist) 1.0f else 1.25f)
             } else if (isRwd && throttle > 0.65f && speedMs > 7f && !settings.escEnabled) {
                 rawSteer * 0.62f
             } else 0f
-            (baseTurn + oversteer).coerceIn(-3.1f, 3.1f)
+            val maxYaw = ((9.81f * effGrip) / max(speedMs, 2f)).coerceIn(0.10f, 2.8f)
+            (baseTurn + oversteer).coerceIn(-maxYaw, maxYaw)
         } else 0f
 
         yawRate += (targetYawRate - yawRate) * (7.5f * dt).coerceAtMost(1f)
         yawRad += yawRate * dt
 
         // Dampen lateral slip speed according to tire grip
-        var nextLat = lateralSpeedMs
-        val latFriction = 7.8f * lateralGrip
+        // Retain momentum through heading changes, allowing genuine lateral slip.
+        var nextLat = lateralSpeedMs * cos(yawRate * dt) - nextFwd * sin(yawRate * dt)
+        val latFriction = 5.2f * lateralGrip
         nextLat += (0f - nextLat) * (latFriction * dt).coerceAtMost(1f)
 
         // Prevent infinite low-speed creep

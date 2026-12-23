@@ -108,14 +108,14 @@ fun GarageMenuOverlay(
                 .fillMaxWidth()
                 .height(92.dp)
                 .align(Alignment.TopCenter)
-                .background(Brush.verticalGradient(listOf(Color(0xBB070A0F), Color.Transparent))),
+                .background(Brush.verticalGradient(listOf(Color(0xE5101214), Color.Transparent))),
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(120.dp)
                 .align(Alignment.BottomCenter)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC070A0F)))),
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF5101214)))),
         )
 
         // Top Bar: Cash (Toman), Level/XP, Offline indicator, Profile, Settings
@@ -131,7 +131,7 @@ fun GarageMenuOverlay(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Brand + Player Level chip
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = GlassPanel,
                     border = BorderStroke(1.dp, GlassBorder),
                     modifier = Modifier
@@ -170,7 +170,7 @@ fun GarageMenuOverlay(
 
                 // Toman Cash Chip
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = GlassPanel,
                     border = BorderStroke(1.dp, AmberGauge.copy(alpha = 0.45f)),
                 ) {
@@ -194,7 +194,7 @@ fun GarageMenuOverlay(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Honest Offline Status Button
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = GlassPanel,
                     border = BorderStroke(1.dp, GlassBorder),
                     modifier = Modifier
@@ -349,7 +349,7 @@ fun GarageMenuOverlay(
 @Composable
 private fun GarageNavPill(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(8.dp),
         color = if (selected) CrimsonRedline else GlassPanel,
         border = BorderStroke(1.dp, if (selected) CrimsonRedline else GlassBorder),
         modifier = Modifier

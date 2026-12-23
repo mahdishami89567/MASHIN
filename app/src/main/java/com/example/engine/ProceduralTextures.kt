@@ -15,6 +15,7 @@ import android.opengl.GLUtils
 import kotlin.random.Random
 
 class ProceduralTextures {
+    val softShadowTex: Int
     val roadTex: Int
     val sidewalkTex: Int
     val grassTex: Int
@@ -29,6 +30,7 @@ class ProceduralTextures {
         private set
 
     init {
+        softShadowTex = upload(createShadowBitmap(), repeat = false)
         roadTex = upload(createAsphaltBitmap(), repeat = true)
         sidewalkTex = upload(createSidewalkBitmap(), repeat = true)
         grassTex = upload(createGrassBitmap(), repeat = true)
@@ -61,16 +63,32 @@ class ProceduralTextures {
         GLES20.glGenTextures(1, ids, 0)
         val id = ids[0]
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id)
-        val wrap = if (repeat) GLES20.GL_REPEAT else GLES20.GL_CLAMP_TO_EDGE
+        val wrap = if (repeat && (bitmap.width and (bitmap.width - 1)) == 0 && (bitmap.height and (bitmap.height - 1)) == 0) GLES20.GL_REPEAT else GLES20.GL_CLAMP_TO_EDGE
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, wrap)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, wrap)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
+        val pot = (bitmap.width and (bitmap.width - 1)) == 0 && (bitmap.height and (bitmap.height - 1)) == 0
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, if (pot) GLES20.GL_LINEAR_MIPMAP_LINEAR else GLES20.GL_LINEAR)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
-        GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
+        if (pot) GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
         bitmap.recycle()
         return id
+    }
+
+    private fun createShadowBitmap(): Bitmap {
+        val n = 128
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val data = IntArray(n*n)
+        for (y in 0 until n) for (x in 0 until n) {
+            val dx = kotlin.math.abs((x + 0.5f) / n * 2f - 1f)
+            val dy = kotlin.math.abs((y + 0.5f) / n * 2f - 1f)
+            val d = kotlin.math.sqrt(dx*dx*dx*dx + dy*dy*dy*dy)
+            val t = ((1f - d) / 0.62f).coerceIn(0f,1f)
+            data[y*n+x] = Color.argb((255 * t*t*(3f-2f*t)).toInt(), 0, 0, 0)
+        }
+        bmp.setPixels(data,0,n,0,0,n,n)
+        return bmp
     }
 
     private fun createAsphaltBitmap(): Bitmap {
@@ -278,7 +296,7 @@ class ProceduralTextures {
     )
 
     fun dispose() {
-        val all = (listOf(roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, roadSignTex, plateTex) + shopSigns)
+        val all = (listOf(softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, roadSignTex, plateTex) + shopSigns)
             .filter { it != 0 }.toIntArray()
         GLES20.glDeleteTextures(all.size, all, 0)
     }

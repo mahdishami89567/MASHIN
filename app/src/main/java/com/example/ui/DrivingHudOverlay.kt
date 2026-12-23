@@ -524,7 +524,7 @@ private fun SpeedometerCluster(telemetry: HudTelemetry, fuelEnabled: Boolean) {
     val rpmFrac = (telemetry.rpm / telemetry.maxRpm).coerceIn(0f, 1f)
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(9.dp),
         color = GlassPanel,
         border = BorderStroke(1.dp, GlassBorder),
     ) {
@@ -536,7 +536,20 @@ private fun SpeedometerCluster(telemetry: HudTelemetry, fuelEnabled: Boolean) {
             // Circular RPM Arc + Speed
             Box(modifier = Modifier.size(86.dp), contentAlignment = Alignment.Center) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = 6.dp.toPx()
+                    val stroke = 4.dp.toPx()
+                    val radius = size.minDimension * 0.46f
+                    val c = center
+                    for (i in 0..27) {
+                        val angle = (135f + i * 10f) * PI.toFloat() / 180f
+                        val major = i % 3 == 0
+                        val inner = radius - if (major) 7.dp.toPx() else 3.dp.toPx()
+                        drawLine(
+                            if (i >= 23) CrimsonRedline else TextSecondary,
+                            Offset(c.x + cos(angle)*inner, c.y + sin(angle)*inner),
+                            Offset(c.x + cos(angle)*radius, c.y + sin(angle)*radius),
+                            strokeWidth = if (major) 1.5.dp.toPx() else 0.8.dp.toPx()
+                        )
+                    }
                     drawArc(
                         color = Color.White.copy(alpha = 0.14f),
                         startAngle = 135f, sweepAngle = 270f, useCenter = false,
@@ -685,13 +698,16 @@ private fun RotarySteeringWheel(onSteerChange: (Float) -> Unit) {
             val c = Offset(size.width / 2f, size.height / 2f)
             rotate(angleDeg, c) {
                 drawCircle(Color(0x99121821), r)
-                drawCircle(Color(0xFFE2E8F0), r, style = Stroke(12.dp.toPx()))
+                drawCircle(Color(0xFF17191C), r, style = Stroke(14.dp.toPx()))
+                drawCircle(Color(0xFF777D83), r, style = Stroke(2.dp.toPx()))
+                drawCircle(Color(0xFF32363A), r - 5.dp.toPx(), style = Stroke(2.dp.toPx()))
                 // Spokes
                 drawLine(Color(0xFF94A3B8), Offset(c.x - r + 6f, c.y), Offset(c.x + r - 6f, c.y), 7.dp.toPx())
                 drawLine(Color(0xFF94A3B8), c, Offset(c.x, c.y + r - 6f), 7.dp.toPx())
                 // Red racing top stripe
                 drawLine(CrimsonRedline, Offset(c.x, c.y - r - 5f), Offset(c.x, c.y - r + 11f), 6.dp.toPx(), cap = StrokeCap.Round)
-                drawCircle(CrimsonRedline, 12.dp.toPx(), c)
+                drawCircle(Color(0xFF2D3034), 18.dp.toPx(), c)
+                drawCircle(Color(0xFF777D83), 18.dp.toPx(), c, style = Stroke(1.dp.toPx()))
             }
         }
     }
@@ -716,9 +732,10 @@ private fun HoldButton(
                 awaitFirstDown(requireUnconsumed = false)
                 pressed = true
                 onPressChange(true)
-                waitForUpOrCancellation()
-                pressed = false
-                onPressChange(false)
+                try { waitForUpOrCancellation() } finally {
+                    pressed = false
+                    onPressChange(false)
+                }
             }
         },
     ) {

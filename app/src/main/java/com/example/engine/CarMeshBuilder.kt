@@ -6,6 +6,9 @@ import com.example.data.RimStyle
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.abs
+import kotlin.math.max
 
 class CarModel(
     val spec: CarSpec,
@@ -131,28 +134,8 @@ object CarMeshBuilder {
         val plateFront = MeshBuilder()
         val plateRear = MeshBuilder()
 
-        // 1) Lower sculpted body chassis
-        body.trapezoid(
-            y0 = 0.03f, y1 = beltY * 0.72f,
-            zB0 = -hl * 0.96f, zB1 = hl * 0.97f, wB = hw * 0.96f,
-            zT0 = -hl * 0.98f, zT1 = hl * 0.98f, wT = hw,
-            r = 1f, g = 1f, b = 1f,
-        )
-        // Upper shoulder line (leaving cutout feeling near top)
-        body.trapezoid(
-            y0 = beltY * 0.70f, y1 = beltY,
-            zB0 = -hl * 0.97f, zB1 = hl * 0.96f, wB = hw,
-            zT0 = -hl * 0.94f, zT1 = hl * 0.92f, wT = hw * 0.93f,
-            r = 0.97f, g = 0.97f, b = 0.97f,
-        )
-        // Wheel arches (flares)
-        val frontZ = wb * 0.5f
-        val rearZ = -wb * 0.5f
-        for (wz in listOf(frontZ, rearZ)) {
-            for (sx in listOf(-1f, 1f)) {
-                body.box(sx * hw * 0.96f, beltY * 0.50f, wz, 0.09f, beltY * 0.42f, wr * 2.15f, 0.95f, 0.95f, 0.95f)
-            }
-        }
+        // Contoured body with open wheel wells, varying shoulders and rounded bumpers.
+        sculptBody(body, spec, beltY)
         // Pickup open cargo bed walls & floor
         if (spec.bodyStyle == CarBodyStyle.PICKUP) {
             val bedStart = -hl * 0.14f
@@ -226,17 +209,17 @@ object CarMeshBuilder {
         val doorPivotZ = windBottomZ - 0.06f
         val doorLen = (windBottomZ - (roofBackZ.coerceAtLeast(-hl * 0.28f))).coerceIn(0.85f, 1.35f)
         // Left door (+X)
-        leftDoor.box(0.03f, 0f, -doorLen * 0.5f, 0.08f, beltY * 0.82f, doorLen, 1f, 1f, 1f)
-        leftDoor.box(0.075f, beltY * 0.25f, -doorLen * 0.72f, 0.03f, 0.04f, 0.16f, 0.15f, 0.16f, 0.18f) // handle
+        leftDoor.box(0.012f, 0f, -doorLen * 0.5f, 0.025f, beltY * 0.67f, doorLen, 1f, 1f, 1f)
+        leftDoor.box(0.045f, beltY * 0.25f, -doorLen * 0.72f, 0.03f, 0.04f, 0.16f, 0.15f, 0.16f, 0.18f) // handle
         // Left side mirror
         leftDoor.box(0.11f, beltY * 0.48f, -0.16f, 0.16f, 0.085f, 0.12f, 0.12f, 0.13f, 0.15f)
         // Right door (-X)
-        rightDoor.box(-0.03f, 0f, -doorLen * 0.5f, 0.08f, beltY * 0.82f, doorLen, 1f, 1f, 1f)
-        rightDoor.box(-0.075f, beltY * 0.25f, -doorLen * 0.72f, 0.03f, 0.04f, 0.16f, 0.15f, 0.16f, 0.18f)
+        rightDoor.box(-0.012f, 0f, -doorLen * 0.5f, 0.025f, beltY * 0.67f, doorLen, 1f, 1f, 1f)
+        rightDoor.box(-0.045f, beltY * 0.25f, -doorLen * 0.72f, 0.03f, 0.04f, 0.16f, 0.15f, 0.16f, 0.18f)
         rightDoor.box(-0.11f, beltY * 0.48f, -0.16f, 0.16f, 0.085f, 0.12f, 0.12f, 0.13f, 0.15f)
 
         // 5) Cabin Roof (separate mesh for dual-tone customization!) & Pillars
-        val roofW = hw * 0.78f
+        val roofW = hw * if (spec.id == "peugeot_206") 0.72f else 0.78f
         val roofMidZ = (windTopZ + roofBackZ) * 0.5f
         val roofLen = (windTopZ - roofBackZ).coerceAtLeast(0.42f)
         roof.trapezoid(
@@ -339,12 +322,30 @@ object CarMeshBuilder {
 
         // 8) Lights (Headlights, Taillights, Brake Lights, Reverse Lights, Turn Signals)
         val lightY = beltY * 0.64f
-        // Headlights
-        headlights.box(hw * 0.67f, lightY, hl * 0.98f, W * 0.22f, beltY * 0.24f, 0.07f, 1f, 0.98f, 0.90f)
-        headlights.box(-hw * 0.67f, lightY, hl * 0.98f, W * 0.22f, beltY * 0.24f, 0.07f, 1f, 0.98f, 0.90f)
-        // Taillights
-        taillights.box(hw * 0.69f, lightY + 0.02f, -hl * 0.98f, W * 0.24f, beltY * 0.21f, 0.07f, 0.85f, 0.08f, 0.08f)
-        taillights.box(-hw * 0.69f, lightY + 0.02f, -hl * 0.98f, W * 0.24f, beltY * 0.21f, 0.07f, 0.85f, 0.08f, 0.08f)
+        // Distinct tapered lenses and inset reflectors for each family.
+        val lampHeight = when (spec.id) {
+            "peykan_classic", "nissan_blue" -> 0.19f
+            "pride_131", "pride_111" -> 0.13f
+            "peugeot_206" -> 0.20f
+            "peugeot_405", "peugeot_pars" -> 0.115f
+            else -> 0.10f
+        }
+        for (side in listOf(-1f, 1f)) {
+            val cx = side * hw * 0.68f
+            val wide = W * if (spec.id == "peugeot_206") 0.28f else 0.23f
+            val z = hl * 0.993f
+            trim.box(cx, lightY, z - 0.012f, wide + 0.035f, lampHeight + 0.025f, 0.045f, 0.055f, 0.06f, 0.07f)
+            headlights.trapezoid(lightY - lampHeight * 0.5f, lightY + lampHeight * 0.5f,
+                z - 0.030f, z + 0.017f, wide * 0.46f,
+                z - 0.065f, z + 0.006f, wide * 0.50f, 0.76f, 0.81f, 0.86f, cx)
+            for (i in 0..2) {
+                headlights.box(cx + (i - 1) * wide * 0.24f, lightY, z + 0.018f,
+                    wide * 0.17f, lampHeight * 0.45f, 0.012f, 0.98f, 0.98f, 0.94f)
+            }
+            taillights.trapezoid(lightY - 0.055f, lightY + 0.080f,
+                -hl * 1.01f, -hl * 0.971f, wide * 0.43f,
+                -hl * 1.006f, -hl * 0.970f, wide * 0.5f, 0.55f, 0.035f, 0.043f, cx)
+        }
         // Brake lights (center + outer high glow)
         brakeLights.box(hw * 0.69f, lightY + 0.02f, -hl * 0.99f, W * 0.22f, beltY * 0.14f, 0.06f, 1f, 0.06f, 0.06f)
         brakeLights.box(-hw * 0.69f, lightY + 0.02f, -hl * 0.99f, W * 0.22f, beltY * 0.14f, 0.06f, 1f, 0.06f, 0.06f)
@@ -381,7 +382,14 @@ object CarMeshBuilder {
 
         // 12) Wheels (centered at origin, rotates around X axis!)
         val tire = MeshBuilder()
-        tire.cylinderX(-ww * 0.5f, ww * 0.5f, 0f, 0f, wr, 18, 0.11f, 0.12f, 0.13f)
+        tire.cylinderX(-ww * 0.38f, ww * 0.38f, 0f, 0f, wr, 48, 0.085f, 0.09f, 0.095f, false, false)
+        tire.cylinderX(-ww * 0.5f, ww * 0.5f, 0f, 0f, wr * 0.90f, 48, 0.12f, 0.125f, 0.13f)
+        // Rounded tire shoulders and visible circumferential tread grooves.
+        tire.cylinderX(-ww * 0.44f, ww * 0.44f, 0f, 0f, wr * 0.975f, 48, 0.095f, 0.10f, 0.105f, false, false)
+        for (i in -2..2) {
+            val tx = i * ww * 0.145f
+            tire.cylinderX(tx - 0.006f, tx + 0.006f, 0f, 0f, wr * 1.001f, 48, 0.035f, 0.037f, 0.04f, false, false)
+        }
         val caliper = MeshBuilder()
         caliper.box(0f, wr * 0.26f, wr * 0.28f, ww * 0.72f, wr * 0.32f, wr * 0.22f, 1f, 1f, 1f)
 
@@ -392,7 +400,7 @@ object CarMeshBuilder {
 
         // 13) Ground Shadow & Neon Underglow Quads
         val shadow = MeshBuilder()
-        shadow.planeY(0f, 0.015f, 0f, W * 1.18f, L * 1.08f, 0f, 0f, 0f)
+        shadow.planeY(0f, 0.015f, 0f, W * 1.50f, L * 1.22f, 0f, 0f, 0f)
         val neon = MeshBuilder()
         neon.planeY(0f, 0.025f, 0f, W * 1.32f, L * 1.16f, 1f, 1f, 1f)
 
@@ -445,14 +453,76 @@ object CarMeshBuilder {
         )
     }
 
+    private fun sculptBody(mesh: MeshBuilder, spec: CarSpec, belt: Float) {
+        val hl = spec.length * 0.5f
+        val hw = spec.width * 0.5f
+        val archRadius = spec.wheelRadius * 1.16f
+        val axle = spec.wheelBase * 0.5f
+        val smooth = when (spec.id) {
+            "peugeot_206", "tara_v4", "super_azar" -> 0.15f
+            "peykan_classic", "nissan_blue" -> 0.055f
+            else -> 0.10f
+        }
+        val sections = (0..100).map { -hl * 0.993f + 1.986f * hl * it / 100f }.toMutableList()
+        for (center in listOf(-axle, axle)) {
+            sections.add((center - archRadius).coerceIn(-hl * 0.993f, hl * 0.993f))
+            sections.add((center + archRadius).coerceIn(-hl * 0.993f, hl * 0.993f))
+        }
+        val zs = sections.distinct().sorted()
+        fun contour(z: Float): Array<FloatArray> {
+            val end = abs(z / hl)
+            val nose = ((end - 0.72f) / 0.28f).coerceIn(0f, 1f)
+            val width = hw * (1f - smooth * nose * nose)
+            val dw = minOf(abs(z - axle), abs(z + axle))
+            val opening = if (dw < archRadius) spec.wheelRadius - spec.clearance +
+                sqrt((archRadius * archRadius - dw * dw).coerceAtLeast(0f)) else 0f
+            val bottom = max(0.035f, opening).coerceAtMost(belt * 0.91f)
+            val top = belt * (1f - 0.045f * nose)
+            val span = top - bottom
+            val flare = if (dw < archRadius * 1.22f) 0.015f * (1f - dw / (archRadius * 1.22f)) else 0f
+            return arrayOf(
+                floatArrayOf(width * 0.89f, bottom),
+                floatArrayOf(width * (0.985f + flare), bottom + span * 0.20f),
+                floatArrayOf(width * 1.004f, bottom + span * 0.57f),
+                floatArrayOf(width * 0.975f, bottom + span * 0.84f),
+                floatArrayOf(width * 0.91f, top),
+                floatArrayOf(width * 0.72f, top + 0.012f)
+            )
+        }
+        for (j in 0 until zs.lastIndex) {
+            val a = zs[j]; val b = zs[j+1]
+            val pa = contour(a); val pb = contour(b)
+            for (k in 0 until pa.lastIndex) {
+                val u = pa[k]; val v = pa[k+1]; val w = pb[k]; val t = pb[k+1]
+                mesh.quad(w[0],w[1],b,u[0],u[1],a,v[0],v[1],a,t[0],t[1],b)
+                mesh.quad(-u[0],u[1],a,-w[0],w[1],b,-t[0],t[1],b,-v[0],v[1],a)
+            }
+            val u = pa.last(); val v = pb.last()
+            mesh.quad(-v[0],v[1],b,v[0],v[1],b,u[0],u[1],a,-u[0],u[1],a)
+            // Inner wheel-well flange shades the lip, preserving real silhouette.
+            val k = pa[0]; val m = pb[0]
+            mesh.quad(k[0],k[1],a,m[0],m[1],b,m[0]*0.85f,m[1],b,k[0]*0.85f,k[1],a,0.30f,0.30f,0.30f)
+            mesh.quad(-m[0],m[1],b,-k[0],k[1],a,-k[0]*0.85f,k[1],a,-m[0]*0.85f,m[1],b,0.30f,0.30f,0.30f)
+        }
+        for (front in listOf(false,true)) {
+            val z = if (front) zs.last() else zs.first()
+            val p = contour(z)
+            for (i in 0 until p.lastIndex) {
+                val a = p[i]; val b = p[i+1]
+                if (front) mesh.quad(-a[0],a[1],z,a[0],a[1],z,b[0],b[1],z,-b[0],b[1],z)
+                else mesh.quad(a[0],a[1],z,-a[0],a[1],z,-b[0],b[1],z,b[0],b[1],z)
+            }
+        }
+    }
+
     private fun buildRimMesh(wr: Float, ww: Float, spokes: Int, rimRatio: Float): MeshBuilder {
         val m = MeshBuilder()
         val rr = wr * rimRatio
         // Outer hub & inner disc lip
-        m.cylinderX(-ww * 0.54f, ww * 0.54f, 0f, 0f, rr * 0.34f, 12, 1f, 1f, 1f)
+        m.cylinderX(-ww * 0.54f, ww * 0.54f, 0f, 0f, rr * 0.34f, 32, 1f, 1f, 1f)
         if (spokes == 0) {
             // Classic steel rim disc with small lug holes effect
-            m.cylinderX(-ww * 0.515f, ww * 0.515f, 0f, 0f, rr * 0.94f, 14, 0.85f, 0.85f, 0.85f)
+            m.cylinderX(-ww * 0.515f, ww * 0.515f, 0f, 0f, rr * 0.94f, 40, 0.85f, 0.85f, 0.85f)
             return m
         }
         // Spokes

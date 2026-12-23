@@ -725,7 +725,9 @@ class GameRenderer(
 
         // Contact Shadow
         if (activeSettings.graphicsQuality.shadowsEnabled || isGarage) {
-            drawLitMesh(model.shadowQuad, modelMatrix, 0f, 0f, 0f, false, 0, 0f, 1f, 0f, 0f, 0f, 0f, 0.52f)
+            GLES20.glDepthMask(false)
+            drawLitMesh(model.shadowQuad, modelMatrix, 0f, 0f, 0f, false, textures.softShadowTex, 0f, 1f, 0f, 0f, 0f, 0f, 0.78f)
+            GLES20.glDepthMask(true)
         }
         // Neon underglow
         if (cust.neonEnabled) {
@@ -860,7 +862,9 @@ class GameRenderer(
         Matrix.rotateM(modelMatrix, 0, Math.toDegrees(tc.yawRad.toDouble()).toFloat(), 0f, 1f, 0f)
 
         if (activeSettings.graphicsQuality.shadowsEnabled) {
-            drawLitMesh(model.shadowQuad, modelMatrix, 0f, 0f, 0f, false, 0, 0f, 1f, 0f, 0f, 0f, 0f, 0.45f)
+            GLES20.glDepthMask(false)
+            drawLitMesh(model.shadowQuad, modelMatrix, 0f, 0f, 0f, false, textures.softShadowTex, 0f, 1f, 0f, 0f, 0f, 0f, 0.70f)
+            GLES20.glDepthMask(true)
         }
         System.arraycopy(modelMatrix, 0, subMatrix, 0, 16)
         Matrix.translateM(subMatrix, 0, 0f, model.spec.clearance, 0f)

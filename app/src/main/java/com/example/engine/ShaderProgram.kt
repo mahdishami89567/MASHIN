@@ -91,12 +91,14 @@ class LitShaderProgram {
                 vec3 L = normalize(uLightDir);
 
                 vec3 baseColor = uColor;
+                float opacity = uAlpha;
                 if (uUseVertexColor > 0.5) {
                     baseColor *= vVertColor;
                 }
                 if (uUseTexture > 0.5) {
                     vec4 texel = texture2D(uTexture, vUv);
                     baseColor *= texel.rgb;
+                    opacity *= texel.a;
                 }
 
                 // Hemisphere ambient (sky top + warm asphalt bounce bottom)
@@ -115,10 +117,21 @@ class LitShaderProgram {
                 vec3 specTint = mix(vec3(1.0), baseColor, uMetallic);
                 vec3 specular = uLightColor * specPow * effectiveSpec * specTint;
 
-                // Fresnel sky rim reflection for glossy/metallic car paint & glass
-                float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-                vec3 rimRefl = mix(uGroundBounceColor, uAmbientColor * 1.4 + uLightColor * 0.35, clamp(reflect(-V, N).y * 0.5 + 0.5, 0.0, 1.0));
-                vec3 envTerm = rimRefl * fresnel * (0.22 + uMetallic * 0.45 + uWetness * 0.15) * step(0.25, uSpecularStrength);
+                // Analytic environment reflection: horizon, sky, ground and soft highlight bands.
+                vec3 R = reflect(-V, N);
+                float nv = clamp(dot(N, V), 0.0, 1.0);
+                float fresnel = 0.055 + 0.945 * pow(1.0 - nv, 5.0);
+                float sky = smoothstep(-0.08, 0.40, R.y);
+                vec3 env = mix(uGroundBounceColor * 0.52, uAmbientColor * 1.25, sky);
+                float horizon = exp(-abs(R.y - 0.10) * 13.0);
+                float highlight = pow(max(dot(R, normalize(vec3(-0.52,0.63,0.57))),0.0),22.0);
+                env += uLightColor * (horizon * 0.24 + highlight * 0.52);
+                float gloss = clamp(uSpecularStrength, 0.0, 1.0);
+                vec3 envTerm = env * gloss * (fresnel * 0.62 + 0.16 * uMetallic);
+                diffuse *= 1.0 - uMetallic * 0.22;
+                // Very subtle paint grain, only on glossy surfaces.
+                float grain = fract(sin(dot(vWorldPos.xy + vWorldPos.z, vec2(12.9898,78.233))) * 4375.45);
+                envTerm *= 0.985 + grain * 0.03;
 
                 // Player headlight spot illumination on road & buildings
                 vec3 headlightTerm = vec3(0.0);
@@ -143,7 +156,7 @@ class LitShaderProgram {
                 float fogFactor = clamp((camDist - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);
                 col = mix(col, uFogColor, fogFactor * fogFactor * 0.85 + fogFactor * 0.15);
 
-                gl_FragColor = vec4(col, uAlpha);
+                gl_FragColor = vec4(col, opacity);
             }
         """.trimIndent()
 
