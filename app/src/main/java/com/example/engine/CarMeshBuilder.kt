@@ -150,6 +150,7 @@ object CarMeshBuilder {
 
         // Contoured body with open wheel wells, varying shoulders and rounded bumpers.
         sculptBody(body, spec, beltY, rearGlassBottomZ, windBottomZ)
+        body.smoothPanel()
         // Pickup open cargo bed walls & floor
         if (spec.bodyStyle == CarBodyStyle.PICKUP) {
             val bedStart = -hl * 0.14f
@@ -166,16 +167,37 @@ object CarMeshBuilder {
         }
 
         // Front & Rear bumpers + Side skirts + Grille + Diffuser
-        trim.box(0f, 0.11f, hl * 0.99f, W * 0.95f, 0.19f, 0.14f, 0.14f, 0.15f, 0.18f)
-        trim.box(0f, 0.12f, -hl * 0.99f, W * 0.95f, 0.21f, 0.14f, 0.14f, 0.15f, 0.18f)
-        // Lower front splitter & side skirts
-        trim.box(0f, 0.03f, hl * 1.02f, W * 0.90f, 0.045f, 0.16f, 0.08f, 0.09f, 0.10f)
+        // Wrap the bumper around each corner, with a recessed rub strip and a rolled lower lip.
+        for(end in listOf(-1f,1f)){
+            val profile=listOf(0.025f to -0.002f,0.055f to 0.032f,0.136f to 0.051f,
+                0.156f to 0.044f,0.19f to 0.046f,0.235f to 0.025f,0.255f to -0.024f)
+            fun depth(u:Float,d:Float):Float{
+                val edge=((abs(u)-0.76f)/0.24f).coerceIn(0f,1f)
+                return end*(hl+d-0.018f*u*u-0.36f*edge*edge)
+            }
+            for(i in -24 until 24)for(j in 0 until profile.lastIndex){
+                val a=i/24f;val b=(i+1)/24f
+                val (y,d)=profile[j];val (h,e)=profile[j+1]
+                val panel=if(modern && j>=4) body else trim
+                val tone=if(panel===body)1f else if(j==2 || j==0)0.055f else 0.145f
+                panel.quadDoubleSided(hw*a,y,depth(a,d),hw*b,y,depth(b,d),
+                    hw*b,h,depth(b,e),hw*a,h,depth(a,e),tone,tone,tone)
+            }
+        }
+        trim.box(0f,0.11f,hl+0.052f,W*0.47f,0.085f,0.015f,0.035f,0.04f,0.045f)
+        for(side in listOf(-1f,1f)){
+            trim.box(hw*side*0.66f,0.122f,hl+0.045f,0.17f,0.071f,0.021f,0.045f,0.05f,0.06f)
+            trim.box(hw*side*0.66f,0.122f,hl+0.057f,0.138f,0.045f,0.012f,0.67f,0.69f,0.7f)
+        }
         trim.box(hw * 0.97f, 0.05f, 0f, 0.08f, 0.06f, wb * 0.82f, 0.10f, 0.11f, 0.13f)
         trim.box(-hw * 0.97f, 0.05f, 0f, 0.08f, 0.06f, wb * 0.82f, 0.10f, 0.11f, 0.13f)
         // Front radiator grille with horizontal slats
         trim.box(0f, beltY * 0.56f, hl * 0.985f, W * grille, beltY * (if(modern) 0.43f else 0.32f), 0.06f, 0.07f, 0.08f, 0.09f)
         trim.box(0f, beltY * 0.62f, hl * 1.00f, W * (grille-0.02f), 0.014f, 0.04f, 0.78f, 0.80f, 0.84f)
         trim.box(0f, beltY * 0.50f, hl * 1.00f, W * (grille-0.02f), 0.014f, 0.04f, 0.78f, 0.80f, 0.84f)
+        for(i in 0..4)trim.box(0f,beltY*(0.47f+i*0.056f),hl+0.021f,W*(grille-0.035f),0.009f,0.01f,0.34f,0.36f,0.40f)
+        trim.box(0f,beltY*0.59f,hl+0.035f,0.09f,0.069f,0.016f,0.86f,0.88f,0.91f)
+        trim.box(0f,beltY*0.59f,hl+0.046f,0.058f,0.038f,0.009f,0.12f,0.16f,0.18f)
         // Rear diffuser & exhaust tip(s)
         val exhaustX = -hw * 0.58f
         val exhaustY = 0.08f
@@ -221,6 +243,8 @@ object CarMeshBuilder {
             trunk.box(0f, 0f, -0.08f, W * 0.76f, 0.05f, 0.16f, 0.95f, 0.95f, 0.95f)
         }
 
+        hood.smoothPanel()
+        trunk.smoothPanel()
         // 4) Hinged Left & Right Doors (pivot at front A-pillar edge so they swing outward)
         val doorPivotX = hw * 0.95f
         val doorPivotY = beltY * 0.5f
@@ -367,7 +391,7 @@ object CarMeshBuilder {
         steerWheel.box(-swRadius * 0.48f, 0f, 0f, swRadius * 0.85f, 0.036f, 0.025f, 0.55f, 0.58f, 0.62f)
 
         // 8) Lights (Headlights, Taillights, Brake Lights, Reverse Lights, Turn Signals)
-        val lightY = beltY * 0.64f
+        val lightY = beltY * 0.724f
         // Distinct tapered lenses and inset reflectors for each family.
         val lampHeight = when (spec.id) {
             "peykan_classic", "nissan_blue" -> 0.19f
@@ -384,10 +408,19 @@ object CarMeshBuilder {
             trim.box(cx, lightY, z - 0.012f, wide + 0.035f, lampHeight + 0.025f, 0.045f, 0.055f, 0.06f, 0.07f)
             headlights.trapezoid(lightY - lampHeight * 0.5f, lightY + lampHeight * 0.5f,
                 z - 0.030f, z + 0.017f, wide * 0.46f,
-                z - 0.065f, z + 0.006f, wide * 0.50f, 0.76f, 0.81f, 0.86f, cx)
+                z - 0.065f, z + 0.015f, wide * 0.50f, 0.76f, 0.81f, 0.86f, cx)
             for (i in 0..2) {
                 headlights.box(cx + (i - 1) * wide * 0.24f, lightY, z + 0.018f,
                     wide * 0.17f, lampHeight * 0.45f, 0.012f, 0.98f, 0.98f, 0.94f)
+            }
+            for(k in -8..8){
+                val shade=if(k%2==0)0.46f else 0.74f
+                headlights.box(cx+k*wide/20f,lightY,z+0.026f,0.006f,lampHeight*0.81f,0.004f,shade,shade,shade)
+            }
+            run {
+                val indicator=if(side>0)leftSig else rightSig
+                indicator.box(cx+side*wide*0.4f,lightY,z+0.029f,wide*0.14f,lampHeight*0.81f,0.012f,0.92f,0.44f,0.045f)
+                indicator.box(cx+side*wide*0.32f,lightY+0.043f,-hl*1.014f,wide*0.22f,0.052f,0.012f,0.95f,0.39f,0.055f)
             }
             taillights.trapezoid(lightY - 0.055f, lightY + 0.080f,
                 -hl * 1.01f, -hl * 0.971f, wide * 0.43f,
@@ -575,6 +608,11 @@ object CarMeshBuilder {
                 val angle=i*PI.toFloat()/5f
                 m.cylinderX(-ww*0.52f,ww*0.52f,rr*0.69f*sin(angle),rr*0.69f*cos(angle),rr*0.105f,10,0.10f,0.11f,0.12f)
             }
+            for(i in 0..3){
+                val angle=i*PI.toFloat()/2f
+                m.cylinderX(-ww*0.555f,ww*0.555f,rr*0.24f*sin(angle),rr*0.24f*cos(angle),rr*0.075f,6,0.18f,0.19f,0.2f)
+            }
+            m.cylinderX(-ww*0.56f,ww*0.56f,0f,0f,rr*0.14f,16,0.35f,0.36f,0.39f)
             return m
         }
         // Spokes

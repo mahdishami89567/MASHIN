@@ -71,7 +71,7 @@ class GameRenderer(
     @Volatile var rightSignal = false
     @Volatile var hazardOn = false
     @Volatile var wipersOn = false
-    @Volatile var garageOrbitYawDeg = 36f
+    @Volatile var garageOrbitYawDeg = 27f
     @Volatile var garageOrbitPitchDeg = 10f
     @Volatile var garageZoomDist = 5.15f
     @Volatile var plateDirty = true
@@ -268,14 +268,14 @@ class GameRenderer(
         camY = 2.6f
         camZ = physics.z - cos(physics.yawRad) * 6.5f
         camLookX = physics.x
-        camLookY = 0.35f
+        camLookY = -0.54f
         camLookZ = physics.z + 4.5f
         showBanner(activeMode.titleFa)
     }
 
     private fun renderGarage(model: CarModel, cust: CarCustomization, env: SceneLighting, dt: Float) {
         // Gentle idle orbit when user isn't dragging
-        garageOrbitYawDeg = (garageOrbitYawDeg + dt * 1.8f) % 360f
+        garageOrbitYawDeg = (garageOrbitYawDeg + dt * 1.1f) % 360f
         val yawRad = Math.toRadians(garageOrbitYawDeg.toDouble()).toFloat()
         val pitchRad = Math.toRadians(garageOrbitPitchDeg.coerceIn(6f, 52f).toDouble()).toFloat()
         val dist = garageZoomDist.coerceIn(3.6f, 10.5f)
@@ -292,7 +292,7 @@ class GameRenderer(
 
         // Studio walls & ceiling
         Matrix.setIdentityM(modelMatrix, 0)
-        drawLitMesh(city.garageFloorMesh, modelMatrix, 0.53f,0.55f,0.59f,false,0,0.32f,32f,0.1f,0f,0f,0f,1f)
+        drawLitMesh(city.garageFloorMesh, modelMatrix, 0.26f,0.28f,0.31f,false,0,0.16f,32f,0.1f,0f,0f,0f,1f)
 
         // Draw player's customized car centered at origin facing +Z
         drawCar(
@@ -650,7 +650,7 @@ class GameRenderer(
 
         when (cameraMode) {
             CameraMode.CHASE_CLOSE -> {
-                val dist = 5.9f
+                val dist = 6.12f
                 val tx = physics.x - fwdX * dist * lookSign + shakeX
                 val tz = physics.z - fwdZ * dist * lookSign
                 val ty = 2.38f + shakeY
@@ -659,7 +659,7 @@ class GameRenderer(
                 camY += (ty - camY) * smooth
                 camZ += (tz - camZ) * smooth
                 camLookX = physics.x + fwdX * 4.5f * lookSign
-                camLookY = 0.35f
+                camLookY = -0.54f
                 camLookZ = physics.z + fwdZ * 4.5f * lookSign
             }
             CameraMode.CHASE_FAR -> {
@@ -829,7 +829,7 @@ class GameRenderer(
         drawLitMesh(model.wiperMesh, wpM, 1f, 1f, 1f, true, 0, 0.3f, 12f, 0f, 0f, 0f, 0f, 1f)
 
         // Lights (emissive control!)
-        val hlGlow = if (lightsOn) (if (highBeam) 1.55f else 1.15f) else 0.08f
+        val hlGlow = if(isGarage)0.0f else if (lightsOn) (if (highBeam) 1.55f else 1.15f) else 0.08f
         drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.98f, 0.90f, true, 0, 0.9f, 64f, 0.2f, hlGlow, hlGlow * 0.95f, hlGlow * 0.80f, 1f)
         val tailGlow = if (lightsOn) 0.55f else 0.05f
         drawLitMesh(model.taillightsMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.5f, 32f, 0f, tailGlow, 0.03f, 0.03f, 1f)

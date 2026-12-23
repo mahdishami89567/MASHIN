@@ -312,6 +312,26 @@ class MeshBuilder {
         )
     }
 
+    // Blend normals only within a continuous metal panel. Preserve hard seams and back faces.
+    fun smoothPanel() {
+        val groups=HashMap<Triple<Float,Float,Float>,MutableList<Int>>()
+        for(i in 0 until count*VERTEX_STRIDE_FLOATS step VERTEX_STRIDE_FLOATS){
+            groups.getOrPut(Triple(arr[i],arr[i+1],arr[i+2])){mutableListOf()}.add(i+3)
+        }
+        val src=arr.copyOf(count*VERTEX_STRIDE_FLOATS)
+        for(group in groups.values)for(i in group){
+            var x=0f;var y=0f;var z=0f
+            for(j in group){
+                if(src[i]*src[j]+src[i+1]*src[j+1]+src[i+2]*src[j+2]<0.62f)continue
+                x+=src[j];y+=src[j+1];z+=src[j+2]
+            }
+            val length=sqrt(x*x+y*y+z*z)
+            if(length>0.001f){
+                arr[i]=x/length;arr[i+1]=y/length;arr[i+2]=z/length
+            }
+        }
+    }
+
     fun buildFloatArray(): FloatArray = arr.copyOf(count * VERTEX_STRIDE_FLOATS)
     fun buildGpuMesh(): GpuMesh = GpuMesh(buildFloatArray())
 }

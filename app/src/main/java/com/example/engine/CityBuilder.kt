@@ -234,6 +234,14 @@ object CityBuilder {
             props.cylinderY(x,0f,3.3f,z,0.09f,0.07f,8,0.22f,0.23f,0.25f)
             props.box(x,3.8f,z,0.40f,1.3f,0.40f,0.06f,0.065f,0.07f)
         }
+        // Lane dividers stop before junctions and the central island.
+        for(axis in listOf(-105f,0f,105f))for(t in -504..504 step 9){
+            if(axes.any{kotlin.math.abs(it-t)<18f} || (axis==0f && kotlin.math.abs(t)<36))continue
+            for(side in listOf(-5.3f,5.3f)){
+                markings.planeY(axis+side,0.035f,t.toFloat(),0.155f,4.2f,0.91f,0.90f,0.85f)
+                markings.planeY(t.toFloat(),0.035f,axis+side,4.2f,0.155f,0.91f,0.90f,0.85f)
+            }
+        }
         // Outer boulevard, local streets and the north tunnel.
         for(axis in listOf(-500f,-350f,-220f,220f,350f,500f)){
             val width=if(kotlin.math.abs(axis)>300f)32f else 14f

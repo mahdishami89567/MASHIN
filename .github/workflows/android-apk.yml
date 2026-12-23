@@ -63,4 +63,5 @@ jobs:
           path: |
             garage.png
             drive.png
+            moving.png
             screen.xml

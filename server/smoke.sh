@@ -31,3 +31,12 @@ PY
 sleep 8
 adb shell pidof nabzekhiaban.ir
 adb exec-out screencap -p > drive.png
+python3 - <<'PY'
+import subprocess,struct
+with open("drive.png","rb") as f:
+    width,height=struct.unpack(">II",f.read(24)[16:])
+x,y=str(int(width*0.936)),str(int(height*0.785))
+subprocess.run(["adb","shell","input","swipe",x,y,x,y,"3000"],check=True)
+PY
+adb shell pidof nabzekhiaban.ir
+adb exec-out screencap -p > moving.png

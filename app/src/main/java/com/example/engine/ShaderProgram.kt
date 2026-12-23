@@ -104,6 +104,7 @@ class LitShaderProgram {
                     if(uBackdrop<1.5) uv.y=clamp(uv.y-0.032,0.002,0.473);
                     vec3 backdrop=texture2D(uEnv,uv).rgb;
                     if(uBackdrop<1.5) backdrop=mix(backdrop*min(vec3(1.15),uFogColor*vec3(1.62,1.34,1.12)),uFogColor,0.16+0.56*uWetness);
+                    if(uBackdrop>1.5)backdrop*=vec3(0.48,0.52,0.59);
                     gl_FragColor=vec4(backdrop,1.0);
                     return;
                 }
