@@ -265,7 +265,7 @@ class GameRenderer(
         camY = 2.6f
         camZ = physics.z - cos(physics.yawRad) * 6.5f
         camLookX = physics.x
-        camLookY = 1.15f
+        camLookY = 0.35f
         camLookZ = physics.z + 4.5f
         showBanner(activeMode.titleFa)
     }
@@ -642,16 +642,16 @@ class GameRenderer(
 
         when (cameraMode) {
             CameraMode.CHASE_CLOSE -> {
-                val dist = 6.2f
+                val dist = 7.3f
                 val tx = physics.x - fwdX * dist * lookSign + shakeX
                 val tz = physics.z - fwdZ * dist * lookSign
-                val ty = 2.45f + shakeY
+                val ty = 2.8f + shakeY
                 val smooth = (7.8f * rawDt).coerceAtMost(1f)
                 camX += (tx - camX) * smooth
                 camY += (ty - camY) * smooth
                 camZ += (tz - camZ) * smooth
                 camLookX = physics.x + fwdX * 4.5f * lookSign
-                camLookY = 1.15f
+                camLookY = 0.35f
                 camLookZ = physics.z + fwdZ * 4.5f * lookSign
             }
             CameraMode.CHASE_FAR -> {
@@ -839,7 +839,7 @@ class GameRenderer(
         drawLitMesh(model.plateRearMesh, subMatrix, 1f, 1f, 1f, false, textures.plateTex, 0.2f, 12f, 0f, 0.06f, 0.06f, 0.06f, 1f)
 
         // 4 Independent Rotating Wheels (with steering pivot on front + camber!)
-        val halfTrack = spec.width * 0.47f
+        val halfTrack = spec.width * 0.5f - spec.wheelWidth * 0.44f
         val halfWb = spec.wheelBase * 0.5f
         val wheelY = spec.wheelRadius
         val rimMesh = model.rimMeshFor(cust.rimStyle)
@@ -868,7 +868,7 @@ class GameRenderer(
 
         // Tinted semi-transparent Glass drawn LAST so interior shows cleanly inside!
         GLES20.glDepthMask(false)
-        val tintAlpha = (0.30f + cust.windowTint * 0.58f).coerceIn(0.28f, 0.90f)
+        val tintAlpha = if(!isGarage && cameraMode==CameraMode.COCKPIT) 0.12f else (0.61f + cust.windowTint * 0.37f).coerceIn(0.60f, 0.94f)
         val glassDark = (0.12f - cust.windowTint * 0.08f).coerceAtLeast(0.03f)
         drawLitMesh(model.glassMesh, subMatrix, glassDark, glassDark + 0.04f, glassDark + 0.08f, false, 0, 1.1f, 88f, 0.5f, 0f, 0f, 0f, tintAlpha)
         GLES20.glDepthMask(true)

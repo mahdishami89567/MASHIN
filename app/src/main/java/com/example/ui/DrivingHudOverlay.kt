@@ -530,12 +530,12 @@ private fun SpeedometerCluster(telemetry: HudTelemetry, fuelEnabled: Boolean) {
         border = BorderStroke(1.dp, GlassBorder),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // Circular RPM Arc + Speed
-            Box(modifier = Modifier.size(86.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.size(62.dp), contentAlignment = Alignment.Center) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val stroke = 4.dp.toPx()
                     val radius = size.minDimension * 0.46f
@@ -569,7 +569,7 @@ private fun SpeedometerCluster(telemetry: HudTelemetry, fuelEnabled: Boolean) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "${telemetry.speedKmh}",
-                        style = MaterialTheme.typography.headlineMedium.copy(color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.headlineMedium.copy(color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold),
                     )
                     Text("km/h", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
                 }

@@ -145,7 +145,7 @@ object CarMeshBuilder {
         val plateRear = MeshBuilder()
 
         // Contoured body with open wheel wells, varying shoulders and rounded bumpers.
-        sculptBody(body, spec, beltY)
+        sculptBody(body, spec, beltY, rearGlassBottomZ, windBottomZ)
         // Pickup open cargo bed walls & floor
         if (spec.bodyStyle == CarBodyStyle.PICKUP) {
             val bedStart = -hl * 0.14f
@@ -233,7 +233,7 @@ object CarMeshBuilder {
         val roofMidZ = (windTopZ + roofBackZ) * 0.5f
         val roofLen = (windTopZ - roofBackZ).coerceAtLeast(0.42f)
         // Crown formed from longitudinal strips with rolled edges.
-        fun crown(x:Float)=roofY-0.065f*x*x
+        fun crown(x:Float)=roofY-0.04f*x*x
         for(i in 0 until 24){
             val a=i/12f-1f; val b=(i+1)/12f-1f
             roof.quad(a*roofW,crown(a),windTopZ,b*roofW,crown(b),windTopZ,
@@ -249,12 +249,12 @@ object CarMeshBuilder {
         if(spec.id=="tara_v4")taillights.box(0f,beltY*0.69f,-hl*1.005f,W*0.66f,0.032f,0.024f,0.53f,0.02f,0.02f)
         if(classic)for(i in -9..9)trim.box(i*0.036f,beltY*0.56f,hl*1.012f,0.009f,0.14f,0.012f,0.65f,0.67f,0.70f)
         // A, B, C pillars (dark painted metal frames)
-        val pColor = 0.12f
+        val pColor = 0.16f
         for (sx in listOf(-1f, 1f)) {
             // A-pillar
             pillarSegment(trim, sx * hw * 0.87f, beltY, windBottomZ, sx * roofW * 0.97f, roofY - 0.04f, windTopZ, 0.045f, pColor)
             // C-pillar
-            pillarSegment(trim, sx * hw * 0.87f, beltY, rearGlassBottomZ, sx * roofW * 0.97f, roofY - 0.04f, roofBackZ, 0.065f, pColor)
+            pillarSegment(body, sx * hw * 0.87f, beltY, rearGlassBottomZ, sx * roofW * 0.97f, roofY - 0.04f, roofBackZ, 0.108f, 0.86f)
             // B-pillar
             if (spec.bodyStyle != CarBodyStyle.PICKUP) {
                 val bZ = (windTopZ + roofBackZ) * 0.55f
@@ -281,15 +281,15 @@ object CarMeshBuilder {
         )
         // Left & right side windows
         glass.quadDoubleSided(
-            hw * 0.87f, beltY + 0.02f, windBottomZ - 0.02f,
-            hw * 0.87f, beltY + 0.02f, rearGlassBottomZ + 0.02f,
+            hw * 0.88f, beltY + 0.012f, windBottomZ - 0.02f,
+            hw * 0.88f, beltY + 0.012f, rearGlassBottomZ + 0.02f,
             roofW * 0.96f, roofY - 0.04f, roofBackZ + 0.02f,
             roofW * 0.96f, roofY - 0.04f, windTopZ - 0.02f,
             1f, 1f, 1f,
         )
         glass.quadDoubleSided(
-            -hw * 0.87f, beltY + 0.02f, rearGlassBottomZ + 0.02f,
-            -hw * 0.87f, beltY + 0.02f, windBottomZ - 0.02f,
+            -hw * 0.88f, beltY + 0.012f, rearGlassBottomZ + 0.02f,
+            -hw * 0.88f, beltY + 0.012f, windBottomZ - 0.02f,
             -roofW * 0.96f, roofY - 0.04f, windTopZ - 0.02f,
             -roofW * 0.96f, roofY - 0.04f, roofBackZ + 0.02f,
             1f, 1f, 1f,
@@ -297,6 +297,10 @@ object CarMeshBuilder {
 
         // 7) Interior Cockpit (dashboard, instrument cluster, console, seats, shifter, mirror)
         val dashZ = windBottomZ - 0.16f
+        interior.box(0f,0.055f,0f,W*0.83f,0.06f,wb*0.77f,0.06f,0.075f,0.09f)
+        for(side in listOf(-1f,1f)){
+            interior.box(side*hw*0.84f,beltY*0.53f,0f,0.05f,beltY*0.9f,wb*0.70f,0.1f,0.12f,0.14f)
+        }
         interior.box(0f, beltY * 0.88f, dashZ, W * 0.82f, 0.24f, 0.34f, 0.11f, 0.12f, 0.14f)
         // Instrument cluster hood & glowing dial strip on driver (+X) side
         interior.box(hw * 0.42f, beltY * 1.02f, dashZ + 0.06f, 0.34f, 0.11f, 0.16f, 0.08f, 0.09f, 0.11f)
@@ -410,10 +414,10 @@ object CarMeshBuilder {
 
         // 12) Wheels (centered at origin, rotates around X axis!)
         val tire = MeshBuilder()
-        tire.cylinderX(-ww * 0.38f, ww * 0.38f, 0f, 0f, wr, 48, 0.085f, 0.09f, 0.095f, false, false)
+        tire.cylinderX(-ww * 0.38f, ww * 0.38f, 0f, 0f, wr, 48, 0.085f, 0.09f, 0.095f)
         tire.cylinderX(-ww * 0.5f, ww * 0.5f, 0f, 0f, wr * 0.90f, 48, 0.12f, 0.125f, 0.13f)
         // Rounded tire shoulders and visible circumferential tread grooves.
-        tire.cylinderX(-ww * 0.44f, ww * 0.44f, 0f, 0f, wr * 0.975f, 48, 0.095f, 0.10f, 0.105f, false, false)
+        tire.cylinderX(-ww * 0.44f, ww * 0.44f, 0f, 0f, wr * 0.975f, 48, 0.095f, 0.10f, 0.105f)
         for (i in -2..2) {
             val tx = i * ww * 0.145f
             tire.cylinderX(tx - 0.006f, tx + 0.006f, 0f, 0f, wr * 1.001f, 48, 0.035f, 0.037f, 0.04f, false, false)
@@ -481,7 +485,7 @@ object CarMeshBuilder {
         )
     }
 
-    private fun sculptBody(mesh: MeshBuilder, spec: CarSpec, belt: Float) {
+    private fun sculptBody(mesh: MeshBuilder, spec: CarSpec, belt: Float, rear: Float, front: Float) {
         val hl = spec.length * 0.5f
         val hw = spec.width * 0.5f
         val archRadius = spec.wheelRadius * 1.16f
@@ -526,6 +530,7 @@ object CarMeshBuilder {
                 mesh.quad(-u[0],u[1],a,-w[0],w[1],b,-t[0],t[1],b,-v[0],v[1],a)
             }
             val u = pa.last(); val v = pb.last()
+            if(a>rear && b<front)continue
             mesh.quad(-v[0],v[1],b,v[0],v[1],b,u[0],u[1],a,-u[0],u[1],a)
             // Inner wheel-well flange shades the lip, preserving real silhouette.
             val k = pa[0]; val m = pb[0]
@@ -551,6 +556,10 @@ object CarMeshBuilder {
         if (spokes == 0) {
             // Classic steel rim disc with small lug holes effect
             m.cylinderX(-ww * 0.515f, ww * 0.515f, 0f, 0f, rr * 0.94f, 40, 0.85f, 0.85f, 0.85f)
+            for(i in 0..9){
+                val angle=i*PI.toFloat()/5f
+                m.cylinderX(-ww*0.52f,ww*0.52f,rr*0.69f*sin(angle),rr*0.69f*cos(angle),rr*0.105f,10,0.10f,0.11f,0.12f)
+            }
             return m
         }
         // Spokes
@@ -565,7 +574,7 @@ object CarMeshBuilder {
             m.box(0f, cy, cz, ww * 1.07f, szY * 0.55f, szZ * 0.55f, 1f, 1f, 1f)
         }
         // Outer barrel ring segments
-        val segs = 14
+        val segs = 42
         for (i in 0 until segs) {
             val a = (i * 2.0 * PI / segs).toFloat()
             val cy = sin(a) * rr * 0.95f
@@ -582,16 +591,13 @@ object CarMeshBuilder {
         thick: Float,
         shade: Float,
     ) {
-        val steps = 3
-        for (i in 0 until steps) {
-            val t = (i + 0.5f) / steps
-            m.box(
-                x0 + (x1 - x0) * t,
-                y0 + (y1 - y0) * t,
-                z0 + (z1 - z0) * t,
-                thick, (y1 - y0) / steps + 0.03f, kotlin.math.abs(z1 - z0) / steps + thick,
-                shade, shade, shade + 0.02f,
-            )
+        val r=thick*0.52f
+        for(i in 0..11){
+            val a=i*PI.toFloat()/6f
+            val b=(i+1)*PI.toFloat()/6f
+            val ax=r*cos(a);val az=r*sin(a)
+            val bx=r*cos(b);val bz=r*sin(b)
+            m.quad(x0+ax,y0,z0+az,x1+ax,y1,z1+az,x1+bx,y1,z1+bz,x0+bx,y0,z0+bz,shade,shade,shade+0.02f)
         }
     }
 }

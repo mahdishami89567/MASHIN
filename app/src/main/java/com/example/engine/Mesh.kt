@@ -261,13 +261,13 @@ class MeshBuilder {
 
             if (capLeft) {
                 vert(x1, cy, cz, 1f, 0f, 0f, 0.5f, 0.5f, r, g, b)
-                vert(x1, y0, z0, 1f, 0f, 0f, 0.5f + c0 * 0.5f, 0.5f + s0 * 0.5f, r, g, b)
                 vert(x1, y1, z1, 1f, 0f, 0f, 0.5f + c1 * 0.5f, 0.5f + s1 * 0.5f, r, g, b)
+                vert(x1, y0, z0, 1f, 0f, 0f, 0.5f + c0 * 0.5f, 0.5f + s0 * 0.5f, r, g, b)
             }
             if (capRight) {
                 vert(x0, cy, cz, -1f, 0f, 0f, 0.5f, 0.5f, r, g, b)
-                vert(x0, y1, z1, -1f, 0f, 0f, 0.5f + c1 * 0.5f, 0.5f + s1 * 0.5f, r, g, b)
                 vert(x0, y0, z0, -1f, 0f, 0f, 0.5f + c0 * 0.5f, 0.5f + s0 * 0.5f, r, g, b)
+                vert(x0, y1, z1, -1f, 0f, 0f, 0.5f + c1 * 0.5f, 0.5f + s1 * 0.5f, r, g, b)
             }
         }
     }
