@@ -175,7 +175,7 @@ object CarMeshBuilder {
                 0.156f to 0.044f,0.19f to 0.046f,0.235f to 0.025f,0.255f to -0.024f)
             fun depth(u:Float,d:Float):Float{
                 val edge=((abs(u)-0.76f)/0.24f).coerceIn(0f,1f)
-                return end*(hl+d-0.018f*u*u-0.36f*edge*edge)
+                return end*(hl+d-0.018f*u*u-0.215f*edge*edge)
             }
             for(i in -24 until 24)for(j in 0 until profile.lastIndex){
                 val a=i/24f;val b=(i+1)/24f
@@ -350,6 +350,11 @@ object CarMeshBuilder {
             interior.box(side*hw*0.84f,beltY*0.53f,0f,0.05f,beltY*0.9f,wb*0.70f,0.1f,0.12f,0.14f)
         }
         interior.box(0f, beltY * 0.88f, dashZ, W * 0.82f, 0.24f, 0.34f, 0.11f, 0.12f, 0.14f)
+        // Upper door pads close the gaps at the sides of the dashboard.
+        for(side in listOf(-1f,1f)){
+            interior.box(side*hw*0.825f,beltY*0.96f,0f,0.13f,0.098f,windBottomZ*1.96f,0.12f,0.125f,0.13f)
+            interior.box(side*hw*0.765f,beltY*0.88f,0f,0.02f,0.024f,windBottomZ*1.9f,0.36f,0.265f,0.18f)
+        }
         // Instrument cluster hood & glowing dial strip on driver (+X) side
         interior.box(hw * 0.42f, beltY * 1.02f, dashZ + 0.06f, 0.34f, 0.11f, 0.16f, 0.08f, 0.09f, 0.11f)
         interior.box(hw * 0.42f, beltY * 1.00f, dashZ - 0.01f, 0.28f, 0.06f, 0.02f, 0.95f, 0.35f, 0.25f)
@@ -431,6 +436,14 @@ object CarMeshBuilder {
 
         steerWheel.cylinderZ(0f,0f,-0.034f,-0.012f,0.058f,32,0.12f,0.13f,0.14f)
         steerWheel.cylinderZ(0f,0f,-0.036f,-0.034f,0.019f,24,0.63f,0.66f,0.69f)
+        for(i in 0 until 36){
+            val a=i*PI.toFloat()/18f;val b=(i+1)*PI.toFloat()/18f
+            for(radius in listOf(0.058f,0.018f)){
+                val z=if(radius>0.02f)-0.035f else -0.037f
+                val tone=if(radius>0.02f)0.18f else 0.72f
+                steerWheel.tri(0f,0f,z,radius*cos(b),radius*sin(b),z,radius*cos(a),radius*sin(a),z,tone,tone,tone)
+            }
+        }
         // 8) Lights (Headlights, Taillights, Brake Lights, Reverse Lights, Turn Signals)
         val lightY = beltY * 0.724f
         // Distinct tapered lenses and inset reflectors for each family.
@@ -440,12 +453,13 @@ object CarMeshBuilder {
             "peugeot_206" -> 0.20f
             "peugeot_207","tiba" -> 0.165f
             "peugeot_405", "peugeot_pars" -> 0.115f
-            else -> 0.10f
+            "samand","tara_v4" -> 0.172f
+            else -> 0.14f
         }
         for (side in listOf(-1f, 1f)) {
             val cx = side * hw * 0.68f
             val wide = W * if (spec.id == "peugeot_206") 0.28f else 0.23f
-            val z = hl * 0.993f
+            val z = hl * 1.003f
             trim.box(cx, lightY, z - 0.012f, wide + 0.035f, lampHeight + 0.025f, 0.045f, 0.055f, 0.06f, 0.07f)
             headlights.trapezoid(lightY - lampHeight * 0.5f, lightY + lampHeight * 0.5f,
                 z - 0.030f, z + 0.017f, wide * 0.46f,
@@ -525,6 +539,13 @@ object CarMeshBuilder {
         val neon = MeshBuilder()
         neon.planeY(0f, 0.025f, 0f, W * 1.32f, L * 1.16f, 1f, 1f, 1f)
 
+        val curve=when{
+            classic->0.075f
+            hatch->0.245f
+            else->0.188f
+        }
+        for(m in listOf(body,trim,headlights,leftSig,rightSig,plateFront))m.roundNose(hl,hw,beltY,curve)
+        hood.roundNose(hl,hw,beltY,curve,hoodPivotY,hoodPivotZ)
         return CarModel(
             spec = spec,
             bodyMesh = body.buildGpuMesh(),
@@ -631,7 +652,12 @@ object CarMeshBuilder {
             val p = contour(z)
             for (i in 0 until p.lastIndex) {
                 val a = p[i]; val b = p[i+1]
-                if (front) mesh.quad(-a[0],a[1],z,a[0],a[1],z,b[0],b[1],z,-b[0],b[1],z)
+                if(front){
+                    for(j in -16 until 16){
+                        val u=j/16f;val v=(j+1)/16f
+                        mesh.quad(a[0]*u,a[1],z,a[0]*v,a[1],z,b[0]*v,b[1],z,b[0]*u,b[1],z)
+                    }
+                }
                 else mesh.quad(a[0],a[1],z,-a[0],a[1],z,-b[0],b[1],z,b[0],b[1],z)
             }
         }

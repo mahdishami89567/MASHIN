@@ -401,7 +401,19 @@ fun DrivingHudOverlay(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 if (settings.flipControls) pedalsBlock() else steerBlock()
-                SpeedometerCluster(telemetry = telemetry, fuelEnabled = settings.fuelEnabled)
+                if(utilityExpanded || activeMode!=GameMode.FREE_DRIVE) {
+                    SpeedometerCluster(telemetry = telemetry, fuelEnabled = settings.fuelEnabled)
+                } else {
+                    val gear=when(telemetry.gear){ -1->"R";0->"N";else->telemetry.gear.toString() }
+                    Surface(shape=CircleShape,color=Color.Black.copy(alpha=0.55f),modifier=Modifier.clickable{utilityExpanded=true}){
+                        Row(Modifier.padding(horizontal=13.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                            Text("${telemetry.speedKmh} km/h",color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                            Text(gear,color=AmberGauge,fontWeight=FontWeight.Bold)
+                            if(settings.fuelEnabled && telemetry.fuelPercent<0.2f)Text("سوخت",color=AmberGauge,fontSize=11.sp)
+                            if(telemetry.healthPercent<0.3f)Text("تعمیر",color=CrimsonRedline,fontSize=11.sp)
+                        }
+                    }
+                }
                 if (settings.flipControls) steerBlock() else pedalsBlock()
             }
         }

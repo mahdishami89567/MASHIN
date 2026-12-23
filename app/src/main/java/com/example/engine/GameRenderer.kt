@@ -72,7 +72,7 @@ class GameRenderer(
     @Volatile var rightSignal = false
     @Volatile var hazardOn = false
     @Volatile var wipersOn = false
-    @Volatile var garageOrbitYawDeg = 54f
+    @Volatile var garageOrbitYawDeg = 42f
     @Volatile var garageOrbitPitchDeg = 7f
     @Volatile var garageZoomDist = 4.88f
     @Volatile var plateDirty = true
@@ -680,14 +680,14 @@ class GameRenderer(
             }
             CameraMode.COCKPIT -> {
                 val chassisY = model.spec.clearance + (activeCustomization.frontRideHeight + activeCustomization.rearRideHeight) * 0.5f
-                val eyeLocalX = model.steerPivotX - 0.105f
+                val eyeLocalX = model.steerPivotX - 0.143f
                 val eyeLocalY = chassisY + model.steerPivotY + 0.273f
-                val eyeLocalZ = model.steerPivotZ - 0.49f
+                val eyeLocalZ = model.steerPivotZ - 0.524f
                 camX = physics.x + fwdX * eyeLocalZ + leftX * eyeLocalX + shakeX * 0.25f
                 camY = physics.y + eyeLocalY + shakeY * 0.2f
                 camZ = physics.z + fwdZ * eyeLocalZ + leftZ * eyeLocalX
                 camLookX = camX + fwdX * 14f * lookSign
-                camLookY = camY - 2.35f
+                camLookY = camY - 2.89f
                 camLookZ = camZ + fwdZ * 14f * lookSign
             }
             CameraMode.HOOD -> {
@@ -816,7 +816,7 @@ class GameRenderer(
         }
 
         // Interior Cockpit + Rotating Steering Wheel
-        drawLitMesh(model.interiorMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.12f, 8f, 0f, 0f, 0f, 0f, 1f)
+        drawLitMesh(model.interiorMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.12f, 8f, 0f, 0.065f, 0.067f, 0.068f, 1f)
         val swM = FloatArray(16)
         System.arraycopy(subMatrix, 0, swM, 0, 16)
         Matrix.translateM(swM, 0, model.steerPivotX, model.steerPivotY, model.steerPivotZ)

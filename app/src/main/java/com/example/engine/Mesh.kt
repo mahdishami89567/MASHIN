@@ -332,6 +332,24 @@ class MeshBuilder {
         }
     }
 
+    // Bend the nose across all attached panels in chassis space, including hinged parts.
+    fun roundNose(halfLength:Float,halfWidth:Float,belt:Float,curvature:Float,yOffset:Float=0f,zOffset:Float=0f){
+        for(i in 0 until count*VERTEX_STRIDE_FLOATS step VERTEX_STRIDE_FLOATS){
+            val z=arr[i+2]+zOffset
+            val t=((z/halfLength-0.79f)/0.20f).coerceIn(0f,1f)
+            if(t==0f)continue
+            val u=arr[i]/halfWidth
+            val y=arr[i+1]+yOffset
+            val high=((y/belt-0.54f)/0.46f).coerceIn(0f,1f)
+            val blend=t*t*(3f-2f*t)
+            val bow=curvature*(0.39f*u*u+0.61f*u*u*u*u)
+            arr[i+2]-=blend*(bow+high*high*0.057f)
+            arr[i+1]-=blend*high*(0.045f+0.028f*u*u)
+            arr[i+3]+=arr[i+5]*blend*curvature*(0.78f*u+2.44f*u*u*u)/halfWidth
+            arr[i+4]+=arr[i+5]*blend*0.114f*high/(belt*0.46f)
+        }
+    }
+
     fun buildFloatArray(): FloatArray = arr.copyOf(count * VERTEX_STRIDE_FLOATS)
     fun buildGpuMesh(): GpuMesh = GpuMesh(buildFloatArray())
 }
