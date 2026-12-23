@@ -1,0 +1,21 @@
+#!/bin/bash
+set -eu
+adb install apk/app-debug.apk
+adb shell am start -W -n nabzekhiaban.ir/com.example.MainActivity
+sleep 14
+adb shell pidof nabzekhiaban.ir
+adb exec-out screencap -p > garage.png
+adb shell uiautomator dump /sdcard/screen.xml || true
+adb exec-out cat /sdcard/screen.xml > screen.xml
+python3 - <<'PY'
+import re,subprocess,xml.etree.ElementTree as ET
+for v in ET.parse("screen.xml").iter("node"):
+    if "شروع رانندگی" in (v.get("text","")+v.get("content-desc","")):
+        x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
+        subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
+        break
+else: raise RuntimeError("Start control not found")
+PY
+sleep 8
+adb shell pidof nabzekhiaban.ir
+adb exec-out screencap -p > drive.png
