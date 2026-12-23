@@ -93,6 +93,7 @@ object CarMeshBuilder {
             CarBodyStyle.SUV_OFFROAD -> H * 0.49f
             CarBodyStyle.PICKUP -> H * 0.455f
             else -> H * when(spec.id){
+                "samand" -> 0.493f
                 "pride_131","pride_111","peykan_classic"->0.46f
                 "shahin","tara_v4","dena_plus_turbo","quick"->0.51f
                 else->0.485f
@@ -123,6 +124,7 @@ object CarMeshBuilder {
             CarBodyStyle.SUV_OFFROAD -> floatArrayOf(hl * 0.95f, hl * 0.38f, hl * 0.14f, -hl * 0.78f, -hl * 0.93f)
             CarBodyStyle.CLASSIC_SEDAN -> floatArrayOf(hl * 0.97f, hl * 0.34f, hl * 0.12f, -hl * 0.32f, -hl * 0.54f)
             CarBodyStyle.SPORT_SEDAN -> floatArrayOf(hl * 0.98f, hl * 0.435f, hl * 0.06f, -hl * 0.34f, -hl * 0.64f)
+            CarBodyStyle.MID_SEDAN -> floatArrayOf(hl*0.977f,hl*0.43f,hl*0.078f,-hl*0.39f,-hl*0.692f)
             else -> floatArrayOf(hl * 0.96f, hl * 0.425f, hl * 0.105f, -hl * 0.36f, -hl * 0.62f)
         }
 
@@ -178,7 +180,7 @@ object CarMeshBuilder {
             for(i in -24 until 24)for(j in 0 until profile.lastIndex){
                 val a=i/24f;val b=(i+1)/24f
                 val (y,d)=profile[j];val (h,e)=profile[j+1]
-                val panel=if(modern && j>=4) body else trim
+                val panel=if(!classic && j!=3 && j!=2) body else trim
                 val tone=if(panel===body)1f else if(j==2 || j==0)0.055f else 0.145f
                 panel.quadDoubleSided(hw*a,y,depth(a,d),hw*b,y,depth(b,d),
                     hw*b,h,depth(b,e),hw*a,h,depth(a,e),tone,tone,tone)
@@ -260,19 +262,74 @@ object CarMeshBuilder {
         rightDoor.box(-0.045f, beltY * 0.25f, -doorLen * 0.72f, 0.03f, 0.04f, 0.16f, 0.15f, 0.16f, 0.18f)
         rightDoor.box(-0.11f, beltY * 0.48f, -0.16f, 0.16f, 0.085f, 0.12f, 0.12f, 0.13f, 0.15f)
 
-        // 5) Cabin Roof (separate mesh for dual-tone customization!) & Pillars
-        val roofW = hw * if (spec.id == "peugeot_206") 0.72f else 0.78f
-        val roofMidZ = (windTopZ + roofBackZ) * 0.5f
-        val roofLen = (windTopZ - roofBackZ).coerceAtLeast(0.42f)
-        // Crown formed from longitudinal strips with rolled edges.
-        fun crown(x:Float)=roofY-0.04f*x*x
-        for(i in 0 until 24){
-            val a=i/12f-1f; val b=(i+1)/12f-1f
-            roof.quad(a*roofW,crown(a),windTopZ,b*roofW,crown(b),windTopZ,
-                b*roofW,crown(b),roofBackZ,a*roofW,crown(a),roofBackZ)
-            for(z in listOf(windTopZ,roofBackZ))roof.quadDoubleSided(a*roofW,crown(a),z,
-                b*roofW,crown(b),z,b*roofW,roofY-0.067f,z,a*roofW,roofY-0.067f,z)
+        // Cross sections follow belt, window seals, roof rail, crown and the opposite rail.
+        // The same edges are shared by the windscreen and side panels.
+        val hatch=spec.bodyStyle==CarBodyStyle.HATCHBACK
+        val railWidth=if(classic)0.798f else if(hatch)0.719f else 0.746f
+        val frontSlope=windBottomZ-windTopZ
+        val backSlope=roofBackZ-rearGlassBottomZ
+        val rise=roofY-beltY-0.036f
+        val split=doorPivotZ-doorLen
+        data class Point(val x:Float,val y:Float,val z:Float)
+        fun surface(m:MeshBuilder,a:Point,b:Point,c:Point,d:Point,tone:Float=1f){
+            m.quadDoubleSided(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,d.x,d.y,d.z,tone,tone,tone)
         }
+        fun rail(z:Float,u:Float):Point{
+            val f=((z-windTopZ)/frontSlope).coerceIn(0f,1f)
+            val r=((roofBackZ-z)/backSlope).coerceIn(0f,1f)
+            val t=((z-roofBackZ)/(windTopZ-roofBackZ)).coerceIn(0f,1f)
+            val arch=sin(t*PI.toFloat())
+            val w=f+r
+            val dip=if(classic)w else w*(0.72f+0.28f*w)
+            val width=railWidth+(0.893f-railWidth)*w+arch*0.018f
+            val y=beltY+0.026f+(1f-dip)*(rise-(if(classic)0.025f else 0.065f)*(1f-arch)
+                -0.058f*u*u-0.022f*u*u*u*u)
+            return Point(hw*width*u,y,z+0.042f*(f-r)*(1f-u*u))
+        }
+        val rings=mutableListOf<Float>()
+        fun zone(a:Float,b:Float,n:Int){ for(i in 0 until n)rings.add(a+(b-a)*i/n) }
+        zone(rearGlassBottomZ,roofBackZ,12)
+        zone(roofBackZ,windTopZ,12)
+        zone(windTopZ,windBottomZ,14)
+        rings.add(windBottomZ)
+        for(i in 0 until rings.lastIndex){
+            val z=rings[i];val next=rings[i+1]
+            val mid=(z+next)*0.5f
+            val front=mid>windTopZ
+            val rear=mid<roofBackZ
+            for(j in -12 until 12){
+                val a=j/12f;val b=(j+1)/12f
+                val edge=j==-12 || j==11
+                val m=when{
+                    !front && !rear -> roof
+                    edge -> body
+                    i==0 || i==rings.lastIndex-1 -> trim
+                    else -> glass
+                }
+                surface(m,rail(z,a),rail(next,a),rail(next,b),rail(z,b),if(m===trim)0.07f else 1f)
+            }
+            for(side in listOf(-1f,1f)){
+                fun window(k:Float,h:Float):Point{
+                    val top=rail(k,side)
+                    val base=hw*0.893f*side
+                    return Point(base+(top.x-base)*h+side*0.018f*h*(1f-h),beltY+0.014f+(top.y-beltY-0.014f)*h,k)
+                }
+                val post=abs(mid-split)<0.05f && spec.bodyStyle!=CarBodyStyle.PICKUP
+                val cPillar=mid<roofBackZ-backSlope*(if(hatch)0.31f else 0.23f)
+                val bands=floatArrayOf(0f,0.048f,0.46f,0.88f,0.949f,1f)
+                for(j in 0 until bands.lastIndex){
+                    val l=bands[j];val h=bands[j+1]
+                    val m=when{
+                        cPillar || j==4 || (rear && j==3) -> body
+                        post || j==0 || j==3 -> trim
+                        else -> glass
+                    }
+                    surface(m,window(z,l),window(z,h),window(next,h),window(next,l),if(m===trim)0.065f else 1f)
+                }
+            }
+        }
+        roof.smoothPanel()
+        glass.smoothPanel()
         for(side in listOf(-1f,1f)){
             trim.box(side*hw*0.888f,beltY+0.016f,(windBottomZ+rearGlassBottomZ)/2,
                 0.022f,0.022f,windBottomZ-rearGlassBottomZ,0.24f,0.26f,0.28f)
@@ -281,59 +338,11 @@ object CarMeshBuilder {
         if(spec.id=="tara_v4")taillights.box(0f,beltY*0.69f,-hl*1.005f,W*0.66f,0.032f,0.024f,0.53f,0.02f,0.02f)
         if(classic)for(i in -9..9)trim.box(i*0.036f,beltY*0.56f,hl*1.012f,0.009f,0.14f,0.012f,0.65f,0.67f,0.70f)
         if(spec.bodyStyle!=CarBodyStyle.PICKUP)for(side in listOf(-1f,1f)){
-            val split=doorPivotZ-doorLen
             for(z in listOf(split,doorPivotZ*0.92f)){
                 trim.box(side*hw*0.999f,beltY*0.52f,z,0.012f,beltY*0.59f,0.009f,0.035f,0.04f,0.05f)
             }
             trim.box(side*hw*0.996f,beltY*0.75f,split-0.52f,0.027f,0.034f,0.15f,0.10f,0.11f,0.14f)
         }
-        // A, B, C pillars (dark painted metal frames)
-        val pColor = 0.16f
-        for (sx in listOf(-1f, 1f)) {
-            // A-pillar
-            pillarSegment(trim, sx * hw * 0.87f, beltY, windBottomZ, sx * roofW * 0.97f, roofY - 0.04f, windTopZ, 0.045f, pColor)
-            // C-pillar
-            pillarSegment(body, sx * hw * 0.87f, beltY, rearGlassBottomZ, sx * roofW * 0.97f, roofY - 0.04f, roofBackZ, 0.108f, 0.86f)
-            // B-pillar
-            if (spec.bodyStyle != CarBodyStyle.PICKUP) {
-                val bZ = (windTopZ + roofBackZ) * 0.55f
-                pillarSegment(trim, sx * hw * 0.88f, beltY, bZ, sx * roofW * 0.98f, roofY - 0.04f, bZ, 0.04f, pColor)
-            }
-        }
-
-        // 6) Tinted Glass Windows (front windshield, rear glass, side windows)
-        // Windshield (double-sided so visible from cockpit too)
-        glass.quadDoubleSided(
-            -hw * 0.84f, beltY + 0.02f, windBottomZ,
-            hw * 0.84f, beltY + 0.02f, windBottomZ,
-            roofW * 0.94f, roofY - 0.04f, windTopZ,
-            -roofW * 0.94f, roofY - 0.04f, windTopZ,
-            1f, 1f, 1f,
-        )
-        // Rear window
-        glass.quadDoubleSided(
-            hw * 0.83f, beltY + 0.02f, rearGlassBottomZ,
-            -hw * 0.83f, beltY + 0.02f, rearGlassBottomZ,
-            -roofW * 0.94f, roofY - 0.04f, roofBackZ,
-            roofW * 0.94f, roofY - 0.04f, roofBackZ,
-            1f, 1f, 1f,
-        )
-        // Left & right side windows
-        glass.quadDoubleSided(
-            hw * 0.88f, beltY + 0.012f, windBottomZ - 0.02f,
-            hw * 0.88f, beltY + 0.012f, rearGlassBottomZ + 0.02f,
-            roofW * 0.96f, roofY - 0.04f, roofBackZ + 0.02f,
-            roofW * 0.96f, roofY - 0.04f, windTopZ - 0.02f,
-            1f, 1f, 1f,
-        )
-        glass.quadDoubleSided(
-            -hw * 0.88f, beltY + 0.012f, rearGlassBottomZ + 0.02f,
-            -hw * 0.88f, beltY + 0.012f, windBottomZ - 0.02f,
-            -roofW * 0.96f, roofY - 0.04f, windTopZ - 0.02f,
-            -roofW * 0.96f, roofY - 0.04f, roofBackZ + 0.02f,
-            1f, 1f, 1f,
-        )
-
         // 7) Interior Cockpit (dashboard, instrument cluster, console, seats, shifter, mirror)
         val dashZ = windBottomZ - 0.16f
         interior.box(0f,0.055f,0f,W*0.83f,0.06f,wb*0.77f,0.06f,0.075f,0.09f)
@@ -351,6 +360,32 @@ object CarMeshBuilder {
             interior.box(0f,beltY*1.19f,dashZ-0.13f,0.28f,0.157f,0.03f,0.03f,0.035f,0.04f)
             interior.box(0f,beltY*1.19f,dashZ-0.148f,0.252f,0.135f,0.01f,0.06f,0.23f,0.32f)
         }
+        // Instrument bezels, indexed dials, ventilation slots and fascia.
+        val faceZ=dashZ-0.195f
+        val gaugeY=beltY*1.02f
+        val gaugeX=hw*0.42f
+        interior.box(gaugeX,gaugeY,faceZ+0.024f,0.376f,0.162f,0.046f,0.08f,0.09f,0.105f)
+        for(sign in listOf(-1f,1f)){
+            val center=gaugeX+sign*0.081f
+            interior.cylinderZ(center,gaugeY,faceZ-0.004f,faceZ,0.074f,36,0.62f,0.64f,0.65f)
+            interior.cylinderZ(center,gaugeY,faceZ-0.007f,faceZ-0.005f,0.069f,36,0.025f,0.039f,0.048f)
+            for(i in 0 until 36){
+                val a=i*PI.toFloat()/18f;val b=(i+1)*PI.toFloat()/18f
+                val face=faceZ-0.007f
+                interior.tri(center,gaugeY,face,center+0.069f*cos(b),gaugeY+0.069f*sin(b),face,
+                    center+0.069f*cos(a),gaugeY+0.069f*sin(a),face,0.03f,0.06f,0.08f)
+            }
+            for(i in 0..32){
+                val a=(-0.77f+4.68f*i/32)
+                val x=center+cos(a)*0.059f;val y=gaugeY+sin(a)*0.059f
+                val w=if(i%4==0)0.006f else 0.0025f
+                interior.box(x,y,faceZ-0.009f,w,w,0.002f,0.91f,if(i<28)0.98f else 0.18f,0.72f)
+            }
+            interior.box(sign*hw*0.742f,beltY*0.92f,faceZ,0.108f,0.083f,0.021f,0.04f,0.045f,0.05f)
+            for(i in -3..3)interior.box(sign*hw*0.742f,beltY*0.92f+i*0.01f,faceZ-0.012f,0.10f,0.003f,0.004f,0.38f,0.4f,0.41f)
+        }
+        interior.box(-hw*0.38f,beltY*0.88f,faceZ,0.48f,0.029f,0.016f,0.38f,0.205f,0.105f)
+        for(i in -1..1)interior.cylinderZ(0.077f*i,beltY*0.85f,faceZ-0.029f,faceZ+0.03f,0.028f,18,0.35f,0.36f,0.38f)
         // Center console & gear shifter
         interior.box(0f, beltY * 0.56f, dashZ - 0.36f, 0.24f, 0.26f, 0.72f, 0.10f, 0.11f, 0.13f)
         interior.cylinderY(0f, beltY * 0.68f, beltY * 0.88f, dashZ - 0.30f, 0.014f, 0.014f, 8, 0.65f, 0.68f, 0.72f)
@@ -374,22 +409,28 @@ object CarMeshBuilder {
         val steerPivotY = beltY * 0.94f
         val steerPivotZ = dashZ - 0.22f
         val swRadius = if(classic) 0.18f else 0.155f
-        val swSegs = 42
+        val swSegs = 48
         for (i in 0 until swSegs) {
             val a0 = (i * 2.0 * PI / swSegs).toFloat()
             val a1 = ((i + 1) * 2.0 * PI / swSegs).toFloat()
-            val cx = (cos(a0) + cos(a1)) * 0.5f * swRadius
-            val cy = (sin(a0) + sin(a1)) * 0.5f * swRadius
-            steerWheel.box(cx, cy, 0f, 0.045f, 0.045f, 0.032f, 0.12f, 0.13f, 0.15f)
+            fun leather(a:Float,b:Float):Point{
+                val r=swRadius+0.017f*cos(b)
+                return Point(cos(a)*r,sin(a)*r,0.019f*sin(b))
+            }
+            for(k in 0..9){
+                val b=k*PI.toFloat()/5f;val c=(k+1)*PI.toFloat()/5f
+                surface(steerWheel,leather(a0,b),leather(a1,b),leather(a1,c),leather(a0,c),0.14f)
+            }
         }
-        // Red top center racing marker on steering wheel
-        steerWheel.box(0f, swRadius, 0f, 0.036f, 0.042f, 0.036f, 0.92f, 0.18f, 0.18f)
+        steerWheel.smoothPanel()
         // Spokes & hub
         steerWheel.box(0f, 0f, 0f, 0.09f, 0.08f, 0.045f, 0.16f, 0.17f, 0.20f)
         steerWheel.box(0f, -swRadius * 0.48f, 0f, 0.038f, swRadius * 0.85f, 0.025f, 0.55f, 0.58f, 0.62f)
         steerWheel.box(swRadius * 0.48f, 0f, 0f, swRadius * 0.85f, 0.036f, 0.025f, 0.55f, 0.58f, 0.62f)
         steerWheel.box(-swRadius * 0.48f, 0f, 0f, swRadius * 0.85f, 0.036f, 0.025f, 0.55f, 0.58f, 0.62f)
 
+        steerWheel.cylinderZ(0f,0f,-0.034f,-0.012f,0.058f,32,0.12f,0.13f,0.14f)
+        steerWheel.cylinderZ(0f,0f,-0.036f,-0.034f,0.019f,24,0.63f,0.66f,0.69f)
         // 8) Lights (Headlights, Taillights, Brake Lights, Reverse Lights, Turn Signals)
         val lightY = beltY * 0.724f
         // Distinct tapered lenses and inset reflectors for each family.

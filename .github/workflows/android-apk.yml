@@ -25,7 +25,7 @@ jobs:
           "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Nabze-Khiaban-3.0
+          name: Nabze-Khiaban-4.0
           path: app/build/outputs/apk/debug/app-debug.apk
   live-room:
     runs-on: ubuntu-latest
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Nabze-Khiaban-3.0
+          name: Nabze-Khiaban-4.0
           path: apk
       - name: Enable emulator acceleration
         run: |
@@ -64,4 +64,6 @@ jobs:
             garage.png
             drive.png
             moving.png
+            cabin.png
+            exterior.png
             screen.xml

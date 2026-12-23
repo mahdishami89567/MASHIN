@@ -152,13 +152,6 @@ fun DrivingHudOverlay(
                 // Minimap + FPS
                 Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     CityMinimap(telemetry = telemetry, buildings = minimapBuildings)
-                    Surface(shape = RoundedCornerShape(8.dp), color = GlassPanel) {
-                        Text(
-                            text = "${telemetry.fps} FPS • ${telemetry.cameraMode.titleFa}",
-                            style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
                 }
 
                 // Center Mode Telemetry / Status Banner
@@ -276,18 +269,18 @@ fun DrivingHudOverlay(
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             HoldButton(
                                 label = "",
-                                color = GlassPanel,
-                                borderColor = GlassBorder,
-                                modifier = Modifier.size(78.dp).testTag("steer_left_button"),
+                                color = Color.White.copy(alpha=0.23f),
+                                borderColor = Color.White.copy(alpha=0.32f),
+                                modifier = Modifier.size(72.dp).testTag("steer_left_button"),
                                 onPressChange = { p -> vm.updateInput { it.copy(steerLeft = p) } },
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "پیچ به چپ", tint = TextPrimary, modifier = Modifier.size(44.dp))
                             }
                             HoldButton(
                                 label = "",
-                                color = GlassPanel,
-                                borderColor = GlassBorder,
-                                modifier = Modifier.size(78.dp).testTag("steer_right_button"),
+                                color = Color.White.copy(alpha=0.23f),
+                                borderColor = Color.White.copy(alpha=0.32f),
+                                modifier = Modifier.size(72.dp).testTag("steer_right_button"),
                                 onPressChange = { p -> vm.updateInput { it.copy(steerRight = p) } },
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "پیچ به راست", tint = TextPrimary, modifier = Modifier.size(44.dp))
@@ -319,16 +312,16 @@ fun DrivingHudOverlay(
 
             val pedalsBlock: @Composable () -> Unit = {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Gear shift + Horn + NOS row
+                    // Secondary controls
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        HoldButton(
+                        if(utilityExpanded) HoldButton(
                             label = "بوق",
                             color = GlassPanel,
                             borderColor = AmberGauge.copy(alpha = 0.5f),
                             modifier = Modifier.size(width = 58.dp, height = 48.dp).testTag("horn_button"),
                             onPressChange = { p -> vm.updateInput { it.copy(horn = p) } },
                         )
-                        HoldButton(
+                        if(utilityExpanded) HoldButton(
                             label = "NOS",
                             color = CyanNos.copy(alpha = 0.25f),
                             borderColor = CyanNos,
@@ -366,7 +359,7 @@ fun DrivingHudOverlay(
                         if (settings.gearboxMode == GearboxMode.MANUAL_CLUTCH) {
                             HoldButton(
                                 label = "کلاچ",
-                                color = ElevatedGunmetal.copy(alpha = 0.85f),
+                                color = Color.Black.copy(alpha=0.32f),
                                 borderColor = TextSecondary,
                                 modifier = Modifier.size(width = 58.dp, height = 84.dp).testTag("clutch_pedal"),
                                 onPressChange = { p -> vm.updateInput { it.copy(clutch = if (p) 1f else 0f) } },
@@ -374,22 +367,22 @@ fun DrivingHudOverlay(
                         }
                         HoldButton(
                             label = "دستی",
-                            color = ElevatedGunmetal.copy(alpha = 0.85f),
+                            color = Color.Black.copy(alpha=0.32f),
                             borderColor = AmberGauge,
-                            modifier = Modifier.size(width = 62.dp, height = 74.dp).testTag("handbrake_button"),
+                            modifier = Modifier.size(width = 56.dp, height = 54.dp).testTag("handbrake_button"),
                             onPressChange = { p -> vm.updateInput { it.copy(handbrake = p) } },
                         )
                         HoldButton(
                             label = "ترمز",
-                            color = CrimsonRedline.copy(alpha = 0.34f),
-                            borderColor = CrimsonRedline,
+                            color = Color.Black.copy(alpha=0.24f),
+                            borderColor = Color.White.copy(alpha=0.38f),
                             modifier = Modifier.size(width = 76.dp, height = 96.dp).testTag("brake_pedal"),
                             onPressChange = { p -> vm.updateInput { it.copy(brake = if (p) 1f else 0f) } },
                         )
                         HoldButton(
                             label = "گاز",
-                            color = EmeraldOk.copy(alpha = 0.32f),
-                            borderColor = EmeraldOk,
+                            color = Color.Black.copy(alpha=0.24f),
+                            borderColor = Color.White.copy(alpha=0.38f),
                             modifier = Modifier.size(width = 86.dp, height = 114.dp).testTag("gas_pedal"),
                             onPressChange = {},
                             pedal = { pressure -> vm.updateInput { it.copy(throttle = pressure) } },
@@ -619,26 +612,28 @@ private fun MiniBar(label: String, value: Float, color: Color) {
 
 @Composable
 private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding>) {
+    var overview by remember{mutableStateOf(false)}
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = GlassPanel,
+        shape = CircleShape,
+        color = Color(0xC41B232B),
         border = BorderStroke(1.dp, GlassBorder),
-        modifier = Modifier.size(104.dp),
+        modifier = Modifier.size(104.dp).clickable{overview=!overview},
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
-            val worldSpan = CityBuilder.WORLD_HALF * 2.08f
-            val cx = size.width * 0.5f; val cy = size.height * 0.5f
+            val worldSpan = if(overview)CityBuilder.WORLD_HALF * 2.08f else 320f
             val scale = size.width / worldSpan
+            val cx=center.x+if(overview)0f else telemetry.playerX*scale
+            val cy=center.y+if(overview)0f else telemetry.playerZ*scale
 
             // Roads overlay (flip X so +X left maps naturally? Keep standard top-down)
-            val roadColor = Color(0xFF475569)
+            val roadColor = Color(0xFFB1BEC8)
             for(axis in CityBuilder.axes){
                 val w=(if(kotlin.math.abs(axis)>300f)32f else if(kotlin.math.abs(axis)==220f)14f else 22f)*scale
                 drawLine(roadColor,Offset(cx-axis*scale,cy-515f*scale),Offset(cx-axis*scale,cy+515f*scale),w)
                 drawLine(roadColor,Offset(cx-515f*scale,cy-axis*scale),Offset(cx+515f*scale,cy-axis*scale),w)
             }
-            drawCircle(roadColor,26f*scale)
-            drawCircle(EmeraldOk,11.5f*scale)
+            drawCircle(roadColor,26f*scale,Offset(cx,cy))
+            drawCircle(EmeraldOk,11.5f*scale,Offset(cx,cy))
             drawCircle(EmeraldOk,32f*scale,Offset(cx-285f*scale,cy-285f*scale))
             drawCircle(CyanNos,4f,Offset(cx-56f*scale,cy+56f*scale))
 
@@ -667,9 +662,9 @@ private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding
             val yawDeg = Math.toDegrees(telemetry.playerYawRad.toDouble()).toFloat()
             rotate(degrees = -yawDeg, pivot = Offset(px, py)) {
                 val path = Path().apply {
-                    moveTo(px, py - 6f)
-                    lineTo(px - 4.5f, py + 5f)
-                    lineTo(px + 4.5f, py + 5f)
+                    moveTo(px, py - 12f)
+                    lineTo(px - 9f, py + 10f)
+                    lineTo(px + 9f, py + 10f)
                     close()
                 }
                 drawPath(path, CrimsonRedline)
@@ -732,7 +727,7 @@ private fun HoldButton(
 ) {
     var pressed by remember { mutableStateOf(false) }
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = if(label.isEmpty()) CircleShape else RoundedCornerShape(16.dp),
         color = if (pressed) borderColor.copy(alpha = 0.65f) else color,
         border = BorderStroke(if (pressed) 2.dp else 1.2.dp, borderColor),
         modifier = modifier.pointerInput(Unit) {
@@ -759,7 +754,17 @@ private fun HoldButton(
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (iconContent != null) iconContent()
-            if (label.isNotEmpty()) {
+            if(label=="گاز" || label=="ترمز"){
+                Canvas(Modifier.fillMaxSize().padding(8.dp)){
+                    val w=size.width*(if(label=="گاز")0.56f else 0.82f)
+                    val h=size.height*0.73f
+                    val left=(size.width-w)/2
+                    val tint=if(label=="گاز")Color(0xff97f7ce) else Color(0xffffaf95)
+                    drawRoundRect(if(pressed)tint else Color.White.copy(alpha=0.58f),Offset(left,0f),Size(w,h),androidx.compose.ui.geometry.CornerRadius(w*0.2f))
+                    for(i in 1..3)for(j in 1..5)drawCircle(Color.Black.copy(alpha=0.62f),w*0.063f,Offset(left+i*w/4,j*h/6))
+                }
+                Text(label,Modifier.align(Alignment.BottomCenter).padding(bottom=4.dp),fontSize=11.sp,color=Color.White)
+            }else if (label.isNotEmpty()) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.titleMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold),

@@ -41,6 +41,7 @@ class GameRenderer(
     private lateinit var particles: ParticleSystem
     private val traffic = TrafficSystem()
     val room = com.example.StreetRoom()
+    private lateinit var needle:GpuMesh
     private lateinit var signal:GpuMesh
     private val carModels = mutableMapOf<String, CarModel>()
     private lateinit var trafficSedanModel: CarModel
@@ -71,9 +72,9 @@ class GameRenderer(
     @Volatile var rightSignal = false
     @Volatile var hazardOn = false
     @Volatile var wipersOn = false
-    @Volatile var garageOrbitYawDeg = 27f
-    @Volatile var garageOrbitPitchDeg = 10f
-    @Volatile var garageZoomDist = 5.15f
+    @Volatile var garageOrbitYawDeg = 54f
+    @Volatile var garageOrbitPitchDeg = 7f
+    @Volatile var garageZoomDist = 4.88f
     @Volatile var plateDirty = true
     @Volatile private var lastPlateKey = ""
 
@@ -141,6 +142,7 @@ class GameRenderer(
 
         onLoadProgress(0.68f, "ساخت شهر سه‌بعدی و میدان‌ها...")
         city = CityBuilder.buildCity()
+        needle=MeshBuilder().apply { box(0.024f,0f,0f,0.058f,0.0038f,0.002f) }.buildGpuMesh()
         signal=MeshBuilder().apply { box(0f,0f,0f,0.44f,0.45f,0.44f) }.buildGpuMesh()
         particles = ParticleSystem(260)
 
@@ -270,7 +272,7 @@ class GameRenderer(
         camLookX = physics.x
         camLookY = -0.54f
         camLookZ = physics.z + 4.5f
-        showBanner(activeMode.titleFa)
+        if(activeMode!=GameMode.FREE_DRIVE) showBanner(activeMode.titleFa)
     }
 
     private fun renderGarage(model: CarModel, cust: CarCustomization, env: SceneLighting, dt: Float) {
@@ -292,7 +294,8 @@ class GameRenderer(
 
         // Studio walls & ceiling
         Matrix.setIdentityM(modelMatrix, 0)
-        drawLitMesh(city.garageFloorMesh, modelMatrix, 0.26f,0.28f,0.31f,false,0,0.16f,32f,0.1f,0f,0f,0f,1f)
+        drawLitMesh(city.garageRoomMesh,modelMatrix,1f,1f,1f,true,0,0.13f,14f,0f,0.055f,0.055f,0.065f,1f)
+        drawLitMesh(city.garageFloorMesh,modelMatrix,0.77f,0.78f,0.79f,false,textures.garageFloorTex,0.24f,32f,0.1f,0f,0f,0f,1f)
 
         // Draw player's customized car centered at origin facing +Z
         drawCar(
@@ -378,7 +381,7 @@ class GameRenderer(
 
         // Update camera position & dynamic FOV boost
         val speedKmh = physics.speedMs * 3.6f
-        val targetFov = (56f + (speedKmh / 240f) * 16f).coerceIn(56f, 74f)
+        val targetFov = if(cameraMode==CameraMode.COCKPIT)69f else (56f + (speedKmh / 240f) * 16f).coerceIn(56f, 74f)
         currentFov += (targetFov - currentFov) * (5f * rawDt).coerceAtMost(1f)
         camShake = (camShake - rawDt * 1.4f).coerceAtLeast(0f)
         updateDrivingCamera(model, rawDt)
@@ -677,14 +680,14 @@ class GameRenderer(
             }
             CameraMode.COCKPIT -> {
                 val chassisY = model.spec.clearance + (activeCustomization.frontRideHeight + activeCustomization.rearRideHeight) * 0.5f
-                val eyeLocalX = model.steerPivotX
-                val eyeLocalY = chassisY + model.spec.height * 0.68f
-                val eyeLocalZ = model.steerPivotZ - 0.34f
+                val eyeLocalX = model.steerPivotX - 0.105f
+                val eyeLocalY = chassisY + model.steerPivotY + 0.273f
+                val eyeLocalZ = model.steerPivotZ - 0.49f
                 camX = physics.x + fwdX * eyeLocalZ + leftX * eyeLocalX + shakeX * 0.25f
                 camY = physics.y + eyeLocalY + shakeY * 0.2f
                 camZ = physics.z + fwdZ * eyeLocalZ + leftZ * eyeLocalX
                 camLookX = camX + fwdX * 14f * lookSign
-                camLookY = camY - 0.35f
+                camLookY = camY - 2.35f
                 camLookZ = camZ + fwdZ * 14f * lookSign
             }
             CameraMode.HOOD -> {
@@ -707,10 +710,10 @@ class GameRenderer(
                 camLookZ = camZ + fwdZ * 18f * lookSign
             }
             CameraMode.CINEMATIC -> {
-                val orbit = animTimeSec * 0.45f
-                camX = physics.x + sin(orbit) * 7.8f
-                camY = 2.8f + sin(animTimeSec * 0.8f) * 0.5f
-                camZ = physics.z + cos(orbit) * 7.8f
+                val orbit = physics.yawRad + 0.92f + sin(animTimeSec * 0.47f)*0.52f
+                camX = physics.x + sin(orbit) * 5.6f
+                camY = 1.32f + sin(animTimeSec * 0.8f) * 0.29f
+                camZ = physics.z + cos(orbit) * 5.6f
                 camLookX = physics.x
                 camLookY = 1.0f
                 camLookZ = physics.z
@@ -821,6 +824,15 @@ class GameRenderer(
         Matrix.rotateM(swM, 0, -Math.toDegrees(steerRad.toDouble()).toFloat() * 3.8f, 0f, 0f, 1f)
         drawLitMesh(model.steeringWheelMesh, swM, 1f, 1f, 1f, true, 0, 0.25f, 18f, 0.2f, 0f, 0f, 0f, 1f)
 
+        if(!isGarage && cameraMode==CameraMode.COCKPIT){
+            for(i in 0..1){
+                val dial=if(i==0)physics.speedMs*3.6f/240f else physics.rpm/8500f
+                System.arraycopy(subMatrix,0,swM,0,16)
+                Matrix.translateM(swM,0,model.steerPivotX+if(i==0)-0.081f else 0.081f,model.steerPivotY*1.02f/0.94f,model.steerPivotZ+0.012f)
+                Matrix.rotateM(swM,0,-44f+268f*dial.coerceIn(0f,1f),0f,0f,1f)
+                drawLitMesh(needle,swM,0.9f,0.12f,0.04f,false,0,0f,1f,0f,0.74f,0.06f,0f,1f)
+            }
+        }
         // Animated front wiper
         val wpM = FloatArray(16)
         System.arraycopy(subMatrix, 0, wpM, 0, 16)
@@ -876,7 +888,7 @@ class GameRenderer(
 
         // Tinted semi-transparent Glass drawn LAST so interior shows cleanly inside!
         GLES20.glDepthMask(false)
-        val tintAlpha = if(!isGarage && cameraMode==CameraMode.COCKPIT) 0.12f else (0.61f + cust.windowTint * 0.37f).coerceIn(0.60f, 0.94f)
+        val tintAlpha = if(!isGarage && cameraMode==CameraMode.COCKPIT) 0.12f else (0.73f + cust.windowTint * 0.25f).coerceIn(0.60f, 0.94f)
         val glassDark = (0.12f - cust.windowTint * 0.08f).coerceAtLeast(0.03f)
         drawLitMesh(model.glassMesh, subMatrix, glassDark, glassDark + 0.04f, glassDark + 0.08f, false, 0, 1.1f, 88f, 0.5f, 0f, 0f, 0f, tintAlpha)
         GLES20.glDepthMask(true)

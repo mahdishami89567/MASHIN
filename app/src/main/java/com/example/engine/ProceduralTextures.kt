@@ -42,7 +42,7 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
         buildingDayTexB = upload(photo("shops"), repeat = true)
         buildingNightTexA = upload(createBuildingBitmap(true, 0), repeat = true)
         buildingNightTexB = upload(createBuildingBitmap(true, 1), repeat = true)
-        garageFloorTex = upload(createGarageFloorBitmap(), repeat = false)
+        garageFloorTex = upload(createGarageFloorBitmap(), repeat = true)
         shopSigns = listOf(
             upload(createPersianSignBitmap("تعمیرگاه و تیونینگ", Color.parseColor("#C62828"), Color.WHITE), false),
             upload(createPersianSignBitmap("سوپرمارکت آزادی", Color.parseColor("#0D47A1"), Color.parseColor("#FFEB3B")), false),
@@ -207,25 +207,13 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
         val size = 512
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val bg = Paint().apply {
-            shader = RadialGradient(
-                size / 2f, size / 2f, size / 2f,
-                intArrayOf(Color.rgb(44, 52, 64), Color.rgb(22, 27, 35), Color.rgb(10, 13, 18)),
-                floatArrayOf(0f, 0.58f, 1f),
-                Shader.TileMode.CLAMP,
-            )
+        val rng=Random(97)
+        val pixels=IntArray(size*size){i->
+            val x=i%size;val y=i/size
+            val v=if(x%256<2 || y%256<2)58 else 107+rng.nextInt(-7,8)
+            Color.rgb(v,v+1,v+4)
         }
-        c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), bg)
-        val ring = Paint().apply {
-            style = Paint.Style.STROKE
-            isAntiAlias = true
-        }
-        ring.strokeWidth = 6f; ring.color = Color.argb(180, 229, 57, 53)
-        c.drawCircle(size / 2f, size / 2f, size * 0.41f, ring)
-        ring.strokeWidth = 2f; ring.color = Color.argb(110, 255, 255, 255)
-        c.drawCircle(size / 2f, size / 2f, size * 0.36f, ring)
-        ring.strokeWidth = 2f; ring.color = Color.argb(70, 0, 229, 255)
-        c.drawCircle(size / 2f, size / 2f, size * 0.46f, ring)
+        bmp.setPixels(pixels,0,size,0,0,size,size)
         return bmp
     }
 

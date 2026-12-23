@@ -40,3 +40,15 @@ subprocess.run(["adb","shell","input","swipe",x,y,x,y,"3000"],check=True)
 PY
 adb shell pidof nabzekhiaban.ir
 adb exec-out screencap -p > moving.png
+python3 - <<'PY'
+import subprocess,struct,time
+with open("drive.png","rb") as f:
+    w,h=struct.unpack(">II",f.read(24)[16:])
+for mode in ("far","cabin","hood","bumper","exterior"):
+    subprocess.run(["adb","shell","input","tap",str(int(w*0.794)),str(int(h*0.085))],check=True)
+    time.sleep(1.4)
+    if mode in ("cabin","exterior"):
+        with open(mode+".png","wb") as f:
+            subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
+subprocess.run(["adb","shell","pidof","nabzekhiaban.ir"],check=True)
+PY

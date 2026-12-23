@@ -316,7 +316,7 @@ object CarCatalog {
             priceToman = 1_850_000_000L,
         ),
         CarSpec("peugeot_207","پژو ۲۰۷","هاچ‌بک",CarBodyStyle.HATCHBACK,3.872f,1.669f,1.441f,2.443f,0.294f,0.185f,0.15f,0x346683,105f,142f,1087f,1.6f,190f,11.6f,5,Drivetrain.FWD,1.02f,1.04f,1.05f,310000000L),
-        CarSpec("samand","سمند LX","سدان خانوادگی",CarBodyStyle.MID_SEDAN,4.502f,1.72f,1.46f,2.671f,0.305f,0.185f,0.18f,0xDED8C7,100f,153f,1220f,1.8f,185f,13.1f,5,Drivetrain.FWD,0.98f,1f,0.91f,240000000L),
+        CarSpec("samand","سمند LX","سدان خانوادگی",CarBodyStyle.MID_SEDAN,4.502f,1.72f,1.46f,2.671f,0.305f,0.185f,0.18f,0xCCD1D4,100f,153f,1220f,1.8f,185f,13.1f,5,Drivetrain.FWD,0.98f,1f,0.91f,240000000L),
         CarSpec("quick","کوییک","هاچ‌بک",CarBodyStyle.HATCHBACK,3.989f,1.688f,1.524f,2.412f,0.299f,0.185f,0.19f,0xBDC1C6,87f,128f,1063f,1.5f,160f,13.5f,5,Drivetrain.FWD,0.92f,0.95f,0.90f,210000000L),
         CarSpec("tiba","تیبا","سدان اقتصادی",CarBodyStyle.COMPACT_SEDAN,4.105f,1.641f,1.484f,2.41f,0.285f,0.175f,0.17f,0x987C70,87f,128f,1000f,1.5f,170f,13f,5,Drivetrain.FWD,0.9f,0.91f,0.84f,175000000L),
         CarSpec("shahin","شاهین","سدان توربو",CarBodyStyle.SPORT_SEDAN,4.446f,1.771f,1.49f,2.65f,0.308f,0.185f,0.17f,0x414951,110f,178f,1260f,1.5f,190f,12.7f,5,Drivetrain.FWD,1.05f,1.06f,1.03f,345000000L),

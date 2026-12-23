@@ -330,30 +330,27 @@ object CityBuilder {
 
         // Garage Showroom Environment (dark luxury automotive studio)
         val gRoom = MeshBuilder()
-        // Curved/octagonal dark studio walls & overhead softbox light strips
-        val gR = 13.5f
-        for (i in 0 until 12) {
-            val a0 = (i * 2.0 * PI / 12).toFloat()
-            val a1 = ((i + 1) * 2.0 * PI / 12).toFloat()
-            gRoom.quad(
-                cos(a1) * gR, 0f, sin(a1) * gR,
-                cos(a0) * gR, 0f, sin(a0) * gR,
-                cos(a0) * gR, 6.5f, sin(a0) * gR,
-                cos(a1) * gR, 6.5f, sin(a1) * gR,
-                0.12f, 0.14f, 0.18f,
-            )
+        // Concrete bays, steel framing, roller shutters and recessed LED strips.
+        for(side in listOf(-1f,1f)){
+            for(row in 0..8){
+                val tint=0.34f+0.018f*(row%3)
+                gRoom.box(0f,row*0.66f+0.33f,8f*side,16f,0.65f,0.15f,tint,tint,tint)
+                gRoom.box(8f*side,row*0.66f+0.33f,0f,0.15f,0.65f,16f,tint,tint,tint)
+            }
+            for(i in -2..2){
+                val v=i*3.72f
+                gRoom.box(v,2.95f,side*7.85f,0.19f,5.9f,0.22f,0.12f,0.13f,0.14f)
+                gRoom.box(side*7.85f,2.95f,v,0.22f,5.9f,0.19f,0.12f,0.13f,0.14f)
+                gRoom.box(side*7.72f,2.1f,v,0.045f,2.7f,0.055f,1.6f,1.65f,1.7f)
+                gRoom.box(v,3.52f,side*7.68f,2.65f,0.09f,0.15f,1.85f,1.8f,1.65f)
+            }
+            for(i in 0..26)gRoom.box(-1.84f,i*0.124f,side*7.73f,3.43f,0.114f,0.1f,0.17f,0.19f,0.21f)
+            gRoom.box(0f,0.22f,side*7.76f,16f,0.44f,0.12f,0.11f,0.12f,0.13f)
+            gRoom.box(side*7.77f,0.22f,0f,0.12f,0.44f,16f,0.11f,0.12f,0.13f)
         }
-        // Studio ceiling & pillars
-        gRoom.cylinderY(0f, 6.5f, 6.8f, 0f, gR + 0.5f, gR + 0.5f, 12, 0.07f, 0.09f, 0.12f)
-        // Overhead LED light bars
-        gRoom.box(0f, 6.35f, 0f, 3.2f, 0.08f, 5.2f, 1.0f, 0.98f, 0.95f)
-        gRoom.box(-3.6f, 6.2f, 0f, 0.35f, 0.08f, 5.8f, 0.90f, 0.25f, 0.25f)
-        gRoom.box(3.6f, 6.2f, 0f, 0.35f, 0.08f, 5.8f, 0.15f, 0.85f, 0.95f)
-        // Turntable pedestal edge ring
-        gRoom.cylinderY(0f, -0.02f, 0.06f, 0f, 3.7f, 3.65f, 32, 0.22f, 0.24f, 0.28f)
 
         val gFloor = MeshBuilder()
-        gFloor.planeY(0f, 0.0f, 0f, 26f, 26f, 1f, 1f, 1f, 1f, 1f)
+        gFloor.planeY(0f, 0.0f, 0f, 16f, 16f, 1f, 1f, 1f, 4f, 4f)
 
         val checkpoints = listOf(
             CheckpointGate(0f, -35f, 0f),

@@ -261,10 +261,6 @@ fun GarageMenuOverlay(
                             style = MaterialTheme.typography.labelMedium.copy(color = CyanNos),
                         )
                     }
-                    Text(
-                        text = "برای چرخش بکشید • با دو انگشت زوم کنید",
-                        style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary.copy(alpha = 0.72f)),
-                    )
                 }
             }
         }
@@ -292,7 +288,7 @@ fun GarageMenuOverlay(
                     GarageNavPill("نمایشگاه", Icons.Default.DirectionsCar, false) { vm.openSheet(GarageSheet.SHOWROOM) }
                     GarageNavPill("اسپرت‌سازی", Icons.Default.Palette, false) { vm.openSheet(GarageSheet.CUSTOMIZE) }
                     GarageNavPill("تیونینگ", Icons.Default.Build, false) { vm.openSheet(GarageSheet.TUNING) }
-                    GarageNavPill("تنظیمات", Icons.Default.Speed, false) { vm.openSheet(GarageSheet.SETTINGS) }
+
                     GarageNavPill("پروفایل", Icons.Default.Person, false) { vm.openSheet(GarageSheet.PROFILE) }
                 }
 
@@ -301,7 +297,7 @@ fun GarageMenuOverlay(
                 Button(
                     onClick = { vm.startDriving(activeMode) },
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonRedline, contentColor = TextPrimary),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFA332), contentColor = Color(0xFF16191F)),
                     modifier = Modifier
                         .height(54.dp)
                         .testTag("start_driving_button"),
@@ -315,7 +311,7 @@ fun GarageMenuOverlay(
                         )
                         Text(
                             text = activeMode.titleFa,
-                            style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary.copy(alpha = 0.85f)),
+                            style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF24272A)),
                         )
                     }
                 }
