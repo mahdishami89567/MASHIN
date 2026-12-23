@@ -65,7 +65,7 @@ class GamePreferences(context: Context) {
                 driftAssist = j.optBoolean("driftAssist", true),
                 trafficDensity = j.optDouble("trafficDensity", 0.65).toFloat(),
                 graphicsQuality = safeEnum(j.optString("graphicsQuality"), GraphicsQuality.MEDIUM),
-                timeOfDay = safeEnum(j.optString("timeOfDay"), TimeOfDay.SUNSET),
+                timeOfDay = safeEnum(j.optString("timeOfDay"), TimeOfDay.MORNING),
                 weather = safeEnum(j.optString("weather"), WeatherType.CLEAR),
                 engineVolume = j.optDouble("engineVolume", 0.7).toFloat(),
                 sfxVolume = j.optDouble("sfxVolume", 0.75).toFloat(),

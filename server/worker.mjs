@@ -51,9 +51,19 @@ export class Street extends DurableObject {
     if(++a.count>16 || typeof raw!=="string" || raw.length>220) return ws.close(1008,"limit");
     let p;
     try{p=JSON.parse(raw)}catch{return ws.close(1008,"json")}
+    if(typeof p?.chat==="string"){
+      const chat=p.chat.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,"").trim();
+      if(!chat || chat.length>96 || now-(a.chatAt||0)<1000)return;
+      a.last=a.chatAt=now;
+      ws.serializeAttachment(a);
+      const msg={slot:a.slot,chat};
+      ws.send(JSON.stringify(msg));
+      this.broadcast(ws,msg);
+      return;
+    }
     if(!Array.isArray(p)||p.length!==6)return ws.close(1008,"shape");
     const [x,z,yaw,speed,car,color]=p;
-    if(![x,z,yaw,speed].every(Number.isFinite)||Math.abs(x)>405||Math.abs(z)>405||Math.abs(yaw)>6.29||Math.abs(speed)>160||!cars.has(car)||!Number.isInteger(color)||color<0||color>16777215)return ws.close(1008,"range");
+    if(![x,z,yaw,speed].every(Number.isFinite)||Math.abs(x)>565||Math.abs(z)>565||Math.abs(yaw)>6.29||Math.abs(speed)>160||!cars.has(car)||!Number.isInteger(color)||color<0||color>16777215)return ws.close(1008,"range");
     a.last=now;a.frame={id:a.id,p};ws.serializeAttachment(a);
     this.broadcast(ws,a.frame);
   }

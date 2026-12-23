@@ -201,7 +201,7 @@ data class GameSettings(
     val driftAssist: Boolean = true,
     val trafficDensity: Float = 0.65f,
     val graphicsQuality: GraphicsQuality = GraphicsQuality.MEDIUM,
-    val timeOfDay: TimeOfDay = TimeOfDay.SUNSET,
+    val timeOfDay: TimeOfDay = TimeOfDay.MORNING,
     val weather: WeatherType = WeatherType.CLEAR,
     val engineVolume: Float = 0.7f,
     val sfxVolume: Float = 0.75f,

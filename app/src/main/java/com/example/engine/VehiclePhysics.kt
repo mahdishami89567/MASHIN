@@ -143,8 +143,8 @@ class VehiclePhysics(
         val btnSteer = (if (input.steerLeft) 1f else 0f) - (if (input.steerRight) 1f else 0f)
         val rawSteer = (btnSteer + input.wheelSteer).coerceIn(-1f, 1f)
         // Speed-sensitive steering lock so high-speed driving stays controlled
-        val maxSteerRad = (0.58f - (speedKmh / 360f) * 0.28f).coerceIn(0.24f, 0.58f)
-        val targetSteer = rawSteer * maxSteerRad
+        val maxSteerRad = 0.58f / (1f + speedKmh * speedKmh * 0.000095f).coerceAtMost(3.7f)
+        val targetSteer = rawSteer * (0.65f+0.35f*abs(rawSteer)) * maxSteerRad
         val steerRate = if (abs(rawSteer) > 0.05f) 4.2f else 6.8f
         steerVisualRad += (targetSteer - steerVisualRad) * (steerRate * dt).coerceAtMost(1f)
 
@@ -161,17 +161,20 @@ class VehiclePhysics(
         var throttle = if (settings.fuelEnabled && fuelLevel <= 0.001f) 0f else input.throttle
         var brake = input.brake
         if (settings.gearboxMode == GearboxMode.AUTO) {
-            if (brake > 0.1f && forwardSpeedMs < 1.2f && throttle < 0.05f) {
+            if (brake > 0.1f && forwardSpeedMs < 0.35f && throttle < 0.05f && (!settings.fuelEnabled || fuelLevel>0.001f)) {
                 gear = -1
                 throttle = brake
                 brake = 0f
-            } else if (throttle > 0.1f && gear == -1 && forwardSpeedMs > -1.2f) {
+            } else if (throttle > 0.1f && gear == -1 && forwardSpeedMs < -0.35f) {
+                brake=max(brake,throttle)
+                throttle=0f
+            } else if (throttle > 0.1f && gear == -1) {
                 gear = 1
             } else if (gear == 0 && throttle > 0.1f) {
                 gear = 1
             }
         }
-        isBraking = brake > 0.08f && (forwardSpeedMs > 0.4f || gear != -1)
+        isBraking = brake > 0.08f
 
         // NOS boost
         nosActive = input.nos && nosLevel > 0.02f && throttle > 0.1f && gear >= 1

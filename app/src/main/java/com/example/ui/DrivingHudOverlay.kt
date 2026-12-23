@@ -391,7 +391,8 @@ fun DrivingHudOverlay(
                             color = EmeraldOk.copy(alpha = 0.32f),
                             borderColor = EmeraldOk,
                             modifier = Modifier.size(width = 86.dp, height = 114.dp).testTag("gas_pedal"),
-                            onPressChange = { p -> vm.updateInput { it.copy(throttle = if (p) 1f else 0f) } },
+                            onPressChange = {},
+                            pedal = { pressure -> vm.updateInput { it.copy(throttle = pressure) } },
                         )
                     }
                 }
@@ -633,8 +634,8 @@ private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding
             val roadColor = Color(0xFF475569)
             for(axis in CityBuilder.axes){
                 val w=(if(kotlin.math.abs(axis)>300f)32f else if(kotlin.math.abs(axis)==220f)14f else 22f)*scale
-                drawLine(roadColor,Offset(cx-axis*scale,cy-365f*scale),Offset(cx-axis*scale,cy+365f*scale),w)
-                drawLine(roadColor,Offset(cx-365f*scale,cy-axis*scale),Offset(cx+365f*scale,cy-axis*scale),w)
+                drawLine(roadColor,Offset(cx-axis*scale,cy-515f*scale),Offset(cx-axis*scale,cy+515f*scale),w)
+                drawLine(roadColor,Offset(cx-515f*scale,cy-axis*scale),Offset(cx+515f*scale,cy-axis*scale),w)
             }
             drawCircle(roadColor,26f*scale)
             drawCircle(EmeraldOk,11.5f*scale)
@@ -726,6 +727,7 @@ private fun HoldButton(
     borderColor: Color,
     modifier: Modifier = Modifier,
     onPressChange: (Boolean) -> Unit,
+    pedal: ((Float)->Unit)? = null,
     iconContent: (@Composable () -> Unit)? = null,
 ) {
     var pressed by remember { mutableStateOf(false) }
@@ -735,10 +737,20 @@ private fun HoldButton(
         border = BorderStroke(if (pressed) 2.dp else 1.2.dp, borderColor),
         modifier = modifier.pointerInput(Unit) {
             awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
+                val down=awaitFirstDown(requireUnconsumed = false)
                 pressed = true
                 onPressChange(true)
-                try { waitForUpOrCancellation() } finally {
+                try {
+                    if(pedal==null)waitForUpOrCancellation()
+                    else {
+                        var touch=down
+                        while(touch.pressed){
+                            pedal((1.48f-touch.position.y/size.height*1.32f).coerceIn(0.16f,1f))
+                            touch=awaitPointerEvent().changes.firstOrNull{it.id==down.id}?:break
+                        }
+                    }
+                } finally {
+                    pedal?.invoke(0f)
                     pressed = false
                     onPressChange(false)
                 }

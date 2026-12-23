@@ -14,7 +14,11 @@ import android.opengl.GLES20
 import android.opengl.GLUtils
 import kotlin.random.Random
 
-class ProceduralTextures {
+class ProceduralTextures(private val assets:android.content.res.AssetManager) {
+    private fun photo(name:String)=assets.open("$name.jpg").use { android.graphics.BitmapFactory.decodeStream(it)!! }
+    val skyTex = upload(photo("skidpan"),true)
+    val urbanTex = upload(photo("urban_street_01"),true)
+    val studioTex = upload(photo("studio_small_08"),true)
     val softShadowTex: Int
     val roadTex: Int
     val sidewalkTex: Int
@@ -34,8 +38,8 @@ class ProceduralTextures {
         roadTex = upload(createAsphaltBitmap(), repeat = true)
         sidewalkTex = upload(createSidewalkBitmap(), repeat = true)
         grassTex = upload(createGrassBitmap(), repeat = true)
-        buildingDayTexA = upload(createBuildingBitmap(false, 0), repeat = true)
-        buildingDayTexB = upload(createBuildingBitmap(false, 1), repeat = true)
+        buildingDayTexA = upload(photo("facade"), repeat = true)
+        buildingDayTexB = upload(photo("shops"), repeat = true)
         buildingNightTexA = upload(createBuildingBitmap(true, 0), repeat = true)
         buildingNightTexB = upload(createBuildingBitmap(true, 1), repeat = true)
         garageFloorTex = upload(createGarageFloorBitmap(), repeat = false)
@@ -97,14 +101,10 @@ class ProceduralTextures {
         val c = Canvas(bmp)
         c.drawColor(Color.rgb(46, 50, 56))
         val p = Paint()
-        val rng = Random(42)
-        for (i in 0 until 6500) {
-            val v = rng.nextInt(32, 68)
-            p.color = Color.rgb(v, v + 1, v + 4)
-            val x = rng.nextFloat() * size
-            val y = rng.nextFloat() * size
-            c.drawRect(x, y, x + rng.nextInt(1, 3), y + rng.nextInt(1, 3), p)
-        }
+        val tile=photo("asphalt_02")
+        c.drawBitmap(tile,null,android.graphics.Rect(0,0,size,size),Paint(Paint.FILTER_BITMAP_FLAG))
+        tile.recycle()
+        c.drawColor(Color.argb(44,14,18,23))
         // Subtle tire wear tracks
         p.color = Color.argb(36, 20, 22, 26)
         c.drawRect(size * 0.17f, 0f, size * 0.33f, size.toFloat(), p)
@@ -296,7 +296,7 @@ class ProceduralTextures {
     )
 
     fun dispose() {
-        val all = (listOf(softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, roadSignTex, plateTex) + shopSigns)
+        val all = (listOf(skyTex, urbanTex, studioTex, softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, roadSignTex, plateTex) + shopSigns)
             .filter { it != 0 }.toIntArray()
         GLES20.glDeleteTextures(all.size, all, 0)
     }

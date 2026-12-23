@@ -38,9 +38,27 @@ fun RoomBar(vm:GameEngineViewModel,modifier:Modifier){
     val link by room.state.collectAsState()
     val ctx=LocalContext.current
     if(link.code.isEmpty())return
+    var visible by remember(link.code){mutableStateOf(false)}
+    val messages by room.messages.collectAsState()
+    if(visible && link.online){
+        var draft by remember{mutableStateOf("")}
+        AlertDialog(onDismissRequest={visible=false},
+            title={Text("گفت‌وگوی اتاق")},
+            text={
+                Column{
+                    androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max=110.dp),reverseLayout=true){
+                        items(messages.size){index-> Text(messages[messages.lastIndex-index]) }
+                    }
+                    OutlinedTextField(draft,{draft=it.take(96)},singleLine=true,placeholder={Text("پیام به دوستان")})
+                }
+            },
+            confirmButton={TextButton({if(room.chat(draft))draft=""},enabled=draft.isNotBlank()){Text("ارسال")}},
+            dismissButton={TextButton({visible=false}){Text("بازگشت")}})
+    }
     Surface(modifier,color=Color(0xE5182029),shape=MaterialTheme.shapes.medium){
         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
             Text("  "+link.message+"  "+link.count+"/8  "+link.code,color=Color.White,style=MaterialTheme.typography.labelSmall)
+            if(link.online)TextButton({vm.updateInput{ControlInput()};visible=true}){Text("چت")}
             if(link.online)TextButton({
                 val intent=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"کد اتاق نبض خیابان\n"+link.code)
                 ctx.startActivity(Intent.createChooser(intent,"دعوت دوستان"))

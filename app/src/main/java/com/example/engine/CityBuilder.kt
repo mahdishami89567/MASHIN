@@ -13,6 +13,7 @@ data class CheckpointGate(val x: Float, val z: Float, val yawDeg: Float)
 data class MinimapBuilding(val minX: Float, val maxX: Float, val minZ: Float, val maxZ: Float)
 
 class CityScene(
+    val shadeMesh: GpuMesh,
     val groundGrassMesh: GpuMesh,
     val roadsMesh: GpuMesh,
     val markingsMesh: GpuMesh,
@@ -41,7 +42,7 @@ class CityScene(
 ) {
     fun dispose() {
         listOf(
-            groundGrassMesh, roadsMesh, markingsMesh, sidewalksMesh,
+            shadeMesh, groundGrassMesh, roadsMesh, markingsMesh, sidewalksMesh,
             buildingsMeshA, buildingsMeshB, roofsAndTrimMesh, propsMesh,
             foliageMesh, mountainMesh, lampBulbsMesh, signQuadMesh,
             checkpointArchMesh, garageRoomMesh, garageFloorMesh,
@@ -56,8 +57,8 @@ object CityBuilder {
             add(Triple(x-11.6f*s,z-13f*s,false))
         }
     }
-    val axes=listOf(-350f,-220f,-105f,0f,105f,220f,350f)
-    const val WORLD_HALF = 400f
+    val axes=listOf(-500f,-350f,-220f,-105f,0f,105f,220f,350f,500f)
+    const val WORLD_HALF = 560f
     const val ROAD_HALF_W = 11f
     const val RING_OFFSET = 105f
 
@@ -84,7 +85,7 @@ object CityBuilder {
         // Asphalt Roads: Central cross boulevards + outer square ring boulevard
         val roadY = 0.0f
         val rw = ROAD_HALF_W * 2f
-        val span = 730f
+        val span = 1030f
 
         // Central N-S avenue (along Z)
         roads.planeY(0f, roadY, 0f, rw, span, 1f, 1f, 1f, 1f, span / 18f)
@@ -234,11 +235,11 @@ object CityBuilder {
             props.box(x,3.8f,z,0.40f,1.3f,0.40f,0.06f,0.065f,0.07f)
         }
         // Outer boulevard, local streets and the north tunnel.
-        for(axis in listOf(-350f,-220f,220f,350f)){
+        for(axis in listOf(-500f,-350f,-220f,220f,350f,500f)){
             val width=if(kotlin.math.abs(axis)>300f)32f else 14f
-            roads.planeY(axis,0.001f,0f,width,730f,1f,1f,1f,1f,42f)
-            addRoadStripX(roads,0f,axis,730f,width,0.005f)
-            for(t in -340..340 step 10){
+            roads.planeY(axis,0.001f,0f,width,1030f,1f,1f,1f,1f,42f)
+            addRoadStripX(roads,0f,axis,1030f,width,0.005f)
+            for(t in -490..490 step 10){
                 if(axes.any{kotlin.math.abs(it-t)<18f}) continue
                 markings.box(axis,0.024f,t.toFloat(),0.18f,0.015f,4f,0.97f,0.87f,0.54f)
                 markings.box(t.toFloat(),0.024f,axis,4f,0.015f,0.18f,0.97f,0.87f,0.54f)
@@ -251,7 +252,7 @@ object CityBuilder {
             for(z in 250..320 step 10) lamps.box(side*7f,6.85f,z.toFloat(),0.45f,0.12f,4f,1f,0.9f,0.72f)
         }
         props.box(0f,7.3f,285f,25f,0.8f,85f,0.29f,0.32f,0.37f)
-        for(x in listOf(-285f,-165f,-52f,52f,165f,285f))for(z in listOf(-285f,-165f,-52f,52f,165f,285f)){
+        for(x in listOf(-426f,-285f,-165f,-52f,52f,165f,285f,426f))for(z in listOf(-426f,-285f,-165f,-52f,52f,165f,285f,426f)){
             if(kotlin.math.abs(x)<240f && kotlin.math.abs(z)<240f)continue
             if(x==285f && z==285f){
                 for(k in 0..15)addTree(props,foliage,x+36f*cos(k*0.393f),z+36f*sin(k*0.393f))
@@ -259,7 +260,7 @@ object CityBuilder {
             }
             for(side in listOf(-1f,1f)){
                 val height=if(z<0f)rng.nextInt(7,15) else rng.nextInt(18,46)
-                addBuilding(if(z<0)bldA else bldB,roofs,colliders,miniBlds,signs,x+side*19f,z,30f,53f,height.toFloat(),null,0f)
+                addBuilding(if(z<0)bldB else bldA,roofs,colliders,miniBlds,signs,x+side*19f,z,30f,53f,height.toFloat(),null,0f)
             }
         }
         // Street lights along main boulevards
@@ -283,7 +284,7 @@ object CityBuilder {
 
         // Alborz-inspired Mountain range horizon ring
         val mSegs = 40
-        val mRadius = 590f
+        val mRadius = 815f
         for (i in 0 until mSegs) {
             val a0 = (i * 2.0 * PI / mSegs).toFloat()
             val a1 = ((i + 1) * 2.0 * PI / mSegs).toFloat()
@@ -358,6 +359,15 @@ object CityBuilder {
         )
 
         return CityScene(
+            shadeMesh = MeshBuilder().apply {
+                for(b in miniBlds){
+                    val dx=-(b.maxX-b.minX)*0.48f
+                    val dz=dx*0.56f
+                    val y=0.18f
+                    quad(b.minX,y,b.minZ,b.minX+dx,y,b.minZ+dz,b.minX+dx,y,b.maxZ+dz,b.minX,y,b.maxZ)
+                    quad(b.maxX,y,b.minZ,b.maxX+dx,y,b.minZ+dz,b.minX+dx,y,b.minZ+dz,b.minX,y,b.minZ)
+                }
+            }.buildGpuMesh(),
             groundGrassMesh = grass.buildGpuMesh(),
             roadsMesh = roads.buildGpuMesh(),
             markingsMesh = markings.buildGpuMesh(),
@@ -411,7 +421,7 @@ object CityBuilder {
         w: Float, d: Float, h: Float,
         signIdx: Int?, signYawDeg: Float,
     ) {
-        wall.box(cx, h * 0.5f, cz, w, h, d, 1f, 1f, 1f, (w / 10f).coerceAtLeast(1f), (h / 11f).coerceAtLeast(1f))
+        wall.box(cx, h * 0.5f, cz, w, h, d, 1f, 1f, 1f, kotlin.math.round(w / 16f).coerceAtLeast(1f), kotlin.math.round(h / 16f).coerceAtLeast(1f))
         // Roof parapet ledge & rooftop water tank / AC unit
         roof.box(cx, h + 0.35f, cz, w + 0.6f, 0.7f, d + 0.6f, 0.42f, 0.44f, 0.46f)
         roof.box(cx - w * 0.18f, h + 1.3f, cz + d * 0.12f, 2.2f, 1.4f, 2.2f, 0.58f, 0.60f, 0.64f)
@@ -464,8 +474,16 @@ object CityBuilder {
 
     private fun addTree(props: MeshBuilder, foliage: MeshBuilder, x: Float, z: Float) {
         props.cylinderY(x, 0f, 3.1f, z, 0.32f, 0.22f, 7, 0.38f, 0.26f, 0.16f)
-        foliage.cylinderY(x, 2.6f, 5.8f, z, 2.2f, 0.9f, 8, 0.18f, 0.44f, 0.20f)
-        foliage.cylinderY(x, 5.0f, 7.2f, z, 1.35f, 0.2f, 8, 0.22f, 0.52f, 0.24f)
+        val scale=1f+0.18f*sin(x+z)
+        for(i in 0..2){
+            val a=i*2.1f+x
+            val cx=x+cos(a)*0.95f
+            val cz=z+sin(a)*0.95f
+            val base=2.3f+i*0.56f
+            val r=(1.65f-i*0.14f)*scale
+            foliage.cylinderY(cx,base,base+r,cz,r*0.44f,r,7,0.105f,0.245f,0.095f,false,true)
+            foliage.cylinderY(cx,base+r,base+2.2f*r,cz,r,r*0.36f,7,0.23f,0.41f,0.14f,true,false)
+        }
     }
 
     private fun addStreetLamp(props: MeshBuilder, lamps: MeshBuilder, x: Float, z: Float) {

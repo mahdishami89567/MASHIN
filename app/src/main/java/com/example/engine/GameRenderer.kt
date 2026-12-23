@@ -24,6 +24,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 class GameRenderer(
+    private val assets:android.content.res.AssetManager,
     private val audioPlayer: EngineAudioPlayer,
     private val onLoadProgress: (Float, String) -> Unit,
     private val onTelemetry: (HudTelemetry) -> Unit,
@@ -34,6 +35,7 @@ class GameRenderer(
 
     private lateinit var litShader: LitShaderProgram
     private lateinit var unlitShader: UnlitShaderProgram
+    private lateinit var skyMesh:GpuMesh
     private lateinit var textures: ProceduralTextures
     private lateinit var city: CityScene
     private lateinit var particles: ParticleSystem
@@ -70,8 +72,8 @@ class GameRenderer(
     @Volatile var hazardOn = false
     @Volatile var wipersOn = false
     @Volatile var garageOrbitYawDeg = 36f
-    @Volatile var garageOrbitPitchDeg = 14f
-    @Volatile var garageZoomDist = 6.2f
+    @Volatile var garageOrbitPitchDeg = 10f
+    @Volatile var garageZoomDist = 5.15f
     @Volatile var plateDirty = true
     @Volatile private var lastPlateKey = ""
 
@@ -134,7 +136,8 @@ class GameRenderer(
         unlitShader = UnlitShaderProgram()
 
         onLoadProgress(0.42f, "تولید بافت‌های آسفالت، ساختمان و تابلوها...")
-        textures = ProceduralTextures()
+        textures = ProceduralTextures(assets)
+        skyMesh=MeshBuilder().apply{box(0f,0f,0f,30f,30f,30f)}.buildGpuMesh()
 
         onLoadProgress(0.68f, "ساخت شهر سه‌بعدی و میدان‌ها...")
         city = CityBuilder.buildCity()
@@ -272,7 +275,7 @@ class GameRenderer(
 
     private fun renderGarage(model: CarModel, cust: CarCustomization, env: SceneLighting, dt: Float) {
         // Gentle idle orbit when user isn't dragging
-        garageOrbitYawDeg = (garageOrbitYawDeg + dt * 6f) % 360f
+        garageOrbitYawDeg = (garageOrbitYawDeg + dt * 1.8f) % 360f
         val yawRad = Math.toRadians(garageOrbitYawDeg.toDouble()).toFloat()
         val pitchRad = Math.toRadians(garageOrbitPitchDeg.coerceIn(6f, 52f).toDouble()).toFloat()
         val dist = garageZoomDist.coerceIn(3.6f, 10.5f)
@@ -289,9 +292,7 @@ class GameRenderer(
 
         // Studio walls & ceiling
         Matrix.setIdentityM(modelMatrix, 0)
-        drawLitMesh(city.garageRoomMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.28f, 18f, 0.15f, 0f, 0f, 0f, 1f)
-        // Reflective turntable floor
-        drawLitMesh(city.garageFloorMesh, modelMatrix, 1f, 1f, 1f, false, textures.garageFloorTex, 0.75f, 48f, 0.45f, 0f, 0f, 0f, 1f)
+        drawLitMesh(city.garageFloorMesh, modelMatrix, 0.53f,0.55f,0.59f,false,0,0.32f,32f,0.1f,0f,0f,0f,1f)
 
         // Draw player's customized car centered at origin facing +Z
         drawCar(
@@ -412,6 +413,13 @@ class GameRenderer(
         drawLitMesh(city.markingsMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.15f, 8f, 0f, 0f, 0f, 0f, 1f)
         drawLitMesh(city.sidewalksMesh, modelMatrix, 1f, 1f, 1f, false, textures.sidewalkTex, 0.08f, 6f, 0f, 0f, 0f, 0f, 1f)
 
+        if(settings.graphicsQuality.shadowsEnabled && settings.timeOfDay==TimeOfDay.MORNING){
+            GLES20.glDepthMask(false)
+            GLES20.glDisable(GLES20.GL_CULL_FACE)
+            drawLitMesh(city.shadeMesh,modelMatrix,0.04f,0.06f,0.11f,false,0,0f,1f,0f,0f,0f,0f,0.33f)
+            GLES20.glEnable(GLES20.GL_CULL_FACE)
+            GLES20.glDepthMask(true)
+        }
         val bTexA = if (settings.timeOfDay == TimeOfDay.NIGHT) textures.buildingNightTexA else textures.buildingDayTexA
         val bTexB = if (settings.timeOfDay == TimeOfDay.NIGHT) textures.buildingNightTexB else textures.buildingDayTexB
         val bEmissive = if (settings.timeOfDay == TimeOfDay.NIGHT) 0.30f else 0.0f
@@ -642,10 +650,10 @@ class GameRenderer(
 
         when (cameraMode) {
             CameraMode.CHASE_CLOSE -> {
-                val dist = 7.3f
+                val dist = 5.9f
                 val tx = physics.x - fwdX * dist * lookSign + shakeX
                 val tz = physics.z - fwdZ * dist * lookSign
-                val ty = 2.8f + shakeY
+                val ty = 2.38f + shakeY
                 val smooth = (7.8f * rawDt).coerceAtMost(1f)
                 camX += (tx - camX) * smooth
                 camY += (ty - camY) * smooth
@@ -957,6 +965,23 @@ class GameRenderer(
         GLES20.glUniform3f(litShader.uHeadlightDir, hDirX, hDirY, hDirZ)
         GLES20.glUniform1f(litShader.uHeadlightOn, if (hlOn) 1f else 0f)
         GLES20.glUniform1f(litShader.uWetness, wetness)
+        fun environment(texture:Int){
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        }
+        environment(if(isGarageMode) textures.studioTex else textures.skyTex)
+        GLES20.glUniform1i(litShader.uEnv,1)
+        GLES20.glUniform1f(litShader.uBackdrop,if(isGarageMode)2f else 1f)
+        Matrix.setIdentityM(modelMatrix,0)
+        Matrix.translateM(modelMatrix,0,camX,camY,camZ)
+        GLES20.glDepthMask(false)
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
+        drawLitMesh(skyMesh,modelMatrix,1f,1f,1f,false,0,0f,1f,0f,0f,0f,0f,1f)
+        GLES20.glEnable(GLES20.GL_CULL_FACE)
+        GLES20.glDepthMask(true)
+        GLES20.glUniform1f(litShader.uBackdrop,0f)
+        if(!isGarageMode)environment(textures.urbanTex)
     }
 
     private fun showBanner(text: String) {

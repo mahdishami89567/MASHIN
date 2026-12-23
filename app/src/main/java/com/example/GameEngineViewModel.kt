@@ -104,6 +104,7 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
     private var isTestDrive = false
 
     val renderer = GameRenderer(
+        assets = app.assets,
         audioPlayer = audioPlayer,
         onLoadProgress = { p, msg ->
             _loadProgress.value = p

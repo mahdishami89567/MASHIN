@@ -90,9 +90,13 @@ object CarMeshBuilder {
 
         // Local vertical layout: y = 0 is bottom of lower chassis/sill
         val bodyH = when (spec.bodyStyle) {
-            CarBodyStyle.SUV_OFFROAD -> H * 0.42f
-            CarBodyStyle.PICKUP -> H * 0.36f
-            else -> H * 0.38f
+            CarBodyStyle.SUV_OFFROAD -> H * 0.49f
+            CarBodyStyle.PICKUP -> H * 0.455f
+            else -> H * when(spec.id){
+                "pride_131","pride_111","peykan_classic"->0.46f
+                "shahin","tara_v4","dena_plus_turbo","quick"->0.51f
+                else->0.485f
+            }
         }
         val cabinH = when (spec.bodyStyle) {
             CarBodyStyle.SUV_OFFROAD -> H * 0.43f
@@ -114,12 +118,12 @@ object CarMeshBuilder {
 
         // Longitudinal profile zones (car faces +Z)
         val (hoodStartZ, windBottomZ, windTopZ, roofBackZ, rearGlassBottomZ) = when (spec.bodyStyle) {
-            CarBodyStyle.HATCHBACK -> floatArrayOf(hl * 0.96f, hl * 0.38f, hl * 0.08f, -hl * 0.72f, -hl * 0.92f)
+            CarBodyStyle.HATCHBACK -> floatArrayOf(hl * 0.96f, hl * 0.47f, hl * 0.055f, -hl * 0.72f, -hl * 0.92f)
             CarBodyStyle.PICKUP -> floatArrayOf(hl * 0.95f, hl * 0.38f, hl * 0.14f, -hl * 0.08f, -hl * 0.12f)
             CarBodyStyle.SUV_OFFROAD -> floatArrayOf(hl * 0.95f, hl * 0.38f, hl * 0.14f, -hl * 0.78f, -hl * 0.93f)
             CarBodyStyle.CLASSIC_SEDAN -> floatArrayOf(hl * 0.97f, hl * 0.34f, hl * 0.12f, -hl * 0.32f, -hl * 0.54f)
-            CarBodyStyle.SPORT_SEDAN -> floatArrayOf(hl * 0.98f, hl * 0.34f, hl * 0.06f, -hl * 0.34f, -hl * 0.64f)
-            else -> floatArrayOf(hl * 0.96f, hl * 0.36f, hl * 0.10f, -hl * 0.36f, -hl * 0.62f)
+            CarBodyStyle.SPORT_SEDAN -> floatArrayOf(hl * 0.98f, hl * 0.435f, hl * 0.06f, -hl * 0.34f, -hl * 0.64f)
+            else -> floatArrayOf(hl * 0.96f, hl * 0.425f, hl * 0.105f, -hl * 0.36f, -hl * 0.62f)
         }
 
         val body = MeshBuilder()
@@ -188,26 +192,30 @@ object CarMeshBuilder {
         val hoodPivotY = beltY + 0.02f
         val hoodPivotZ = windBottomZ
         val hoodLen = hoodStartZ - windBottomZ
-        hood.trapezoid(
-            y0 = -0.02f, y1 = 0.045f,
-            zB0 = 0f, zB1 = hoodLen * 0.98f, wB = hw * 0.86f,
-            zT0 = 0f, zT1 = hoodLen * 0.92f, wT = hw * 0.78f,
-            r = 1f, g = 1f, b = 1f,
-        )
-        // Hood power bulge crease
-        hood.box(0f, 0.048f, hoodLen * 0.45f, hw * 0.65f, 0.02f, hoodLen * 0.72f, 0.96f, 0.96f, 0.96f)
+        // Crown and two swage lines following the taper of the nose.
+        fun skin(panel:MeshBuilder,length:Float,drop:Float){
+            fun width(t:Float)=hw*(0.88f-0.112f*t*t)
+            fun rise(u:Float,t:Float):Float {
+                val ridge=(1f-abs(abs(u)-0.66f)*7f).coerceAtLeast(0f)
+                return 0.022f-0.03f*u*u+ridge*0.012f-drop*t*t
+            }
+            for(i in -9 until 9)for(j in 0..5){
+                val a=i/9f;val b=(i+1)/9f
+                val f=j/6f;val g=(j+1)/6f
+                val t=if(length>0)g else f
+                val v=if(length>0)f else g
+                panel.quadDoubleSided(a*width(t),rise(a,t),length*t,b*width(t),rise(b,t),length*t,
+                    b*width(v),rise(b,v),length*v,a*width(v),rise(a,v),length*v,1f,1f,1f)
+            }
+        }
+        skin(hood,hoodLen,if(classic)0.019f else 0.052f)
 
         // 3) Hinged Trunk lid (for sedans) or tailgate/hatch
         val trunkPivotY = beltY + 0.02f
         val trunkPivotZ = rearGlassBottomZ
         val trunkLen = (rearGlassBottomZ - (-hl * 0.94f)).coerceAtLeast(0.20f)
         if (spec.bodyStyle != CarBodyStyle.PICKUP && spec.bodyStyle != CarBodyStyle.HATCHBACK && spec.bodyStyle != CarBodyStyle.SUV_OFFROAD) {
-            trunk.trapezoid(
-                y0 = -0.02f, y1 = 0.045f,
-                zB0 = -trunkLen, zB1 = 0f, wB = hw * 0.84f,
-                zT0 = -trunkLen * 0.96f, zT1 = 0f, wT = hw * 0.78f,
-                r = 1f, g = 1f, b = 1f,
-            )
+            skin(trunk,-trunkLen,0.03f)
         } else {
             // Small rear cap lip for hatchback/SUV/pickup
             trunk.box(0f, 0f, -0.08f, W * 0.76f, 0.05f, 0.16f, 0.95f, 0.95f, 0.95f)
@@ -248,6 +256,13 @@ object CarMeshBuilder {
         }
         if(spec.id=="tara_v4")taillights.box(0f,beltY*0.69f,-hl*1.005f,W*0.66f,0.032f,0.024f,0.53f,0.02f,0.02f)
         if(classic)for(i in -9..9)trim.box(i*0.036f,beltY*0.56f,hl*1.012f,0.009f,0.14f,0.012f,0.65f,0.67f,0.70f)
+        if(spec.bodyStyle!=CarBodyStyle.PICKUP)for(side in listOf(-1f,1f)){
+            val split=doorPivotZ-doorLen
+            for(z in listOf(split,doorPivotZ*0.92f)){
+                trim.box(side*hw*0.999f,beltY*0.52f,z,0.012f,beltY*0.59f,0.009f,0.035f,0.04f,0.05f)
+            }
+            trim.box(side*hw*0.996f,beltY*0.75f,split-0.52f,0.027f,0.034f,0.15f,0.10f,0.11f,0.14f)
+        }
         // A, B, C pillars (dark painted metal frames)
         val pColor = 0.16f
         for (sx in listOf(-1f, 1f)) {
@@ -409,8 +424,8 @@ object CarMeshBuilder {
 
         // 11) Iranian License Plates (front & rear, UV mapped upright)
         val pw = 0.26f; val ph = 0.06f
-        plateFront.quad(-pw, 0.14f - ph, hl * 1.065f, pw, 0.14f - ph, hl * 1.065f, pw, 0.14f + ph, hl * 1.065f, -pw, 0.14f + ph, hl * 1.065f, 1f, 1f, 1f, 1f, 1f, 0f, 0f)
-        plateRear.quad(pw, beltY * 0.46f - ph, -hl * 1.065f, -pw, beltY * 0.46f - ph, -hl * 1.065f, -pw, beltY * 0.46f + ph, -hl * 1.065f, pw, beltY * 0.46f + ph, -hl * 1.065f, 1f, 1f, 1f, 1f, 1f, 0f, 0f)
+        plateFront.quad(-pw, 0.14f - ph, hl + 0.064f, pw, 0.14f - ph, hl + 0.064f, pw, 0.14f + ph, hl + 0.064f, -pw, 0.14f + ph, hl + 0.064f, 1f, 1f, 1f, 1f, 1f, 0f, 0f)
+        plateRear.quad(pw, beltY * 0.46f - ph, -hl * 1.004f, -pw, beltY * 0.46f - ph, -hl * 1.004f, -pw, beltY * 0.46f + ph, -hl * 1.004f, pw, beltY * 0.46f + ph, -hl * 1.004f, 1f, 1f, 1f, 1f, 1f, 0f, 0f)
 
         // 12) Wheels (centered at origin, rotates around X axis!)
         val tire = MeshBuilder()
@@ -567,11 +582,13 @@ object CarMeshBuilder {
         for (i in 0 until spokes) {
             val a = (i * 2.0 * PI / spokes).toFloat()
             val c = cos(a); val s = sin(a)
-            val cy = s * rr * 0.54f
-            val cz = c * rr * 0.54f
-            val szY = thick + kotlin.math.abs(s) * rr * 0.72f
-            val szZ = thick + kotlin.math.abs(c) * rr * 0.72f
-            m.box(0f, cy, cz, ww * 1.07f, szY * 0.55f, szZ * 0.55f, 1f, 1f, 1f)
+            for(side in listOf(-1f,1f)){
+                val x=side*ww*0.53f
+                val root=rr*0.25f;val tip=rr*0.96f
+                val w=thick*0.56f
+                m.quadDoubleSided(x,s*root+c*w,c*root-s*w,x,s*tip+c*w*0.65f,c*tip-s*w*0.65f,
+                    x,s*tip-c*w*0.65f,c*tip+s*w*0.65f,x,s*root-c*w,c*root+s*w,1f,1f,1f)
+            }
         }
         // Outer barrel ring segments
         val segs = 42

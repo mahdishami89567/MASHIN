@@ -13,6 +13,11 @@ const connect=async()=>{let w=new WebSocket(url.replace('http','ws')+'/'+code);s
 const a=await connect(),b=await connect();
 const p=[2,-65,0.12,12,"samand",123456];
 let incoming=once(b,'message');a.send(JSON.stringify(p));assert.deepEqual(JSON.parse((await incoming)[0]).p,p);
+incoming=once(b,'message');a.send(JSON.stringify({chat:"سلام\n"}));
+assert.deepEqual(JSON.parse((await incoming)[0]),{chat:"سلام",slot:0});
+incoming=once(b,'message');a.send(JSON.stringify({chat:"spam"}));a.send(JSON.stringify(p));
+assert.deepEqual(JSON.parse((await incoming)[0]).p,p);
+console.log("PASS chat and rate control")
 for(let i=2;i<8;i++)await connect();
 await assert.rejects(connect(),/409/);
 let closed=once(a,'close');a.send('[]');assert.equal((await closed)[0],1008);

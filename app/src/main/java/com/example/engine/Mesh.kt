@@ -213,12 +213,12 @@ class MeshBuilder {
             val u1 = (i + 1).toFloat() / segments
 
             vert(x0b, y0, z0b, c0, 0f, s0, u0, 1f, r, g, b)
-            vert(x1b, y0, z1b, c1, 0f, s1, u1, 1f, r, g, b)
             vert(x1t, y1, z1t, c1, 0f, s1, u1, 0f, r, g, b)
+            vert(x1b, y0, z1b, c1, 0f, s1, u1, 1f, r, g, b)
 
             vert(x0b, y0, z0b, c0, 0f, s0, u0, 1f, r, g, b)
-            vert(x1t, y1, z1t, c1, 0f, s1, u1, 0f, r, g, b)
             vert(x0t, y1, z0t, c0, 0f, s0, u0, 0f, r, g, b)
+            vert(x1t, y1, z1t, c1, 0f, s1, u1, 0f, r, g, b)
 
             if (capTop) {
                 vert(cx, y1, cz, 0f, 1f, 0f, 0.5f, 0.5f, r, g, b)

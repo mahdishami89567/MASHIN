@@ -16,8 +16,8 @@ android {
     applicationId = "nabzekhiaban.ir"
     minSdk = 24
     targetSdk = 36
-    versionCode = 3
-    versionName = "2.0"
+    versionCode = 4
+    versionName = "3.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

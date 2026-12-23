@@ -91,7 +91,7 @@ class TrafficSystem {
     fun step(dt: Float, player: VehiclePhysics, settings: GameSettings) {
         nearMissEventsThisFrame = 0
         val pSpeed = player.speedMs
-        val maxSpan = 361f
+        val maxSpan = 510f
         clock=(clock+dt)%24f
 
         for (i in cars.indices) {

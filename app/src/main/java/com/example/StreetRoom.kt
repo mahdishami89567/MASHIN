@@ -24,7 +24,17 @@ class StreetRoom {
     private var last=0L
     @Volatile var slot=0
     var host="nabzekhiaban-rooms.sititehran73.workers.dev"
+    val messages=MutableStateFlow(emptyList<String>())
+    private var chatTime=0L
+    fun chat(text:String):Boolean {
+        val now=SystemClock.elapsedRealtime()
+        if(!state.value.online || text.isBlank() || now-chatTime<1100L)return false
+        val sent=socket?.send(JSONObject().put("chat",text.trim().take(96)).toString())==true
+        if(sent)chatTime=now
+        return sent
+    }
     fun leave(){
+        messages.value=emptyList()
         generation++
         pending?.cancel()
         socket?.close(1000,"leave")
@@ -55,7 +65,11 @@ class StreetRoom {
                     val obj=runCatching{JSONObject(text)}.getOrNull()?:return
                     main.post {
                         if(gen!=generation)return@post
-                        if(obj.has("hello")&&!state.value.online){
+                        if(obj.has("chat")){
+                            val sender=obj.optInt("slot",-1)
+                            val name=if(sender==slot)"من" else "راننده "+(sender+1)
+                            messages.value=(messages.value+("$name  •  "+obj.optString("chat").take(96))).takeLast(30)
+                        }else if(obj.has("hello")&&!state.value.online){
                             slot=obj.optInt("slot",0).coerceIn(0,7)
                             state.value=LinkState(c,"متصل",true,false,1)
                             ready()

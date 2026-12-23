@@ -15,6 +15,8 @@ class LitShaderProgram {
     val uLightColor: Int
     val uAmbientColor: Int
     val uGroundBounceColor: Int
+    val uEnv:Int
+    val uBackdrop:Int
     val uCameraPos: Int
     val uSpecularStrength: Int
     val uShininess: Int
@@ -57,7 +59,16 @@ class LitShaderProgram {
         """.trimIndent()
 
         val fs = """
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
             precision mediump float;
+            #endif
+            uniform sampler2D uEnv;
+            uniform float uBackdrop;
+            vec2 pano(vec3 d){
+                return vec2(0.5+atan(d.z,d.x)*0.15915494,0.5-asin(clamp(d.y,-1.0,1.0))*0.31831);
+            }
             uniform vec3 uColor;
             uniform float uUseTexture;
             uniform sampler2D uTexture;
@@ -88,6 +99,14 @@ class LitShaderProgram {
             void main() {
                 vec3 N = normalize(vWorldNormal);
                 vec3 V = normalize(uCameraPos - vWorldPos);
+                if(uBackdrop>0.5){
+                    vec2 uv=pano(-V);
+                    if(uBackdrop<1.5) uv.y=clamp(uv.y-0.032,0.002,0.473);
+                    vec3 backdrop=texture2D(uEnv,uv).rgb;
+                    if(uBackdrop<1.5) backdrop=mix(backdrop*min(vec3(1.15),uFogColor*vec3(1.62,1.34,1.12)),uFogColor,0.16+0.56*uWetness);
+                    gl_FragColor=vec4(backdrop,1.0);
+                    return;
+                }
                 vec3 L = normalize(uLightDir);
 
                 vec3 baseColor = uColor;
@@ -127,7 +146,14 @@ class LitShaderProgram {
                 float highlight = pow(max(dot(R, normalize(vec3(-0.52,0.63,0.57))),0.0),22.0);
                 env += uLightColor * (horizon * 0.24 + highlight * 0.52);
                 float gloss = clamp(uSpecularStrength, 0.0, 1.0);
-                vec3 envTerm = env * gloss * (fresnel * 0.62 + 0.16 * uMetallic);
+                vec3 envTerm = env * gloss * (fresnel * 0.26 + 0.06 * uMetallic);
+                if(effectiveSpec>0.35){
+                    vec3 refl=texture2D(uEnv,pano(R)).rgb*min(vec3(1.1),uAmbientColor*2.1);
+                    float coat=min(0.76,effectiveSpec*(0.12+0.18*uMetallic+0.54*fresnel));
+                    ambient*=1.0-coat;
+                    diffuse*=1.0-coat;
+                    envTerm+=refl*coat*1.18;
+                }
                 diffuse *= 1.0 - uMetallic * 0.22;
                 // Very subtle paint grain, only on glossy surfaces.
                 float grain = fract(sin(dot(vWorldPos.xy + vWorldPos.z, vec2(12.9898,78.233))) * 4375.45);
@@ -171,6 +197,8 @@ class LitShaderProgram {
         uLightColor = GLES20.glGetUniformLocation(programId, "uLightColor")
         uAmbientColor = GLES20.glGetUniformLocation(programId, "uAmbientColor")
         uGroundBounceColor = GLES20.glGetUniformLocation(programId, "uGroundBounceColor")
+        uEnv = GLES20.glGetUniformLocation(programId,"uEnv")
+        uBackdrop = GLES20.glGetUniformLocation(programId,"uBackdrop")
         uCameraPos = GLES20.glGetUniformLocation(programId, "uCameraPos")
         uSpecularStrength = GLES20.glGetUniformLocation(programId, "uSpecularStrength")
         uShininess = GLES20.glGetUniformLocation(programId, "uShininess")
