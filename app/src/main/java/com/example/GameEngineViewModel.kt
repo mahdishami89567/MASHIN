@@ -152,12 +152,14 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
     }
 
     override fun onCleared() {
+        renderer.room.leave()
         super.onCleared()
         audioPlayer.stop()
         sensorManager.unregisterListener(this)
     }
 
     fun openSheet(sheet: GarageSheet) {
+        if (_garageSheet.value == GarageSheet.ONLINE_INFO && sheet != GarageSheet.ONLINE_INFO) renderer.room.leave()
         _garageSheet.value = sheet
         // Close doors automatically when leaving customize sheet
         if (sheet != GarageSheet.CUSTOMIZE) {
@@ -193,6 +195,7 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
     }
 
     fun returnToGarage() {
+        renderer.room.leave()
         // Save session distance
         val dist = _telemetry.value.distanceSessionKm
         if (dist > 0.05f && !isTestDrive) {

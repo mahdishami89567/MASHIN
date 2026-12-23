@@ -38,6 +38,7 @@ class GameRenderer(
     private lateinit var city: CityScene
     private lateinit var particles: ParticleSystem
     private val traffic = TrafficSystem()
+    val room = com.example.StreetRoom()
     private val carModels = mutableMapOf<String, CarModel>()
     private lateinit var trafficSedanModel: CarModel
     private lateinit var trafficPickupModel: CarModel
@@ -308,7 +309,7 @@ class GameRenderer(
 
     private fun renderDriving(model: CarModel, cust: CarCustomization, env: SceneLighting, dt: Float, rawDt: Float) {
         val settings = activeSettings
-        val targetTraffic = (settings.graphicsQuality.maxTraffic * settings.trafficDensity).toInt().coerceAtLeast(0)
+        val targetTraffic = if(room.state.value.code.isNotEmpty()) 0 else (settings.graphicsQuality.maxTraffic * settings.trafficDensity).toInt().coerceAtLeast(0)
         traffic.ensureCount(targetTraffic)
 
         if (dt > 0f && !modeFinished) {
@@ -361,7 +362,7 @@ class GameRenderer(
         // Update synthesized engine audio
         audioPlayer.update(
             driving = !isPaused && !modeFinished,
-            rpm = physics.rpm,
+            rpm = physics.rpm * (1.12f - model.spec.engineLiters * 0.065f).coerceIn(0.82f,1.08f),
             maxRpm = physics.maxRpm,
             throttle = controlInput.throttle,
             drifting = physics.isDrifting,
@@ -442,6 +443,14 @@ class GameRenderer(
             drawLitMesh(city.checkpointArchMesh, modelMatrix, 0f, 0.92f, 1f, false, 0, 0.4f, 12f, 0f, 0f, 0.72f, 0.85f, 0.82f)
         }
 
+        room.send(physics.x,physics.z,physics.yawRad,physics.forwardSpeedMs,model.spec.id,cust.bodyColorRgb)
+        for(peer in room.peers.values){
+            val age=(android.os.SystemClock.elapsedRealtime()-peer.time).coerceIn(0L,160L)*0.001f
+            val remote=carModels.getOrPut(peer.model){CarMeshBuilder.buildCar(CarCatalog.byId(peer.model))}
+            val vehicle=TrafficCar(peer.x+sin(peer.yaw)*peer.speed*age,peer.z+cos(peer.yaw)*peer.speed*age,
+                peer.yaw,peer.speed,0f,peer.color,remote.spec.length,remote.spec.width,false,false,1f,0f)
+            drawSimpleTrafficCar(remote,vehicle,effectiveHeadlights)
+        }
         // Draw AI Traffic cars
         for (tc in traffic.cars) {
             val tModel = if (tc.colorRgb == 0x1565C0) trafficPickupModel else trafficSedanModel
@@ -517,7 +526,7 @@ class GameRenderer(
                     playerYawRad = physics.yawRad,
                     nearGasStation = (gdx * gdx + gdz * gdz) < 220f,
                     statusBannerFa = statusBanner,
-                    trafficDots = traffic.cars.map { Pair(it.x, it.z) },
+                    trafficDots = traffic.cars.map { Pair(it.x, it.z) } + room.peers.values.map { Pair(it.x,it.z) },
                     checkpointX = cp?.x ?: 0f,
                     checkpointZ = cp?.z ?: 0f,
                     hasCheckpoint = hasCp,
@@ -882,6 +891,7 @@ class GameRenderer(
         for ((wx, wz) in listOf(Pair(ht, hw), Pair(-ht, hw), Pair(ht, -hw), Pair(-ht, -hw))) {
             System.arraycopy(modelMatrix, 0, wheelMatrix, 0, 16)
             Matrix.translateM(wheelMatrix, 0, wx, model.spec.wheelRadius, wz)
+            drawLitMesh(model.rimSteelMesh,wheelMatrix,0.65f,0.67f,0.71f,true,0,0.6f,45f,0.5f,0f,0f,0f,1f)
             drawLitMesh(model.tireMesh, wheelMatrix, 0.12f, 0.12f, 0.13f, false, 0, 0.08f, 6f, 0f, 0f, 0f, 0f, 1f)
         }
     }

@@ -137,6 +137,7 @@ fun DrivingHudOverlay(
             return@Box
         }
 
+        RoomBar(vm, Modifier.align(Alignment.TopCenter).padding(top=65.dp))
         // Top Bar (Minimap on left physical side, Mode score/banner center, Pause/Camera/Utility right)
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(
@@ -621,19 +622,24 @@ private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding
         shape = RoundedCornerShape(12.dp),
         color = GlassPanel,
         border = BorderStroke(1.dp, GlassBorder),
-        modifier = Modifier.size(92.dp),
+        modifier = Modifier.size(104.dp),
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
-            val worldSpan = CityBuilder.WORLD_HALF * 1.65f
+            val worldSpan = CityBuilder.WORLD_HALF * 2.08f
             val cx = size.width * 0.5f; val cy = size.height * 0.5f
             val scale = size.width / worldSpan
 
             // Roads overlay (flip X so +X left maps naturally? Keep standard top-down)
             val roadColor = Color(0xFF475569)
-            val ring = CityBuilder.RING_OFFSET * scale
-            drawLine(roadColor, Offset(cx, 0f), Offset(cx, size.height), 4f)
-            drawLine(roadColor, Offset(0f, cy), Offset(size.width, cy), 4f)
-            drawRect(roadColor, Offset(cx - ring, cy - ring), Size(ring * 2f, ring * 2f), style = Stroke(4f))
+            for(axis in CityBuilder.axes){
+                val w=(if(kotlin.math.abs(axis)>300f)32f else if(kotlin.math.abs(axis)==220f)14f else 22f)*scale
+                drawLine(roadColor,Offset(cx-axis*scale,cy-365f*scale),Offset(cx-axis*scale,cy+365f*scale),w)
+                drawLine(roadColor,Offset(cx-365f*scale,cy-axis*scale),Offset(cx+365f*scale,cy-axis*scale),w)
+            }
+            drawCircle(roadColor,26f*scale)
+            drawCircle(EmeraldOk,11.5f*scale)
+            drawCircle(EmeraldOk,32f*scale,Offset(cx-285f*scale,cy-285f*scale))
+            drawCircle(CyanNos,4f,Offset(cx-56f*scale,cy+56f*scale))
 
             // Buildings
             for (b in buildings) {

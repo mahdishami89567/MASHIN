@@ -1,0 +1,93 @@
+package com.example
+
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import com.example.data.CarCatalog
+import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+data class Peer(val x:Float,val z:Float,val yaw:Float,val speed:Float,val model:String,val color:Int,val time:Long)
+data class LinkState(val code:String="",val message:String="",val online:Boolean=false,val busy:Boolean=false,val count:Int=0)
+class StreetRoom {
+    private val http by lazy { OkHttpClient.Builder().pingInterval(10,TimeUnit.SECONDS).build() }
+    private val main=Handler(Looper.getMainLooper())
+    val state=MutableStateFlow(LinkState())
+    @Volatile var peers=emptyMap<String,Peer>()
+        private set
+    @Volatile private var socket:WebSocket?=null
+    private var generation=0
+    private var pending:Call?=null
+    private var last=0L
+    var host=""
+    fun leave(){
+        generation++
+        pending?.cancel()
+        socket?.close(1000,"leave")
+        socket=null
+        peers=emptyMap()
+        state.value=LinkState()
+    }
+    fun join(code:String,ready:()->Unit){
+        leave()
+        if(!host.matches(Regex("[a-z0-9-]+[.][a-z0-9-]+[.]workers[.]dev"))){
+            state.value=LinkState(message="نشانی سرور وارد نشده است")
+            return
+        }
+        val gen=generation
+        state.value=LinkState(code,"در حال اتصال…",busy=true)
+        fun fail(c:String,status:Int){
+            if(gen!=generation)return
+            leave()
+            state.value=LinkState(c,when(status){409->"اتاق پر است";404->"اتاق پیدا نشد";429->"کمی صبر کنید";else->"ارتباط قطع شد"})
+        }
+        fun connect(c:String){
+            if(gen!=generation)return
+            if(!c.matches(Regex("[A-F0-9]{10}"))){fail("",404);return}
+            state.value=LinkState(c,"در حال اتصال…",busy=true)
+            socket=http.newWebSocket(Request.Builder().url("wss://$host/rooms/$c").build(),object:WebSocketListener(){
+                override fun onMessage(ws:WebSocket,text:String){
+                    if(text.length>512)return
+                    val obj=runCatching{JSONObject(text)}.getOrNull()?:return
+                    main.post {
+                        if(gen!=generation)return@post
+                        if(obj.has("hello")&&!state.value.online){
+                            state.value=LinkState(c,"متصل",true,false,1)
+                            ready()
+                        }else if(obj.has("left"))peers=peers-obj.optString("left")
+                        else runCatching {
+                            val p=obj.getJSONArray("p")
+                            val id=obj.getString("id")
+                            if(id in peers||peers.size<7)peers=peers+(id to Peer(p.getDouble(0).toFloat(),p.getDouble(1).toFloat(),p.getDouble(2).toFloat(),p.getDouble(3).toFloat(),CarCatalog.byId(p.getString(4)).id,p.getInt(5),SystemClock.elapsedRealtime()))
+                        }
+                        if(state.value.count!=1+peers.size)state.value=state.value.copy(count=1+peers.size)
+                    }
+                }
+                override fun onFailure(ws:WebSocket,t:Throwable,response:Response?){main.post{fail(c,response?.code?:0)}}
+                override fun onClosing(ws:WebSocket,code:Int,reason:String){ws.close(1000,null);main.post{fail(c,0)}}
+            })
+            main.postDelayed({if(gen==generation&&!state.value.online)fail(c,0)},15000)
+        }
+        if(code.isNotBlank()){connect(code);return}
+        pending=http.newCall(Request.Builder().url("https://$host/rooms").post(FormBody.Builder().build()).build())
+        pending!!.enqueue(object:Callback{
+            override fun onFailure(call:Call,e:java.io.IOException){main.post{fail("",0)}}
+            override fun onResponse(call:Call,response:Response){
+                response.use{
+                    val c=runCatching{JSONObject(it.body!!.string()).getString("code")}.getOrNull()
+                    main.post{if(c==null)fail("",response.code) else connect(c)}
+                }
+            }
+        })
+    }
+    fun send(x:Float,z:Float,yaw:Float,speed:Float,model:String,color:Int){
+        val ws=socket?:return
+        val now=SystemClock.elapsedRealtime()
+        if(!state.value.online||now-last<100||ws.queueSize()>2048)return
+        last=now
+        ws.send(JSONArray().put(x.toDouble()).put(z.toDouble()).put(yaw.toDouble()%6.283185307).put(speed.toDouble()).put(model).put(color and 0xffffff).toString())
+    }
+}

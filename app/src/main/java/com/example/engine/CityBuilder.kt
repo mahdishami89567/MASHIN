@@ -50,7 +50,8 @@ class CityScene(
 }
 
 object CityBuilder {
-    const val WORLD_HALF = 220f
+    val axes=listOf(-350f,-220f,-105f,0f,105f,220f,350f)
+    const val WORLD_HALF = 400f
     const val ROAD_HALF_W = 11f
     const val RING_OFFSET = 105f
 
@@ -77,7 +78,7 @@ object CityBuilder {
         // Asphalt Roads: Central cross boulevards + outer square ring boulevard
         val roadY = 0.0f
         val rw = ROAD_HALF_W * 2f
-        val span = RING_OFFSET * 2f + rw + 60f
+        val span = 730f
 
         // Central N-S avenue (along Z)
         roads.planeY(0f, roadY, 0f, rw, span, 1f, 1f, 1f, 1f, span / 18f)
@@ -222,6 +223,35 @@ object CityBuilder {
             addBuilding(if (rng.nextBoolean()) bldA else bldB, roofs, colliders, miniBlds, signs, -146f, c, 24f, 28f, rng.nextInt(12, 34).toFloat(), null, 90f)
         }
 
+        // Outer boulevard, local streets and the north tunnel.
+        for(axis in listOf(-350f,-220f,220f,350f)){
+            val width=if(kotlin.math.abs(axis)>300f)32f else 14f
+            roads.planeY(axis,0.001f,0f,width,730f,1f,1f,1f,1f,42f)
+            addRoadStripX(roads,0f,axis,730f,width,0.005f)
+            for(t in -340..340 step 10){
+                if(axes.any{kotlin.math.abs(it-t)<18f}) continue
+                markings.box(axis,0.024f,t.toFloat(),0.18f,0.015f,4f,0.97f,0.87f,0.54f)
+                markings.box(t.toFloat(),0.024f,axis,4f,0.015f,0.18f,0.97f,0.87f,0.54f)
+            }
+        }
+        for(side in listOf(-1f,1f)){
+            val x=side*12f
+            props.box(x,3.6f,285f,1f,7.2f,85f,0.37f,0.4f,0.44f)
+            colliders.add(AabbCollider(x-0.5f,x+0.5f,242.5f,327.5f))
+            for(z in 250..320 step 10) lamps.box(side*7f,6.85f,z.toFloat(),0.45f,0.12f,4f,1f,0.9f,0.72f)
+        }
+        props.box(0f,7.3f,285f,25f,0.8f,85f,0.29f,0.32f,0.37f)
+        for(x in listOf(-285f,-165f,-52f,52f,165f,285f))for(z in listOf(-285f,-165f,-52f,52f,165f,285f)){
+            if(kotlin.math.abs(x)<240f && kotlin.math.abs(z)<240f)continue
+            if(x==285f && z==285f){
+                for(k in 0..15)addTree(props,foliage,x+36f*cos(k*0.393f),z+36f*sin(k*0.393f))
+                continue
+            }
+            for(side in listOf(-1f,1f)){
+                val height=if(z<0f)rng.nextInt(7,15) else rng.nextInt(18,46)
+                addBuilding(if(z<0)bldA else bldB,roofs,colliders,miniBlds,signs,x+side*19f,z,30f,53f,height.toFloat(),null,0f)
+            }
+        }
         // Street lights along main boulevards
         for (p in listOf(-85f, -55f, 55f, 85f)) {
             addStreetLamp(props, lamps, ROAD_HALF_W + 1.2f, p)
@@ -243,7 +273,7 @@ object CityBuilder {
 
         // Alborz-inspired Mountain range horizon ring
         val mSegs = 40
-        val mRadius = 290f
+        val mRadius = 590f
         for (i in 0 until mSegs) {
             val a0 = (i * 2.0 * PI / mSegs).toFloat()
             val a1 = ((i + 1) * 2.0 * PI / mSegs).toFloat()

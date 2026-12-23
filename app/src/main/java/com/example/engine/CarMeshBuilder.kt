@@ -100,7 +100,17 @@ object CarMeshBuilder {
             else -> H * 0.42f
         }
         val beltY = bodyH
-        val roofY = beltY + cabinH
+        val roofY = H - spec.clearance - 0.01f
+        val modern = spec.id in setOf("dena_plus_turbo","shahin","tara_v4","peugeot_207","quick","super_azar")
+        val classic = spec.bodyStyle == CarBodyStyle.CLASSIC_SEDAN || spec.bodyStyle == CarBodyStyle.PICKUP
+        val grille = when(spec.id){
+            "peugeot_206" -> 0.28f
+            "peugeot_207" -> 0.35f
+            "pride_111","pride_131" -> 0.39f
+            "shahin","dena_plus_turbo" -> 0.51f
+            "tiba" -> 0.32f
+            else -> 0.45f
+        }
 
         // Longitudinal profile zones (car faces +Z)
         val (hoodStartZ, windBottomZ, windTopZ, roofBackZ, rearGlassBottomZ) = when (spec.bodyStyle) {
@@ -159,9 +169,9 @@ object CarMeshBuilder {
         trim.box(hw * 0.97f, 0.05f, 0f, 0.08f, 0.06f, wb * 0.82f, 0.10f, 0.11f, 0.13f)
         trim.box(-hw * 0.97f, 0.05f, 0f, 0.08f, 0.06f, wb * 0.82f, 0.10f, 0.11f, 0.13f)
         // Front radiator grille with horizontal slats
-        trim.box(0f, beltY * 0.56f, hl * 0.985f, W * 0.48f, beltY * 0.32f, 0.06f, 0.07f, 0.08f, 0.09f)
-        trim.box(0f, beltY * 0.62f, hl * 1.00f, W * 0.44f, 0.025f, 0.04f, 0.78f, 0.80f, 0.84f)
-        trim.box(0f, beltY * 0.50f, hl * 1.00f, W * 0.44f, 0.025f, 0.04f, 0.78f, 0.80f, 0.84f)
+        trim.box(0f, beltY * 0.56f, hl * 0.985f, W * grille, beltY * (if(modern) 0.43f else 0.32f), 0.06f, 0.07f, 0.08f, 0.09f)
+        trim.box(0f, beltY * 0.62f, hl * 1.00f, W * (grille-0.02f), 0.014f, 0.04f, 0.78f, 0.80f, 0.84f)
+        trim.box(0f, beltY * 0.50f, hl * 1.00f, W * (grille-0.02f), 0.014f, 0.04f, 0.78f, 0.80f, 0.84f)
         // Rear diffuser & exhaust tip(s)
         val exhaustX = -hw * 0.58f
         val exhaustY = 0.08f
@@ -222,12 +232,22 @@ object CarMeshBuilder {
         val roofW = hw * if (spec.id == "peugeot_206") 0.72f else 0.78f
         val roofMidZ = (windTopZ + roofBackZ) * 0.5f
         val roofLen = (windTopZ - roofBackZ).coerceAtLeast(0.42f)
-        roof.trapezoid(
-            y0 = roofY - 0.06f, y1 = roofY + 0.01f,
-            zB0 = roofBackZ, zB1 = windTopZ, wB = roofW,
-            zT0 = roofBackZ + 0.05f, zT1 = windTopZ - 0.05f, wT = roofW * 0.94f,
-            r = 1f, g = 1f, b = 1f,
-        )
+        // Crown formed from longitudinal strips with rolled edges.
+        fun crown(x:Float)=roofY-0.065f*x*x
+        for(i in 0 until 24){
+            val a=i/12f-1f; val b=(i+1)/12f-1f
+            roof.quad(a*roofW,crown(a),windTopZ,b*roofW,crown(b),windTopZ,
+                b*roofW,crown(b),roofBackZ,a*roofW,crown(a),roofBackZ)
+            for(z in listOf(windTopZ,roofBackZ))roof.quadDoubleSided(a*roofW,crown(a),z,
+                b*roofW,crown(b),z,b*roofW,roofY-0.067f,z,a*roofW,roofY-0.067f,z)
+        }
+        for(side in listOf(-1f,1f)){
+            trim.box(side*hw*0.888f,beltY+0.016f,(windBottomZ+rearGlassBottomZ)/2,
+                0.022f,0.022f,windBottomZ-rearGlassBottomZ,0.24f,0.26f,0.28f)
+            if(!modern)trim.box(side*hw*1.005f,beltY*0.54f,0f,0.016f,0.042f,wb-2.3f*wr,0.09f,0.10f,0.12f)
+        }
+        if(spec.id=="tara_v4")taillights.box(0f,beltY*0.69f,-hl*1.005f,W*0.66f,0.032f,0.024f,0.53f,0.02f,0.02f)
+        if(classic)for(i in -9..9)trim.box(i*0.036f,beltY*0.56f,hl*1.012f,0.009f,0.14f,0.012f,0.65f,0.67f,0.70f)
         // A, B, C pillars (dark painted metal frames)
         val pColor = 0.12f
         for (sx in listOf(-1f, 1f)) {
@@ -281,6 +301,13 @@ object CarMeshBuilder {
         // Instrument cluster hood & glowing dial strip on driver (+X) side
         interior.box(hw * 0.42f, beltY * 1.02f, dashZ + 0.06f, 0.34f, 0.11f, 0.16f, 0.08f, 0.09f, 0.11f)
         interior.box(hw * 0.42f, beltY * 1.00f, dashZ - 0.01f, 0.28f, 0.06f, 0.02f, 0.95f, 0.35f, 0.25f)
+        val accent=if(classic) 0.36f else if(modern) 0.26f else 0.14f
+        interior.box(0f,beltY*0.94f,dashZ-0.179f,W*0.79f,0.034f,0.018f,accent,if(classic)0.16f else accent,if(classic)0.07f else accent)
+        for(i in -3..3)interior.box(0f,beltY*1.025f+i*0.009f,dashZ-0.186f,0.24f,0.004f,0.014f,0.28f,0.31f,0.34f)
+        if(modern){
+            interior.box(0f,beltY*1.19f,dashZ-0.13f,0.28f,0.157f,0.03f,0.03f,0.035f,0.04f)
+            interior.box(0f,beltY*1.19f,dashZ-0.148f,0.252f,0.135f,0.01f,0.06f,0.23f,0.32f)
+        }
         // Center console & gear shifter
         interior.box(0f, beltY * 0.56f, dashZ - 0.36f, 0.24f, 0.26f, 0.72f, 0.10f, 0.11f, 0.13f)
         interior.cylinderY(0f, beltY * 0.68f, beltY * 0.88f, dashZ - 0.30f, 0.014f, 0.014f, 8, 0.65f, 0.68f, 0.72f)
@@ -303,8 +330,8 @@ object CarMeshBuilder {
         val steerPivotX = hw * 0.42f
         val steerPivotY = beltY * 0.94f
         val steerPivotZ = dashZ - 0.22f
-        val swRadius = 0.16f
-        val swSegs = 18
+        val swRadius = if(classic) 0.18f else 0.155f
+        val swSegs = 42
         for (i in 0 until swSegs) {
             val a0 = (i * 2.0 * PI / swSegs).toFloat()
             val a1 = ((i + 1) * 2.0 * PI / swSegs).toFloat()
@@ -327,6 +354,7 @@ object CarMeshBuilder {
             "peykan_classic", "nissan_blue" -> 0.19f
             "pride_131", "pride_111" -> 0.13f
             "peugeot_206" -> 0.20f
+            "peugeot_207","tiba" -> 0.165f
             "peugeot_405", "peugeot_pars" -> 0.115f
             else -> 0.10f
         }
@@ -459,7 +487,7 @@ object CarMeshBuilder {
         val archRadius = spec.wheelRadius * 1.16f
         val axle = spec.wheelBase * 0.5f
         val smooth = when (spec.id) {
-            "peugeot_206", "tara_v4", "super_azar" -> 0.15f
+            "peugeot_206", "peugeot_207", "tiba", "tara_v4", "super_azar" -> 0.15f
             "peykan_classic", "nissan_blue" -> 0.055f
             else -> 0.10f
         }

@@ -37,7 +37,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsScore
-import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -207,13 +207,13 @@ fun GarageMenuOverlay(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Default.WifiOff,
-                            contentDescription = "وضعیت آفلاین",
+                            imageVector = Icons.Default.Group,
+                            contentDescription = "بازی با دوستان",
                             tint = TextSecondary,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = "آفلاین",
+                            text = "دوستان",
                             style = MaterialTheme.typography.labelMedium.copy(color = TextSecondary),
                         )
                     }

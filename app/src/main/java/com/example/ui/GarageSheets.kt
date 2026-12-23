@@ -433,31 +433,6 @@ fun ProfileSheet(vm: GameEngineViewModel, profile: PlayerProfile) {
 }
 
 @Composable
-fun OnlineInfoSheet(vm: GameEngineViewModel) {
-    GarageSideSheetFrame("وضعیت بخش آنلاین", onClose = { vm.openSheet(GarageSheet.NONE) }) {
-        Text(
-            text = "سرور چندنفره متصل نیست",
-            style = MaterialTheme.typography.titleMedium.copy(color = AmberGauge, fontWeight = FontWeight.Bold),
-        )
-        Text(
-            text = "در این نسخه تمام بخش‌های آفلاین شامل رانندگی آزاد، ترافیک، دریفت، مسابقه زمانی، گاراژ سه‌بعدی، نمایشگاه، اسپرت‌سازی، تیونینگ و ذخیره پیشرفت به‌صورت کامل و بدون نیاز به اینترنت فعال هستند.",
-            style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary),
-        )
-        Text(
-            text = "برای جلوگیری از نمایش داده ساختگی، اتاق‌ها و جدول‌های آنلاین تا زمان راه‌اندازی سرور مستقل غیرفعال نگه داشته شده‌اند.",
-            style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary),
-        )
-        Button(
-            onClick = { vm.openSheet(GarageSheet.MODES) },
-            colors = ButtonDefaults.buttonColors(containerColor = CrimsonRedline),
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-            Text("مشاهده حالت‌های آفلاین")
-        }
-    }
-}
-
-@Composable
 fun ToggleChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(10.dp),

@@ -97,7 +97,7 @@ fun SplashScreen(progress: Float, statusText: String) {
                 }
                 Image(
                     painter = painterResource(id = R.drawable.ic_dandeh_akhar_art),
-                    contentDescription = "لوگوی بازی دنده آخر",
+                    contentDescription = "لوگوی بازی نبض خیابان",
                     modifier = Modifier
                         .size(96.dp)
                         .clip(CircleShape),
@@ -107,7 +107,7 @@ fun SplashScreen(progress: Float, statusText: String) {
             Spacer(modifier = Modifier.height(18.dp))
 
             Text(
-                text = "دنده آخر",
+                text = "نبض خیابان",
                 style = MaterialTheme.typography.displayLarge.copy(
                     color = TextPrimary,
                     fontSize = 38.sp,
