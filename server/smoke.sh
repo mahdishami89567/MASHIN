@@ -1,8 +1,20 @@
 #!/bin/bash
 set -eu
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb install apk/app-debug.apk
 adb shell am start -W -n nabzekhiaban.ir/com.example.MainActivity
-sleep 14
+sleep 20
+adb shell uiautomator dump /sdcard/initial.xml || true
+adb exec-out cat /sdcard/initial.xml > initial.xml
+python3 - <<'END'
+import re,subprocess,xml.etree.ElementTree as ET
+for v in ET.parse("initial.xml").iter("node"):
+    if v.get("package")=="android" and v.get("clickable")=="true" and v.get("class")=="android.widget.Button":
+        x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
+        subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
+        break
+END
+sleep 3
 adb shell pidof nabzekhiaban.ir
 adb exec-out screencap -p > garage.png
 adb shell uiautomator dump /sdcard/screen.xml || true
