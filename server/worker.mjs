@@ -33,9 +33,12 @@ export class Street extends DurableObject {
     if(peers.length>=8) return bad(409);
     const [client,socket]=Object.values(new WebSocketPair());
     const id=crypto.randomUUID();
+    const used=new Set(peers.map(p=>p.deserializeAttachment().slot));
+    let slot=0;
+    while(used.has(slot))slot++;
     this.ctx.acceptWebSocket(socket);
-    socket.serializeAttachment({id,last:now,epoch:now,count:0,frame:null});
-    socket.send(JSON.stringify({hello:id}));
+    socket.serializeAttachment({id,slot,last:now,epoch:now,count:0,frame:null});
+    socket.send(JSON.stringify({hello:id,slot}));
     for(const peer of peers){
       const a=peer.deserializeAttachment();
       if(a.frame)socket.send(JSON.stringify(a.frame));

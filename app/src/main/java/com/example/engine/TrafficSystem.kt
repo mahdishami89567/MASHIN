@@ -59,9 +59,9 @@ class TrafficSystem {
 
     private fun makeCar(seedIndex: Int): TrafficCar {
         val rng = Random(seedIndex * 31 + 7)
-        val roads = listOf(-CityBuilder.RING_OFFSET, CityBuilder.RING_OFFSET)
+        val roads = listOf(-105f,105f,220f,-220f,350f,-350f)
         val axisX = seedIndex % 2 == 0
-        val roadCenter = roads[seedIndex % roads.size]
+        val roadCenter = roads[(seedIndex/4) % roads.size]
         val dirSign = if ((seedIndex / 2) % 2 == 0) 1f else -1f
         val laneOffset = if (dirSign > 0) -4.2f else 4.2f
         val laneCoord = roadCenter + laneOffset
@@ -85,10 +85,14 @@ class TrafficSystem {
         )
     }
 
+    private var clock=0f
+    fun green(axisX:Boolean)=if(axisX)clock<11f else clock>=12f && clock<23f
+
     fun step(dt: Float, player: VehiclePhysics, settings: GameSettings) {
         nearMissEventsThisFrame = 0
         val pSpeed = player.speedMs
-        val maxSpan = CityBuilder.RING_OFFSET + 48f
+        val maxSpan = 361f
+        clock=(clock+dt)%24f
 
         for (i in cars.indices) {
             val c = cars[i]
@@ -108,6 +112,18 @@ class TrafficSystem {
                 desiredSpeed = 0f
             }
 
+            val along=if(c.axisX)c.x else c.z
+            if(abs(abs(c.laneCoord)-105f)<6f && !green(c.axisX)){
+                for(cross in listOf(-105f,105f)){
+                    val gap=(cross-along)*c.dirSign-15f
+                    if(gap in -0.5f..35f)desiredSpeed=minOf(desiredSpeed,maxOf(0f,gap*0.8f))
+                }
+            }
+            for(other in cars){
+                if(other===c || other.axisX!=c.axisX || other.laneCoord!=c.laneCoord)continue
+                val gap=((if(c.axisX)other.x else other.z)-along)*c.dirSign
+                if(gap in 0f..30f)desiredSpeed=minOf(desiredSpeed,maxOf(0f,(gap-6f)*0.85f))
+            }
             // Smooth accel/brake
             val accelRate = if (desiredSpeed < c.speed) 9f else 4f
             c.speed += (desiredSpeed - c.speed) * (accelRate * dt).coerceAtMost(1f)

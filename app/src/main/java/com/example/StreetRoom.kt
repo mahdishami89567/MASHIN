@@ -22,7 +22,8 @@ class StreetRoom {
     private var generation=0
     private var pending:Call?=null
     private var last=0L
-    var host=""
+    @Volatile var slot=0
+    var host="nabzekhiaban-rooms.sititehran73.workers.dev"
     fun leave(){
         generation++
         pending?.cancel()
@@ -55,6 +56,7 @@ class StreetRoom {
                     main.post {
                         if(gen!=generation)return@post
                         if(obj.has("hello")&&!state.value.online){
+                            slot=obj.optInt("slot",0).coerceIn(0,7)
                             state.value=LinkState(c,"متصل",true,false,1)
                             ready()
                         }else if(obj.has("left"))peers=peers-obj.optString("left")

@@ -39,6 +39,7 @@ class GameRenderer(
     private lateinit var particles: ParticleSystem
     private val traffic = TrafficSystem()
     val room = com.example.StreetRoom()
+    private lateinit var signal:GpuMesh
     private val carModels = mutableMapOf<String, CarModel>()
     private lateinit var trafficSedanModel: CarModel
     private lateinit var trafficPickupModel: CarModel
@@ -137,6 +138,7 @@ class GameRenderer(
 
         onLoadProgress(0.68f, "ساخت شهر سه‌بعدی و میدان‌ها...")
         city = CityBuilder.buildCity()
+        signal=MeshBuilder().apply { box(0f,0f,0f,0.44f,0.45f,0.44f) }.buildGpuMesh()
         particles = ParticleSystem(260)
 
         onLoadProgress(0.86f, "بارگذاری مدل‌های خودرو و ترافیک...")
@@ -243,7 +245,8 @@ class GameRenderer(
     }
 
     private fun startModeInternal() {
-        physics.resetToRoad(0f, -68f, 0f)
+        if(room.state.value.online) physics.resetToRoad(-6f+4f*(room.slot%4),-68f-8f*(room.slot/4),0f)
+        else physics.resetToRoad(0f, -68f, 0f)
         physics.repairAndRefuel()
         driftAccumScore = 0f
         driftCombo = 1
@@ -422,6 +425,13 @@ class GameRenderer(
             city.lampBulbsMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.2f, 8f, 0f,
             nightBoost * 1.0f, nightBoost * 0.82f, nightBoost * 0.45f, 1f,
         )
+
+        for((x,z,axis) in CityBuilder.signals){
+            val go=traffic.green(axis)
+            Matrix.setIdentityM(modelMatrix,0)
+            Matrix.translateM(modelMatrix,0,x,if(go)3.5f else 4.1f,z)
+            drawLitMesh(signal,modelMatrix,0.08f,0.08f,0.08f,false,0,0f,1f,0f,if(go)0f else 1f,if(go)1f else 0f,0.04f,1f)
+        }
 
         // Persian shopfront & road signs
         for (sp in city.signs) {

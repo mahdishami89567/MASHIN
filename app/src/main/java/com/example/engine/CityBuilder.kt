@@ -50,6 +50,12 @@ class CityScene(
 }
 
 object CityBuilder {
+    val signals=buildList {
+        for(x in listOf(-105f,105f))for(z in listOf(-105f,105f))for(s in listOf(-1f,1f)){
+            add(Triple(x-13f*s,z-11.6f*s,true))
+            add(Triple(x-11.6f*s,z-13f*s,false))
+        }
+    }
     val axes=listOf(-350f,-220f,-105f,0f,105f,220f,350f)
     const val WORLD_HALF = 400f
     const val ROAD_HALF_W = 11f
@@ -223,6 +229,10 @@ object CityBuilder {
             addBuilding(if (rng.nextBoolean()) bldA else bldB, roofs, colliders, miniBlds, signs, -146f, c, 24f, 28f, rng.nextInt(12, 34).toFloat(), null, 90f)
         }
 
+        for((x,z,_) in signals){
+            props.cylinderY(x,0f,3.3f,z,0.09f,0.07f,8,0.22f,0.23f,0.25f)
+            props.box(x,3.8f,z,0.40f,1.3f,0.40f,0.06f,0.065f,0.07f)
+        }
         // Outer boulevard, local streets and the north tunnel.
         for(axis in listOf(-350f,-220f,220f,350f)){
             val width=if(kotlin.math.abs(axis)>300f)32f else 14f

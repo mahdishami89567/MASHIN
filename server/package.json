@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "scripts": {
+    "test": "node test.mjs"
+  },
+  "devDependencies": {
+    "miniflare": "^4.20260730.0",
+    "ws": "^8.23.4"
+  }
+}

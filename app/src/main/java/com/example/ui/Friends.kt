@@ -16,13 +16,14 @@ fun OnlineInfoSheet(vm:GameEngineViewModel){
     val room=vm.renderer.room
     val link by room.state.collectAsState()
     var code by remember{mutableStateOf("")}
-    var host by remember{mutableStateOf(room.host)}
+    val prefs=LocalContext.current.getSharedPreferences("street",0)
+    var host by remember{mutableStateOf(prefs.getString("server",room.host).orEmpty())}
     fun enter(c:String){
         room.host=host.trim()
-        room.join(c){vm.startDriving(GameMode.FREE_DRIVE)}
+        room.join(c){prefs.edit().putString("server",room.host).apply();vm.startDriving(GameMode.FREE_DRIVE)}
     }
     GarageSideSheetFrame("بازی با دوستان",onClose={room.leave();vm.openSheet(GarageSheet.NONE)}){
-        if(room.host.isEmpty() || link.message.isNotEmpty())
+        if(!link.busy && link.message.isNotEmpty())
             OutlinedTextField(host,{host=it},label={Text("نشانی سرور workers.dev")},singleLine=true)
         Text("شهر مشترک  •  تا ۸ نفر",color=Color.White)
         Button({enter("")},enabled=!link.busy){Text("ساخت اتاق خصوصی")}
