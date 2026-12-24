@@ -268,7 +268,7 @@ object CarMeshBuilder {
                 val a=i*PI.toFloat()/12;val b=(i+1)*PI.toFloat()/12
                 val x=side*0.138f
                 val w=if(classic)0.087f else 0.104f
-                val h=if(hatch)0.049f else 0.055f
+                val h=if(spec.bodyStyle==CarBodyStyle.HATCHBACK)0.049f else 0.055f
                 door.quadDoubleSided(x+cos(a)*w,my+sin(a)*h,-0.206f,x+cos(b)*w,my+sin(b)*h,-0.206f,
                     x+cos(b)*w*0.9f,my+sin(b)*h*0.9f,-0.127f,x+cos(a)*w*0.9f,my+sin(a)*h*0.9f,-0.127f)
                 door.tri(x,my,-0.208f,x+cos(b)*w,my+sin(b)*h,-0.208f,x+cos(a)*w,my+sin(a)*h,-0.208f,0.42f,0.49f,0.55f)
