@@ -76,3 +76,12 @@ for mode in ("far","cabin","hood","bumper","exterior"):
             subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
 subprocess.run(["adb","shell","pidof","nabzekhiaban.ir"],check=True)
 PY
+
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+adb shell input swipe 530 1900 530 300 450
+sleep 3
+adb exec-out screencap -p > launcher.png
+adb shell am start -W -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:nabzekhiaban.ir
+sleep 4
+adb exec-out screencap -p > appinfo.png

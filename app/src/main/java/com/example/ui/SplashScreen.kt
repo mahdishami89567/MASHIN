@@ -96,18 +96,18 @@ fun SplashScreen(progress: Float, statusText: String) {
                     )
                 }
                 Image(
-                    painter = painterResource(id = R.drawable.ic_dandeh_akhar_art),
-                    contentDescription = "لوگوی بازی نبض خیابان",
+                    painter = painterResource(id = R.drawable.makoos),
+                    contentDescription = "لوگوی بازی معکوس",
                     modifier = Modifier
                         .size(96.dp)
-                        .clip(CircleShape),
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)),
                 )
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
             Text(
-                text = "نبض خیابان",
+                text = "معکوس",
                 style = MaterialTheme.typography.displayLarge.copy(
                     color = TextPrimary,
                     fontSize = 38.sp,

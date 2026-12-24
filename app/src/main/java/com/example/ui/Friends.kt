@@ -105,7 +105,7 @@ fun RoomBar(vm:GameEngineViewModel,modifier:Modifier){
             Text("  "+link.message+"  "+link.count+"/8  "+link.code,color=Color.White,style=MaterialTheme.typography.labelSmall)
             if(link.online)TextButton({vm.updateInput{ControlInput()};visible=true}){Text("چت")}
             if(link.online)TextButton({
-                val intent=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"کد اتاق نبض خیابان\n"+link.code)
+                val intent=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"کد اتاق معکوس\n"+link.code)
                 ctx.startActivity(Intent.createChooser(intent,"دعوت دوستان"))
             }){Text("دعوت")}
             else TextButton({room.join(link.code){}},enabled=!link.busy){Text("اتصال مجدد")}

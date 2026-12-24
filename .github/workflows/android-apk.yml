@@ -27,7 +27,7 @@ jobs:
           "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Nabze-Khiaban-7.1
+          name: Makoos-7.2
           path: app/build/outputs/apk/debug/app-debug.apk
   live-room:
     runs-on: ubuntu-latest
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Nabze-Khiaban-7.1
+          name: Makoos-7.2
           path: apk
       - name: Enable emulator acceleration
         run: |
@@ -64,6 +64,8 @@ jobs:
           name: emulator
           path: |
             garage.png
+            launcher.png
+            appinfo.png
             pars.png
             map.png
             hatch.png
