@@ -13,7 +13,16 @@ object Streets {
         220f -> 14f
         else -> CityBuilder.ROAD_HALF_W*2f
     }
-    data class Guide(val fa:String,val en:String,val turn:Int=0)
+    data class Guide(val fa:String,val en:String,val turn:Int=0,val type:Int=0)
+    const val LONG_START=10
+    const val CROSS_START=19
+    const val PLACE_START=28
+    const val STOP=36
+    const val SPEED30=37
+    const val SPEED50=38
+    const val SPEED80=39
+    const val TUNNEL=40
+    const val BUS=41
     val guides=listOf(
         Guide("میدان ولیعصر","Valiasr Sq."),
         Guide("تونل البرز","Alborz Tunnel"),
@@ -25,7 +34,11 @@ object Streets {
         Guide("جاده کوهستان","Mountain Road"),
         Guide("پمپ بنزین","Fuel Station",1),
         Guide("پارک شهر","City Park")
-    )
+    ) + Districts.longitudinal.map { Guide(it,"",type=1) } +
+        Districts.transverse.map { Guide(it,"",type=1) } +
+        Districts.places.map { Guide(it.name,"",type=1) } + listOf(
+        Guide("ایست","STOP",type=2),Guide("۳۰","",type=3),Guide("۵۰","",type=3),
+        Guide("۸۰","",type=3),Guide("تونل","",type=4),Guide("اتوبوس","BUS",type=5))
     fun furnish(lines:MeshBuilder,props:MeshBuilder,signs:MutableList<SignPlacement>){
         fun gantry(z:Float,forward:Int,back:Int){
             for(x in listOf(-11.8f,11.8f)){
@@ -85,14 +98,6 @@ object Streets {
                     }
                 }
             }
-        }
-        for(x in listOf(-105f,105f))for(z in listOf(-105f,105f))for(s in listOf(1f,-1f)){
-            for(i in -6..6){
-                lines.planeY(x+i*1.6f,.045f,z+13f*s,.78f,2.6f,.91f,.89f,.85f)
-                lines.planeY(x+13f*s,.045f,z+i*1.6f,2.6f,.78f,.91f,.89f,.85f)
-            }
-            lines.planeY(x+s*5.4f,.046f,z+15.2f*s,9.95f,.38f,.94f,.94f,.92f)
-            lines.planeY(x+15.2f*s,.046f,z-s*5.4f,.38f,9.95f,.94f,.94f,.92f)
         }
         // Alternating curb blocks, keeping the garage and filling station approaches open.
         for(s in listOf(-1f,1f))for(i in -88..86 step 2){

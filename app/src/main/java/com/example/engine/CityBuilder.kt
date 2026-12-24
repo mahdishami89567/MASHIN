@@ -51,12 +51,6 @@ class CityScene(
 }
 
 object CityBuilder {
-    val signals=buildList {
-        for(x in listOf(-105f,105f))for(z in listOf(-105f,105f))for(s in listOf(-1f,1f)){
-            add(Triple(x-13f*s,z-11.6f*s,true))
-            add(Triple(x-11.6f*s,z-13f*s,false))
-        }
-    }
     val axes=listOf(-500f,-350f,-220f,-105f,0f,105f,220f,350f,500f)
     const val WORLD_HALF = 560f
     const val ROAD_HALF_W = 11f
@@ -221,9 +215,17 @@ object CityBuilder {
                     addBuilding(bldB,roofs,colliders,miniBlds,signs,side*146f,c,24f,28f,rng.nextInt(12,34).toFloat(),5,if(side>0)-90f else 90f)
             }
         }
-        for((x,z,_) in signals){
+        Districts.build(sidewalks,markings,props,lamps,signs)
+        for(sig in Districts.signals){
+            val x=sig.x;val z=sig.z
+            props.box(x,.09f,z,.42f,.18f,.42f,.44f,.45f,.45f)
             props.cylinderY(x,0f,3.3f,z,0.09f,0.07f,8,0.22f,0.23f,0.25f)
-            props.box(x,3.8f,z,0.40f,1.3f,0.40f,0.06f,0.065f,0.07f)
+            props.box(x,3.8f,z,0.42f,1.35f,0.42f,0.06f,0.065f,0.07f)
+            val dx=if(sig.yaw==90f).24f else if(sig.yaw==-90f)-.24f else 0f
+            val dz=if(sig.yaw==0f).24f else if(sig.yaw==180f)-.24f else 0f
+            for(y in listOf(3.43f,3.8f,4.17f)){
+                props.box(x+dx,y,z+dz,.27f,.27f,.27f,.12f,.13f,.14f)
+            }
         }
 
         Routes.build(roads,props)
@@ -242,13 +244,31 @@ object CityBuilder {
         props.box(0f,7.3f,Streets.tunnelZ,25f,0.8f,Streets.tunnelLength,0.29f,0.32f,0.37f)
         for(x in listOf(-426f,-285f,-165f,-52f,52f,165f,285f,426f))for(z in listOf(-426f,-285f,-165f,-52f,52f,165f,285f,426f)){
             if(kotlin.math.abs(x)<240f && kotlin.math.abs(z)<240f)continue
+            if(x==-165f && z==-285f){
+                // Municipal open-air parking area with marked spaces and an attendant booth.
+                roads.planeY(x,.02f,z,60f,76f,.80f,.81f,.82f,5f,6f)
+                for(row in listOf(-26f,26f))for(k in -9..9){
+                    markings.planeY(x+k*2.85f,.032f,z+row,.12f,5.5f,.91f,.92f,.9f)
+                }
+                for(row in listOf(-29f,-23f,23f,29f))
+                    markings.planeY(x,.033f,z+row,55f,.13f,.91f,.92f,.9f)
+                addBuilding(bldB,roofs,colliders,miniBlds,signs,x+23f,z-18f,4f,5f,3.8f,9,180f)
+                for(side in listOf(-1f,1f))for(k in listOf(-18f,0f,18f)){
+                    addStreetLamp(props,lamps,x+side*29f,z+k)
+                }
+                continue
+            }
             if(x==285f && z==285f){
+                foliage.planeY(x,.03f,z,75f,75f,.25f,.45f,.22f)
+                sidewalks.planeY(x,.045f,z,5f,72f,.87f,.85f,.81f)
+                sidewalks.planeY(x,.046f,z,72f,5f,.87f,.85f,.81f)
+                props.cylinderY(x,.05f,.85f,z,5.2f,5.2f,24,.34f,.5f,.55f)
                 for(k in 0..15)addTree(props,foliage,x+36f*cos(k*0.393f),z+36f*sin(k*0.393f))
                 continue
             }
             for(side in listOf(-1f,1f)){
                 val height=if(z<0f)rng.nextInt(7,15) else rng.nextInt(18,46)
-                addBuilding(if(z<0)bldB else bldA,roofs,colliders,miniBlds,signs,x+side*19f,z,30f,53f,height.toFloat(),if(side>0)rng.nextInt(4,6) else null,if(z>0)180f else 0f)
+                addBuilding(if(z<0)bldB else bldA,roofs,colliders,miniBlds,signs,x+side*19f,z,30f,53f,height.toFloat(),if(side>0)Districts.places.firstOrNull{it.x==x && it.z==z}?.shop ?: rng.nextInt(4,13) else null,if(z>0)180f else 0f)
             }
         }
         // Street lights along main boulevards
@@ -402,6 +422,30 @@ object CityBuilder {
         roof.cylinderY(cx + w * 0.22f, h + 0.7f, h + 2.4f, cz - d * 0.18f, 0.9f, 0.9f, 10, 0.72f, 0.76f, 0.80f)
 
         val hw = w * 0.5f; val hd = d * 0.5f
+        if(h>7f && w>12f){
+            for(side in listOf(-1f,1f)){
+                val face=cz+side*(hd+.05f)
+                val style=if((kotlin.math.abs(cx+cz).toInt()%3)==0)1 else 0
+                var floor=5.7f
+                while(floor<h-2f){
+                    roof.box(cx,floor-1.22f,face,w*.91f,.17f,.25f,.54f,.53f,.50f)
+                    for(k in -2..2){
+                        val x=cx+k*w*.174f
+                        val ww=w*.057f
+                        val f=face+side*.075f
+                        roof.quadDoubleSided(x-ww,floor-.79f,face,x+ww,floor-.79f,face,
+                            x+ww,floor+.79f,face,x-ww,floor+.79f,face,.20f,.28f,.33f)
+                        roof.quadDoubleSided(x-.03f,floor-.79f,f,x+.03f,floor-.79f,f,
+                            x+.03f,floor+.79f,f,x-.03f,floor+.79f,f,.59f,.61f,.60f)
+                        if(style==1 && k%2==0){
+                            roof.box(x,floor-.84f,face+side*.36f,w*.135f,.14f,.72f,.55f,.54f,.51f)
+                            roof.box(x,floor-.56f,face+side*.67f,w*.135f,.42f,.08f,.30f,.32f,.33f)
+                        }
+                    }
+                    floor+=3.4f
+                }
+            }
+        }
         colliders.add(AabbCollider(cx - hw, cx + hw, cz - hd, cz + hd))
         miniBlds.add(MinimapBuilding(cx - hw, cx + hw, cz - hd, cz + hd))
 
@@ -412,7 +456,24 @@ object CityBuilder {
                 90f -> Triple(cx + hw + 0.15f, cz, 90f)
                 else -> Triple(cx - hw - 0.15f, cz, -90f)
             }
-            signs.add(SignPlacement(offset.first, 3.8f, offset.second, offset.third, (minOf(w, d) * 0.68f).coerceAtLeast(8f), 2.2f, signIdx))
+            val onZ=signYawDeg==0f||signYawDeg==180f
+            val facadeW=if(onZ)w else d
+            val dir=if(signYawDeg==0f||signYawDeg==90f)1f else -1f
+            val span=(facadeW*.80f).coerceAtLeast(8f)
+            fun facade(u:Float,y:Float,sx:Float,sy:Float,depth:Float,r:Float,g:Float,b:Float){
+                roof.box(offset.first+(if(onZ)u else dir*.12f),y,offset.second+(if(onZ)dir*.12f else u),
+                    if(onZ)sx else depth,sy,if(onZ)depth else sx,r,g,b)
+            }
+            facade(0f,3.85f,span,1.08f,.48f,.20f,.22f,.24f)
+            for(i in 0..4){
+                val u=(i-2)*span/5
+                facade(u,1.56f,span/5-.17f,2.8f,.22f,.14f,.21f,.25f)
+                facade(u,0.22f,span/5-.15f,.28f,.34f,.56f,.54f,.50f)
+                facade(u,2.95f,span/5-.15f,.13f,.36f,.60f,.61f,.59f)
+                facade(u-span/10,1.56f,.12f,3.1f,.37f,.55f,.56f,.55f)
+            }
+            signs.add(SignPlacement(offset.first+(if(onZ)0f else dir*.42f),3.85f,
+                offset.second+(if(onZ)dir*.42f else 0f),offset.third,span*.94f,.91f,signIdx))
         }
     }
 
@@ -438,7 +499,14 @@ object CityBuilder {
         lamps.box(cx, 5.3f, cz, 14f, 0.12f, 10f, 1f, 0.98f, 0.90f)
         // Fuel pump islands
         for (pz in listOf(-3.5f, 3.5f)) {
+            props.box(cx, .12f,cz+pz,2.4f,.24f,1.25f,.56f,.59f,.58f)
             props.box(cx, 0.95f, cz + pz, 1.4f, 1.9f, 0.8f, 0.90f, 0.20f, 0.20f)
+            props.box(cx,1.37f,cz+pz,.91f,.52f,.84f,.12f,.15f,.17f)
+            props.box(cx,1.47f,cz+pz,.62f,.23f,.86f,.57f,.68f,.64f)
+            for(s in listOf(-1f,1f)){
+                props.box(cx+s*.69f,.84f,cz+pz,.09f,1.32f,.13f,.08f,.09f,.09f)
+                props.box(cx+s*.75f,1.29f,cz+pz,.19f,.22f,.13f,.13f,.15f,.15f)
+            }
             colliders.add(AabbCollider(cx - 0.8f, cx + 0.8f, cz + pz - 0.5f, cz + pz + 0.5f))
         }
         miniBlds.add(MinimapBuilding(cx - 11f, cx + 11f, cz - 9f, cz + 9f))

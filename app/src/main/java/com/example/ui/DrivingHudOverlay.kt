@@ -706,6 +706,7 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
                 label(0f,-315f,"بلوار آزادی",0xff345996.toInt())
                 label(-56f, 65f,"پارک شهر",0xff187047.toInt())
                 label(285f,285f,"بوستان لاله",0xff187047.toInt())
+                for(p in com.example.engine.Districts.places)label(p.x,p.z,p.name,0xff3d5267.toInt())
             }
             if(overview || (kotlin.math.abs(telemetry.playerX-Streets.gasX)<138f &&
                         kotlin.math.abs(telemetry.playerZ-Streets.gasZ)<138f))

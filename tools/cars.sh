@@ -9,6 +9,6 @@ for name in org/jetbrains/kotlin/kotlin-{compiler,stdlib,script-runtime,reflect}
 done
 wait
 sed -e '/import android.opengl/d' -e '/^class GpuMesh/,/^class MeshBuilder/ c\class GpuMesh(val data:FloatArray){fun dispose(){}}\nclass MeshBuilder {' "$src/engine/Mesh.kt" > "$d/Mesh.kt"
-java -cp "$d/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -classpath "$d/kotlin-stdlib.jar" -d "$d/classes" "$d/Mesh.kt" "$src"/data/{GameModels,CarCatalog}.kt "$src/engine/CarMeshBuilder.kt" tools/Export.kt
+java -cp "$d/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -classpath "$d/kotlin-stdlib.jar" -d "$d/classes" "$d/Mesh.kt" "$src"/data/{GameModels,CarCatalog}.kt "$src/engine/CarMeshBuilder.kt" "$src"/engine/{CityBuilder,Districts,Streets,Routes}.kt tools/CityCheck.kt tools/Export.kt
 java -cp "$d/classes:$d/*" ExportKt "$d"
 python3 tools/pack.py "$d"

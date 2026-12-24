@@ -72,6 +72,13 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
             upload(createPersianSignBitmap("نمایشگاه خودرو", Color.parseColor("#1C2530"), Color.parseColor("#FFB300")), false),
             upload(createPersianSignBitmap("نانوایی سنگک", Color.parseColor("#6D4C41"), Color.parseColor("#FFF8E1")), false),
             upload(createPersianSignBitmap("کارواش سریع", Color.parseColor("#006064"), Color.WHITE), false),
+            upload(createPersianSignBitmap("بازار سپیدار", Color.parseColor("#643B2E"), Color.WHITE), false),
+            upload(createPersianSignBitmap("محله بهاران", Color.parseColor("#315C42"), Color.WHITE), false),
+            upload(createPersianSignBitmap("مجتمع تجاری", Color.parseColor("#263A59"), Color.WHITE), false),
+            upload(createPersianSignBitmap("پارکینگ عمومی", Color.parseColor("#144D99"), Color.WHITE), false),
+            upload(createPersianSignBitmap("محله لاله", Color.parseColor("#615B4B"), Color.WHITE), false),
+            upload(createPersianSignBitmap("درمانگاه شبانه‌روزی", Color.parseColor("#F2F4F2"), Color.parseColor("#196F5C")), false),
+            upload(createPersianSignBitmap("ایستگاه اتوبوس", Color.parseColor("#245180"), Color.WHITE), false),
         )
         roadSignTex = Streets.guides.map { upload(guideBitmap(it),false) }
         updatePlateTexture("۱۱", "ب", "۳۴۵", "۱۱")
@@ -244,9 +251,10 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     }
 
     private fun guideBitmap(g:Streets.Guide):Bitmap {
+        if(g.type>=2)return regulationBitmap(g)
         val bmp=Bitmap.createBitmap(1024,256,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(bmp)
-        canvas.drawColor(if(g.turn==0)0xff00684d.toInt() else 0xff114c87.toInt())
+        canvas.drawColor(if(g.type==1)0xff1a527a.toInt() else if(g.turn==0)0xff00684d.toInt() else 0xff114c87.toInt())
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
             color=Color.WHITE
             strokeWidth=7f
@@ -256,6 +264,12 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
         }
         canvas.drawRoundRect(RectF(10f,10f,1014f,246f),22f,22f,p)
         p.style=Paint.Style.FILL
+        if(g.type==1){
+            p.textSize=140f
+            p.textSize*=minOf(1f,915f/p.measureText(g.fa))
+            canvas.drawText(g.fa,512f,128f-(p.ascent()+p.descent())/2,p)
+            return bmp
+        }
         val ax=if(g.turn==1)891f else 133f
         canvas.save()
         canvas.rotate(90f*g.turn,ax,128f)
@@ -270,6 +284,50 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
         canvas.drawText(g.fa,tx,135f,p)
         p.textSize=59f
         canvas.drawText(g.en,tx,216f,p)
+        return bmp
+    }
+
+    private fun regulationBitmap(g:Streets.Guide):Bitmap {
+        val bmp=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888)
+        val c=Canvas(bmp)
+        c.drawColor(0xff30373a.toInt())
+        val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+            color=Color.WHITE;typeface=Typeface.DEFAULT_BOLD;textAlign=Paint.Align.CENTER
+        }
+        when(g.type){
+            2 -> {
+                val oct=Path().apply{
+                    moveTo(78f,9f);lineTo(178f,9f);lineTo(247f,78f);lineTo(247f,178f)
+                    lineTo(178f,247f);lineTo(78f,247f);lineTo(9f,178f);lineTo(9f,78f);close()
+                }
+                c.drawPath(oct,p)
+                c.save();c.scale(.93f,.93f,128f,128f)
+                p.color=0xffc52129.toInt();c.drawPath(oct,p);c.restore()
+                p.color=Color.WHITE;p.textSize=74f;c.drawText(g.fa,128f,147f,p)
+                p.textSize=41f;c.drawText("STOP",128f,192f,p)
+            }
+            3 -> {
+                c.drawCircle(128f,128f,120f,p)
+                p.color=0xffce212b.toInt();c.drawCircle(128f,128f,112f,p)
+                p.color=Color.WHITE;c.drawCircle(128f,128f,91f,p)
+                p.color=0xff202428.toInt();p.textSize=102f;c.drawText(g.fa,128f,128f-(p.ascent()+p.descent())/2,p)
+            }
+            4 -> {
+                val tri=Path().apply{moveTo(128f,7f);lineTo(250f,239f);lineTo(6f,239f);close()}
+                p.color=0xffce212b.toInt();c.drawPath(tri,p)
+                c.save();c.scale(.8f,.8f,128f,162f);p.color=Color.WHITE;c.drawPath(tri,p);c.restore()
+                p.color=0xff202428.toInt();c.drawRoundRect(RectF(80f,112f,176f,206f),37f,37f,p)
+                p.color=Color.WHITE;c.drawRoundRect(RectF(100f,144f,156f,210f),18f,18f,p)
+                p.color=0xff202428.toInt();p.textSize=24f;c.drawText("تونل",128f,229f,p)
+            }
+            else -> {
+                p.color=0xff15569a.toInt();c.drawRoundRect(RectF(6f,6f,250f,250f),18f,18f,p)
+                p.color=Color.WHITE;c.drawRoundRect(RectF(42f,27f,214f,166f),20f,20f,p)
+                p.color=0xff15569a.toInt();c.drawRoundRect(RectF(58f,43f,198f,97f),8f,8f,p)
+                c.drawCircle(78f,142f,12f,p);c.drawCircle(178f,142f,12f,p)
+                p.color=Color.WHITE;p.textSize=43f;c.drawText(g.fa,128f,222f,p)
+            }
+        }
         return bmp
     }
 

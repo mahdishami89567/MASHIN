@@ -3,6 +3,7 @@ import com.example.engine.*
 import java.io.*
 import java.nio.*
 fun main(args:Array<String>){
+ cityCheck()
  for(spec in CarCatalog.cars){
   val m=CarMeshBuilder.buildCar(spec)
   val dir=File(args[0],spec.id)

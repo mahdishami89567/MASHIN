@@ -60,7 +60,7 @@ class TrafficSystem {
 
     private fun makeCar(seedIndex: Int): TrafficCar {
         val rng = Random(seedIndex * 31 + 7)
-        val roads = listOf(-105f,105f,220f,-220f,350f,-350f)
+        val roads = listOf(-105f,105f,220f,-220f,350f,-350f,-500f,500f)
         val axisX = seedIndex % 2 == 0
         val roadCenter = roads[(seedIndex/4) % roads.size]
         val dirSign = if ((seedIndex / 2) % 2 == 0) 1f else -1f
@@ -73,7 +73,7 @@ class TrafficSystem {
         else (if (dirSign > 0) 0f else Math.PI.toFloat())
         val col = if(seedIndex%9==0)0xEAF1ED else palette[seedIndex % palette.size]
         val isTaxi = col == 0xF9A825
-        val targetSpd = rng.nextFloat() * 6f + 11f
+        val targetSpd = if(abs(roadCenter)==220f)rng.nextFloat()*3f+7f else rng.nextFloat()*5f+10f
         return TrafficCar(
             x = x, z = z, yawRad = yaw,
             speed = targetSpd, targetSpeed = targetSpd,
@@ -87,13 +87,18 @@ class TrafficSystem {
     }
 
     private var clock=0f
-    fun green(axisX:Boolean)=if(axisX)clock<11f else clock>=12f && clock<23f
+    // Cross-street red, then brief all-red interval before the next phase; amber clears traffic already inside.
+    fun phase(axisX:Boolean):Int {
+        val t=if(axisX)clock else (clock+15f)%30f
+        return if(t<11f)2 else if(t<13f)1 else 0
+    }
+    fun green(axisX:Boolean)=phase(axisX)==2
 
     fun step(dt: Float, player: VehiclePhysics, settings: GameSettings) {
         nearMissEventsThisFrame = 0
         val pSpeed = player.speedMs
         val maxSpan = 510f
-        clock=(clock+dt)%24f
+        clock=(clock+dt)%30f
 
         for (i in cars.indices) {
             val c = cars[i]
@@ -114,10 +119,20 @@ class TrafficSystem {
             }
 
             val along=if(c.axisX)c.x else c.z
-            if(abs(abs(c.laneCoord)-105f)<6f && !green(c.axisX)){
-                for(cross in listOf(-105f,105f)){
-                    val gap=(cross-along)*c.dirSign-18f
-                    if(gap in -0.5f..35f)desiredSpeed=minOf(desiredSpeed,maxOf(0f,gap*0.8f))
+            val roadCenter=CityBuilder.axes.minByOrNull{abs(it-c.laneCoord)}?:0f
+            for(cross in CityBuilder.axes){
+                val x=if(c.axisX)cross else roadCenter
+                val z=if(c.axisX)roadCenter else cross
+                if(x==0f && z==0f || x==350f && z==0f)continue
+                val signal=Districts.signalized(x,z)
+                val minor=Streets.width(roadCenter)<=Streets.width(cross)
+                val conflicting=cars.any { other ->
+                    other.axisX!=c.axisX && abs(other.x-x)<Streets.width(x)*.5f+10f &&
+                        abs(other.z-z)<Streets.width(z)*.5f+10f
+                }
+                if(signal && !green(c.axisX) || !signal && minor && conflicting){
+                    val gap=(cross-along)*c.dirSign-Streets.width(cross)*.5f-6.3f
+                    if(gap in -0.5f..45f)desiredSpeed=minOf(desiredSpeed,maxOf(0f,gap*.78f))
                 }
             }
             for(other in cars){

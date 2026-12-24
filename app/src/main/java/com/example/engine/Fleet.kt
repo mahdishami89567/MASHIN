@@ -7,6 +7,9 @@ import org.json.JSONObject
 
 // Only reads the bundled, interleaved glTF layout emitted by tools/pack.py.
 class Fleet(private val assets:AssetManager){
+    companion object {
+        val externalBodies=setOf("peugeot_pars","peugeot_405","peugeot_206","peykan_classic","dena_plus_turbo","samand")
+    }
     fun load(spec:CarSpec):CarModel{
         val bytes=try{assets.open("fleet/${spec.id}.glb").use{it.readBytes()}}
             catch(e:java.io.FileNotFoundException){return CarMeshBuilder.buildCar(spec)}

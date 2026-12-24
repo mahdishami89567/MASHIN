@@ -17,6 +17,31 @@ for file in files:
                 assert (d/name).is_file() and pathlib.Path(name).name==name
                 (d/name).write_bytes(f.read(name))
     wb,w,ww,r,c=map(float,file.read_text().split())
+    if d.name in ('peykan_classic','dena_plus_turbo','samand'):
+        # Build active emitters from the real lens surfaces rather than leaving generic
+        # floating blocks from the procedural rig. Preserve the signals and brake functions.
+        def light_overlay(source,predicate,color):
+            raw=(d/source).read_bytes()
+            out=bytearray()
+            for k in range(0,len(raw),132):
+                v=[list(struct.unpack_from('<11f',raw,k+i*44)) for i in range(3)]
+                midpoint=[sum(p[i] for p in v)/3 for i in range(3)]
+                if not predicate(*midpoint):continue
+                for p in v:
+                    for i in range(3):p[i]+=p[i+3]*.0018
+                    p[8:11]=color
+                    out.extend(struct.pack('<11f',*p))
+            return out
+        tail='taillightsMesh.bin';front='headlightsMesh.bin'
+        brake=light_overlay(tail,lambda x,y,z:z<-1.2 and abs(x)>w*.19,(1.,.04,.025))
+        reverse=light_overlay(tail,lambda x,y,z:z<-1.3 and w*.17<abs(x)<w*.33,(.94,.97,1.))
+        for name,value in [('brakeLightsMesh.bin',brake),('reverseLightsMesh.bin',reverse)]:
+            if value:(d/name).write_bytes(value)
+        for side,name in [(1,'leftSignalMesh.bin'),(-1,'rightSignalMesh.bin')]:
+            q=light_overlay(front,lambda x,y,z:side*x>w*.35 and z>1.3,(1.,.48,.055))
+            q+=light_overlay(tail,lambda x,y,z:side*x>w*.36 and z<-1.3,(1.,.48,.055))
+            if q:(d/name).write_bytes(q)
+
     piv={p.stem:float(p.read_text()) for p in d.glob('*.txt') if p!=file}
     views,acc,meshes,nodes,scene=[],[],[],[],[]
     data=bytearray()
@@ -31,7 +56,7 @@ for file in files:
         for k in range(0,len(raw),44):
             x,y,z,a,b,e=struct.unpack_from('<6f',raw,k)
             # Match the replacement bumpers and keep the cabin inside the narrow rally shell.
-            if shell.exists():
+            if shell.exists() and d.name in ('peugeot_pars','peugeot_405','peugeot_206'):
                 sedan=pars or d.name=='peugeot_405'
                 if pars and name in ('headlightsMesh','bodyMesh','trimMesh','hoodMesh','plateFrontMesh'):
                     # Work in chassis coordinates so adjoining hood and fender edges stay aligned.
@@ -62,6 +87,14 @@ for file in files:
                         shine=.66+.28*min(1.,max(0.,(y-.44)/.16))
                         struct.pack_into('<3f',raw,k+32,shine*.94,shine*.97,shine)
                 struct.pack_into('<3f',raw,k,x,y,z)
+            if d.name in ('peykan_classic','dena_plus_turbo','samand'):
+                lengths={'peykan_classic':4.28,'dena_plus_turbo':4.56,'samand':4.502}
+                if name in ('plateFrontMesh','plateRearMesh'):
+                    front=name=='plateFrontMesh'
+                    z=(lengths[d.name]/2+.022)*(1 if front else -1)
+                    if front:y+=.11 if d.name=='peykan_classic' else .04
+                    else:y+=.17 if d.name=='peykan_classic' else .22
+                    struct.pack_into('<3f',raw,k,x,y,z)
             pts.append((x,y,z))
             l=math.sqrt(a*a+b*b+e*e)
             struct.pack_into('<3f',raw,k+12,*((a/l,b/l,e/l) if l else (0,1,0)))
@@ -76,7 +109,7 @@ for file in files:
         locations=[[0,c,0]]
         if name.startswith('rim') or name in ('caliperMesh','tireMesh'):
             locations=[[s*(w/2-ww*.44),r,t*wb/2] for s in [-1,1] for t in [-1,1]] if name in ('rimFiveSpokeMesh','tireMesh','caliperMesh') else []
-        if name in ('neonQuad','shadowQuad','spoilerGtMesh','spoilerLipMesh'):locations=[]
+        if name in ('neonQuad','shadowQuad','spoilerGtMesh','spoilerLipMesh','brakeLightsMesh','reverseLightsMesh','leftSignalMesh','rightSignalMesh'):locations=[]
         for loc in locations:
             for prefix in ('hood','trunk','steer','wiper','door'):
                 if name.startswith(prefix) or prefix=='door' and 'Door' in name:

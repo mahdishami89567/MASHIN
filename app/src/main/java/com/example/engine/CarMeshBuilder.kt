@@ -498,30 +498,60 @@ object CarMeshBuilder {
             "samand","tara_v4" -> 0.172f
             else -> 0.14f
         }
+        // A separate silhouette for each Iranian headlight family: the dimensions specify
+        // inner and outer edges, taper, sweep and reflector type (not rectangular overlays).
+        val profile=when(spec.id){
+            "pride_131"->floatArrayOf(.24f,.94f,.49f,.52f,-.5f,-.44f,.0f)
+            "pride_111"->floatArrayOf(.25f,.94f,.43f,.64f,-.43f,-.54f,.10f)
+            "nissan_blue"->floatArrayOf(.49f,.94f,.55f,.52f,-.51f,-.48f,.0f)
+            "peugeot_207"->floatArrayOf(.19f,.99f,.38f,1.10f,-.49f,.05f,.19f)
+            "tiba"->floatArrayOf(.32f,.99f,.30f,.83f,-.45f,-.21f,.13f)
+            "quick"->floatArrayOf(.28f,.98f,.30f,.79f,-.51f,-.13f,.13f)
+            "tara_v4"->floatArrayOf(.36f,.98f,.32f,.78f,-.41f,-.14f,.15f)
+            "shahin"->floatArrayOf(.33f,.98f,.38f,.94f,-.40f,-.25f,.18f)
+            "drift_coupe_rwd"->floatArrayOf(.26f,.98f,.34f,.72f,-.31f,-.13f,.22f)
+            "suv_alborz"->floatArrayOf(.43f,.97f,.61f,.63f,-.65f,-.52f,.03f)
+            "super_azar"->floatArrayOf(.27f,.99f,.35f,1.02f,-.31f,.09f,.22f)
+            else->floatArrayOf(.28f,.96f,.45f,.68f,-.48f,-.40f,.10f)
+        }
         for (side in listOf(-1f, 1f)) {
-            val cx = side * hw * 0.68f
-            val wide = W * if (spec.id == "peugeot_206") 0.28f else 0.23f
-            val z = hl * 1.003f
-            trim.box(cx, lightY, z - 0.012f, wide + 0.035f, lampHeight + 0.025f, 0.045f, 0.055f, 0.06f, 0.07f)
-            headlights.trapezoid(lightY - lampHeight * 0.5f, lightY + lampHeight * 0.5f,
-                z - 0.030f, z + 0.017f, wide * 0.46f,
-                z - 0.065f, z + 0.015f, wide * 0.50f, 0.76f, 0.81f, 0.86f, cx)
-            for (i in 0..2) {
-                headlights.box(cx + (i - 1) * wide * 0.24f, lightY, z + 0.018f,
-                    wide * 0.17f, lampHeight * 0.45f, 0.012f, 0.98f, 0.98f, 0.94f)
+            val cx=side*hw*.68f
+            val wide=W*.23f
+            val z=hl*1.003f
+            fun edge(u:Float,v:Float,offset:Float=0f):FloatArray{
+                val xx=side*hw*(profile[0]+(profile[1]-profile[0])*u)
+                val lower=profile[4]+(profile[5]-profile[4])*u
+                val upper=profile[2]+(profile[3]-profile[2])*u
+                val bevel=.13f*(1-(2*u-1)*(2*u-1))
+                val yy=lightY+lampHeight*(lower+(upper-lower)*v + bevel)
+                val zz=z+.014f+offset-profile[6]*u*u*(.25f+.75f*v)
+                return floatArrayOf(xx,yy,zz)
             }
-            for(k in -8..8){
-                val shade=if(k%2==0)0.46f else 0.74f
-                headlights.box(cx+k*wide/20f,lightY,z+0.026f,0.006f,lampHeight*0.81f,0.004f,shade,shade,shade)
+            fun panel(m:MeshBuilder,u:Float,v:Float,lo:Float,hi:Float,offset:Float,r:Float,g:Float,b:Float){
+                val a=edge(u,lo,offset);val c=edge(v,lo,offset);val d=edge(v,hi,offset);val e=edge(u,hi,offset)
+                m.quadDoubleSided(a[0],a[1],a[2],c[0],c[1],c[2],d[0],d[1],d[2],e[0],e[1],e[2],r,g,b)
             }
-            run {
-                val indicator=if(side>0)leftSig else rightSig
-                indicator.box(cx+side*wide*0.4f,lightY,z+0.029f,wide*0.14f,lampHeight*0.81f,0.012f,0.92f,0.44f,0.045f)
-                indicator.box(cx+side*wide*0.32f,lightY+0.043f,-hl*1.014f,wide*0.22f,0.052f,0.012f,0.95f,0.39f,0.055f)
+            for(i in 0 until 18){
+                val u=i/18f;val v=(i+1)/18f
+                panel(trim,u,v,-.07f,1.07f,-.006f,.065f,.075f,.083f)
+                panel(headlights,u,v,0f,1f,.005f,.50f+.20f*(1-u),.56f+.19f*(1-u),.60f+.17f*(1-u))
+                panel(headlights,u,v,.7f,.79f,.009f,.93f,.96f,1f)
+                panel(headlights,u,v,.12f,.20f,.010f,.8f,.84f,.90f)
             }
-            taillights.trapezoid(lightY - 0.055f, lightY + 0.080f,
-                -hl * 1.01f, -hl * 0.971f, wide * 0.43f,
-                -hl * 1.006f, -hl * 0.970f, wide * 0.5f, 0.55f, 0.035f, 0.043f, cx)
+            val projector=spec.id in setOf("peugeot_207","shahin","quick","tara_v4","drift_coupe_rwd","super_azar")
+            for(u in listOf(.28f,.61f)){
+                val point=edge(u,.45f,.012f)
+                val radius=lampHeight*if(projector).24f else .20f
+                headlights.cylinderZ(point[0],point[1],point[2],point[2]+.006f,radius,24,.25f,.29f,.33f)
+                headlights.cylinderZ(point[0],point[1],point[2]+.005f,point[2]+.011f,radius*.81f,24,.72f,.81f,.86f)
+                headlights.cylinderZ(point[0],point[1],point[2]+.010f,point[2]+.016f,radius*.37f,20,.96f,.98f,1f)
+            }
+            val indicator=if(side>0)leftSig else rightSig
+            panel(indicator,.79f,.98f,.14f,.69f,.018f,.94f,.46f,.055f)
+            val rearH=if(spec.id in setOf("peugeot_207","quick","pride_111")) .19f else .115f
+            taillights.trapezoid(lightY - .037f,lightY+rearH,
+                -hl*1.01f,-hl*.96f,wide*.43f,-hl*1.006f,-hl*.96f,wide*.48f,.54f,.034f,.041f,cx)
+            indicator.box(cx+side*wide*.32f,lightY+.043f,-hl*1.014f,wide*.21f,.045f,.012f,.95f,.39f,.055f)
         }
         // Brake lights (center + outer high glow)
         brakeLights.box(hw * 0.69f, lightY + 0.02f, -hl * 0.99f, W * 0.22f, beltY * 0.14f, 0.06f, 1f, 0.06f, 0.06f)
@@ -530,12 +560,6 @@ object CarMeshBuilder {
         // Reverse lights
         reverseLights.box(hw * 0.50f, lightY - 0.02f, -hl * 0.99f, 0.13f, 0.07f, 0.05f, 0.95f, 0.96f, 1f)
         reverseLights.box(-hw * 0.50f, lightY - 0.02f, -hl * 0.99f, 0.13f, 0.07f, 0.05f, 0.95f, 0.96f, 1f)
-        // Turn signals (front + rear amber)
-        leftSig.box(hw * 0.85f, lightY, hl * 0.97f, 0.10f, 0.09f, 0.07f, 1f, 0.65f, 0.05f)
-        leftSig.box(hw * 0.86f, lightY, -hl * 0.97f, 0.10f, 0.09f, 0.07f, 1f, 0.65f, 0.05f)
-        rightSig.box(-hw * 0.85f, lightY, hl * 0.97f, 0.10f, 0.09f, 0.07f, 1f, 0.65f, 0.05f)
-        rightSig.box(-hw * 0.86f, lightY, -hl * 0.97f, 0.10f, 0.09f, 0.07f, 1f, 0.65f, 0.05f)
-
         // 9) Wiper blade mesh (pivots around Z)
         val wiperPivotY = beltY + 0.04f
         val wiperPivotZ = windBottomZ + 0.03f

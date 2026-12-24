@@ -14,3 +14,12 @@ Via AllenAI Objaverse. Rescaled, split into moving panels, converted materials, 
 and combined with the game's interior, wheels, plates and accessories. 405 light map by Mehrdad995.
 Pars variant derived from the credited 405 shell with reshaped hood, fascia, and original twin reflector optics.
 Workshop wall artwork generated for the garage with OpenAI image generation.
+
+Further licensed CC BY 4.0 vehicles by mmd.3.1387h, via AllenAI Objaverse:
+Ikco Paykan (low poly) https://sketchfab.com/3d-models/7acb4be2fbc94391b378bf44b536bb02
+Ikco Dena (low poly) https://sketchfab.com/3d-models/b33a5566905744e5913f7cf5405cdac4
+IKCo Samand Soren ELX (low poly) https://sketchfab.com/3d-models/391a202e03eb497daf2e65238132d5b1
+Modified by Makoos: material colours baked into vertices, meshes rescaled and split into
+hinged panels, interiors and steering integrated with the game's driving rig and wheels.
+Dena and Samand shells are base Dena and Soren approximations to the in-game trim names,
+not precise Dena Plus or Samand LX scans. https://creativecommons.org/licenses/by/4.0/

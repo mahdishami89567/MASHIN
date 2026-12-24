@@ -443,18 +443,25 @@ class GameRenderer(
             nightBoost * 1.0f, nightBoost * 0.82f, nightBoost * 0.45f, 1f,
         )
 
-        for((x,z,axis) in CityBuilder.signals){
-            val go=traffic.green(axis)
+        for(sig in Districts.signals){
+            val sx=camX-sig.x;val sz=camZ-sig.z
+            if(sx*sx+sz*sz>180f*180f)continue
+            val phase=traffic.phase(sig.axisX)
+            val dx=if(sig.yaw==90f).39f else if(sig.yaw==-90f)-.39f else 0f
+            val dz=if(sig.yaw==0f).39f else if(sig.yaw==180f)-.39f else 0f
             Matrix.setIdentityM(modelMatrix,0)
-            Matrix.translateM(modelMatrix,0,x,if(go)3.5f else 4.1f,z)
-            drawLitMesh(signal,modelMatrix,0.08f,0.08f,0.08f,false,0,0f,1f,0f,if(go)0f else 1f,if(go)1f else 0f,0.04f,1f)
+            Matrix.translateM(modelMatrix,0,sig.x+dx,4.17f-phase*.37f,sig.z+dz)
+            Matrix.scaleM(modelMatrix,0,.49f,.49f,.49f)
+            drawLitMesh(signal,modelMatrix,.07f,.07f,.07f,false,0,0f,1f,0f,
+                if(phase<=1)1f else .02f,if(phase==2)1f else if(phase==1).64f else .02f,.025f,1f)
         }
 
         // Persian shopfront & road signs
         for (sp in city.signs) {
             val sx=camX-sp.x
             val sz=camZ-sp.z
-            if(sx*sx+sz*sz>settings.graphicsQuality.drawDistance*settings.graphicsQuality.drawDistance)continue
+            val signDistance=minOf(settings.graphicsQuality.drawDistance,if(sp.w>6f)240f else 130f)
+            if(sx*sx+sz*sz>signDistance*signDistance)continue
             if(when(sp.yawDeg){180f->sz>0f;0f->sz<0f;90f->sx<0f;else->sx>0f})continue
             Matrix.setIdentityM(modelMatrix, 0)
             Matrix.translateM(modelMatrix, 0, sp.x, sp.y, sp.z)
@@ -890,7 +897,7 @@ class GameRenderer(
 
         // Lights (emissive control!)
         GLES20.glUniform1f(litShader.uDent,dent)
-        val imported=spec.id=="peugeot_pars" || spec.id=="peugeot_405" || spec.id=="peugeot_206"
+        val imported=spec.id in Fleet.externalBodies
         val lenses=if(spec.id=="peugeot_405")textures.lamps405 else 0
         val frontLens=if(spec.id=="peugeot_pars")textures.parsLens else lenses
         val hlGlow = if(isGarage)0.0f else if (lightsOn) (if (highBeam) 1.55f else 1.15f) else 0.08f
@@ -963,7 +970,7 @@ class GameRenderer(
         Matrix.translateM(subMatrix, 0, 0f, model.spec.clearance, 0f)
         drawLitMesh(model.bodyMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
         drawLitMesh(model.roofMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
-        if(model.spec.id=="peugeot_pars" || model.spec.id=="peugeot_405" || model.spec.id=="peugeot_206"){
+        if(model.spec.id in Fleet.externalBodies){
             fun panel(mesh:GpuMesh,x:Float,y:Float,z:Float){
                 System.arraycopy(subMatrix,0,wheelMatrix,0,16)
                 Matrix.translateM(wheelMatrix,0,x,y,z)
@@ -974,7 +981,7 @@ class GameRenderer(
             panel(model.leftDoorMesh,model.doorPivotX,model.doorPivotY,model.doorPivotZ)
             panel(model.rightDoorMesh,-model.doorPivotX,model.doorPivotY,model.doorPivotZ)
         }
-        drawLitMesh(model.trimMesh, subMatrix, 0.14f, 0.15f, 0.17f, false, 0, 0.2f, 10f, 0f, 0f, 0f, 0f, 1f)
+        drawLitMesh(model.trimMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.2f, 10f, 0f, 0f, 0f, 0f, 1f)
         drawLitMesh(model.glassMesh, subMatrix, 0.08f, 0.11f, 0.15f, false, 0, 0.9f, 64f, 0.4f, 0f, 0f, 0f, 0.85f)
         val optics=when(model.spec.id){
             "peugeot_pars"->textures.parsLens
