@@ -38,7 +38,7 @@ object Streets {
         Districts.transverse.map { Guide(it,"",type=1) } +
         Districts.places.map { Guide(it.name,"",type=1) } + listOf(
         Guide("ایست","STOP",type=2),Guide("۳۰","",type=3),Guide("۵۰","",type=3),
-        Guide("۸۰","",type=3),Guide("تونل","",type=4),Guide("اتوبوس","BUS",type=5))
+        Guide("۸۰","",type=3),Guide("تونل","",type=4),Guide("اتوبوس","BUS",type=5),Guide("گاراژ معکوس","Garage",type=1)) + Iran.towns.map { Guide(it.name,"",type=1) }
     fun furnish(lines:MeshBuilder,props:MeshBuilder,signs:MutableList<SignPlacement>){
         fun gantry(z:Float,forward:Int,back:Int){
             for(x in listOf(-11.8f,11.8f)){

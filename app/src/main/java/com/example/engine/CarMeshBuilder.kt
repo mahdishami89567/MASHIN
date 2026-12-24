@@ -428,6 +428,22 @@ object CarMeshBuilder {
         }
         interior.box(-hw*0.38f,beltY*0.88f,faceZ,0.48f,0.029f,0.016f,0.38f,0.205f,0.105f)
         for(i in -1..1)interior.cylinderZ(0.077f*i,beltY*0.85f,faceZ-0.029f,faceZ+0.03f,0.028f,18,0.35f,0.36f,0.38f)
+        // Recessed climate controls and backlit scales.
+        for(k in -1..1){
+            val x=k*.077f
+            interior.cylinderZ(x,beltY*.85f,faceZ-.037f,faceZ-.029f,.024f,20,.055f,.062f,.068f)
+            interior.box(x+.004f*k,beltY*.85f+.014f,faceZ-.038f,.003f,.012f,.003f,.95f,.97f,1f)
+            for(i in 0..10){
+                val angle=-.5f+i*.41f
+                interior.box(x+.033f*cos(angle),beltY*.85f+.033f*sin(angle),faceZ-.005f,.004f,.004f,.007f,
+                    if(i<5)1f else .18f,.54f,if(i<5).16f else 1f)
+            }
+        }
+        if(!modern){
+            interior.box(0f,beltY*.72f,faceZ,.245f,.065f,.035f,.04f,.05f,.06f)
+            interior.box(0f,beltY*.72f,faceZ-.019f,.133f,.032f,.005f,.03f,.23f,.27f)
+            for(i in -4..4)interior.box(i*.012f,beltY*.72f,faceZ-.023f,.006f,.009f+.012f*kotlin.math.abs(sin(i*1.8f)),.004f,.45f,.94f,.87f)
+        }
         // Center console & gear shifter
         interior.box(0f, beltY * 0.56f, dashZ - 0.36f, 0.24f, 0.26f, 0.72f, 0.10f, 0.11f, 0.13f)
         interior.cylinderY(0f, beltY * 0.68f, beltY * 0.88f, dashZ - 0.30f, 0.014f, 0.014f, 8, 0.65f, 0.68f, 0.72f)

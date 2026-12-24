@@ -9,6 +9,7 @@ for file in files:
     d=file.parent
     shell=pathlib.Path("tools/shells")/(d.name+".zip")
     pars=d.name=='peugeot_pars'
+    if d.name=='samand_soren':shell=shell.with_name('samand.zip')
     if pars:
         shell=shell.with_name('peugeot_405.zip')
     if shell.exists():
@@ -17,7 +18,7 @@ for file in files:
                 assert (d/name).is_file() and pathlib.Path(name).name==name
                 (d/name).write_bytes(f.read(name))
     wb,w,ww,r,c=map(float,file.read_text().split())
-    if d.name in ('peykan_classic','dena_plus_turbo','samand'):
+    if d.name in ('peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','paykan_deluxe','atlas_4x4'):
         # Build active emitters from the real lens surfaces rather than leaving generic
         # floating blocks from the procedural rig. Preserve the signals and brake functions.
         def light_overlay(source,predicate,color):
@@ -87,11 +88,12 @@ for file in files:
                         shine=.66+.28*min(1.,max(0.,(y-.44)/.16))
                         struct.pack_into('<3f',raw,k+32,shine*.94,shine*.97,shine)
                 struct.pack_into('<3f',raw,k,x,y,z)
-            if d.name in ('peykan_classic','dena_plus_turbo','samand'):
-                lengths={'peykan_classic':4.28,'dena_plus_turbo':4.56,'samand':4.502}
+            if d.name in ('peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','paykan_deluxe','atlas_4x4'):
+                lengths={'peykan_classic':4.28,'dena_plus_turbo':4.56,'samand':4.502,'samand_soren':4.502,'gallardo':4.34,'r8_v10':4.43,'atlas_4x4':4.75,'paykan_deluxe':4.32}
                 if name in ('plateFrontMesh','plateRearMesh'):
                     front=name=='plateFrontMesh'
                     z=(lengths[d.name]/2+.022)*(1 if front else -1)
+                    z+={'gallardo':.125,'r8_v10':.10,'paykan_deluxe':-.14,'atlas_4x4':-.055}.get(d.name,0)
                     if front:y+=.11 if d.name=='peykan_classic' else .04
                     else:y+=.17 if d.name=='peykan_classic' else .22
                     struct.pack_into('<3f',raw,k,x,y,z)

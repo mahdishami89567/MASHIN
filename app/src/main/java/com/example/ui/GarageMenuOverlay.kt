@@ -189,12 +189,20 @@ fun GarageMenuOverlay(
                                 }
                             }
                             action("نمایشگاه",Icons.Default.DirectionsCar,GarageSheet.SHOWROOM)
-                            action("ظاهر",Icons.Default.Palette,GarageSheet.CUSTOMIZE)
+                            action("رنگ و بدنه",Icons.Default.Palette,GarageSheet.CUSTOMIZE)
                             action("تیونینگ",Icons.Default.Build,GarageSheet.TUNING)
-                            action("دوستان",Icons.Default.Group,GarageSheet.ONLINE_INFO)
+
                             action("حالت بازی",Icons.Default.SportsScore,GarageSheet.MODES)
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Column(Modifier.width(if(small)66.dp else 108.dp).fillMaxHeight()
+                            .clip(RoundedCornerShape(15.dp)).background(Color(0xff10555e))
+                            .clickable{vm.openSheet(GarageSheet.ONLINE_INFO)},
+                            verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+                            Icon(Icons.Default.Group,null,tint=Color(0xff8ef5ee),modifier=Modifier.size(23.dp))
+                            Text(if(small)"آنلاین" else "بازی با دوستان",color=Color.White,fontSize=12.sp,maxLines=1)
+                        }
+                        Spacer(Modifier.width(6.dp))
                         Row(Modifier.width(if(small)136.dp else 182.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(15.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFFA31D),yellow)))
                             .testTag("start_driving_button").clickable{vm.startDriving(activeMode)},

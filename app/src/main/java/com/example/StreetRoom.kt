@@ -10,7 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-data class Peer(val x:Float,val z:Float,val yaw:Float,val speed:Float,val model:String,val color:Int,val time:Long)
+data class Peer(val x:Float,val z:Float,val yaw:Float,val speed:Float,val model:String,val color:Int,val time:Long,val oldX:Float=x,val oldZ:Float=z,val oldYaw:Float=yaw,val travel:Float=0f,val gap:Long=100L)
 data class LinkState(val code:String="",val message:String="",val online:Boolean=false,val busy:Boolean=false,val count:Int=0)
 data class Driver(val slot:Int,val team:Int,val score:Int,val credit:Int,val car:String,val price:Int,val mode:String,val seconds:Int,val driven:String)
 class StreetRoom {
@@ -57,16 +57,35 @@ class StreetRoom {
         }
         val gen=generation
         state.value=LinkState(code,"در حال اتصال…",busy=true)
+        var started=false
+        var retries=0
+        var token=""
+        lateinit var connect:(String)->Unit
         fun fail(c:String,status:Int){
             if(gen!=generation)return
+            val previous=socket
+            socket=null
+            previous?.cancel()
+            radio.stop()
+            peers=emptyMap()
+            table.value=emptyList()
+            if(started && status !in listOf(404,1008) && retries<8){
+                val delay=if(status==429)15000L else minOf(12000L,800L shl minOf(4,retries))
+                retries++
+                state.value=LinkState(c,"اتصال دوباره • $retries",busy=true)
+                main.postDelayed({if(gen==generation && socket==null)connect(c)},delay)
+                return
+            }
             leave()
             state.value=LinkState(c,when(status){409->"اتاق پر است";404->"اتاق پیدا نشد";429->"کمی صبر کنید";else->"ارتباط قطع شد"})
         }
-        fun connect(c:String){
+        connect=fun(c:String){
             if(gen!=generation)return
             if(!c.matches(Regex("[A-F0-9]{10}"))){fail("",404);return}
             state.value=LinkState(c,"در حال اتصال…",busy=true)
-            socket=http.newWebSocket(Request.Builder().url("wss://$host/rooms/$c").build(),object:WebSocketListener(){
+            val request=Request.Builder().url("wss://$host/rooms/$c")
+            if(token.isNotBlank())request.header("X-Resume",token)
+            val attempt=http.newWebSocket(request.build(),object:WebSocketListener(){
                 override fun onMessage(ws:WebSocket,bytes:okio.ByteString){
                     if(ws===socket && bytes.size==3200)radio.receive(bytes.toByteArray())
                 }
@@ -74,7 +93,8 @@ class StreetRoom {
                     if(text.length>2048)return
                     val obj=runCatching{JSONObject(text)}.getOrNull()?:return
                     main.post {
-                        if(gen!=generation)return@post
+                        if(gen!=generation || ws!==socket)return@post
+                        if(obj.has("pong"))return@post
                         if(obj.has("table")){
                             val rows=obj.optJSONArray("table")?:return@post
                             table.value=(0 until minOf(8,rows.length())).mapNotNull{
@@ -89,20 +109,35 @@ class StreetRoom {
                             slot=obj.optInt("slot",0).coerceIn(0,7)
                             state.value=LinkState(c,"متصل",true,false,1)
                             command("lobby")
-                            ready()
+                            retries=0
+                            token=obj.optString("resume","")
+                            if(!started){started=true;ready()}
+                            fun heartbeat(){
+                                if(gen!=generation || socket!==ws)return
+                                if(!ws.send("""{"ping":1}""")){fail(c,0);return}
+                                main.postDelayed({heartbeat()},9000)
+                            }
+                            main.postDelayed({heartbeat()},9000)
                         }else if(obj.has("left"))peers=peers-obj.optString("left")
                         else runCatching {
                             val p=obj.getJSONArray("p")
                             val id=obj.getString("id")
-                            if(id in peers||peers.size<7)peers=peers+(id to Peer(p.getDouble(0).toFloat(),p.getDouble(1).toFloat(),p.getDouble(2).toFloat(),p.getDouble(3).toFloat(),CarCatalog.byId(p.getString(4)).id,p.getInt(5),SystemClock.elapsedRealtime()))
+                            val x=p.getDouble(0).toFloat();val z=p.getDouble(1).toFloat()
+                            val yaw=p.getDouble(2).toFloat();val speed=p.getDouble(3).toFloat()
+                            val now=SystemClock.elapsedRealtime()
+                            val prev=peers[id]?.takeIf{now-it.time<700 && kotlin.math.hypot(x-it.x,z-it.z)<55f}
+                            val gap=(now-(prev?.time?:now)).coerceIn(48L,220L)
+                            val travel=(prev?.travel?:0f)+speed*gap*.001f
+                            if(id in peers||peers.size<7)peers=peers+(id to Peer(x,z,yaw,speed,CarCatalog.byId(p.getString(4)).id,p.getInt(5),now,prev?.x?:x,prev?.z?:z,prev?.yaw?:yaw,travel,gap))
                         }
                         if(state.value.count!=1+peers.size)state.value=state.value.copy(count=1+peers.size)
                     }
                 }
-                override fun onFailure(ws:WebSocket,t:Throwable,response:Response?){main.post{fail(c,response?.code?:0)}}
-                override fun onClosing(ws:WebSocket,code:Int,reason:String){ws.close(1000,null);main.post{fail(c,0)}}
+                override fun onFailure(ws:WebSocket,t:Throwable,response:Response?){main.post{if(socket===ws)fail(c,response?.code?:0)}}
+                override fun onClosing(ws:WebSocket,code:Int,reason:String){ws.close(1000,null);main.post{if(socket===ws)fail(c,code)}}
             })
-            main.postDelayed({if(gen==generation&&!state.value.online)fail(c,0)},15000)
+            socket=attempt
+            main.postDelayed({if(gen==generation && socket===attempt && !state.value.online)fail(c,0)},15000)
         }
         if(code.isNotBlank()){connect(code);return}
         pending=http.newCall(Request.Builder().url("https://$host/rooms").post(FormBody.Builder().build()).build())
@@ -119,8 +154,9 @@ class StreetRoom {
     fun send(x:Float,z:Float,yaw:Float,speed:Float,model:String,color:Int){
         val ws=socket?:return
         val now=SystemClock.elapsedRealtime()
-        if(!state.value.online||now-last<100||ws.queueSize()>8192)return
+        if(!state.value.online||now-last<75||ws.queueSize()>8192)return
+        if(!x.isFinite()||!z.isFinite()||!yaw.isFinite()||!speed.isFinite())return
         last=now
-        ws.send(JSONArray().put(x.toDouble()).put(z.toDouble()).put(yaw.toDouble()%6.283185307).put(speed.toDouble()).put(model).put(color and 0xffffff).toString())
+        ws.send(JSONArray().put(x.toDouble()).put(z.toDouble()).put(yaw.toDouble()%6.283185307).put(speed.coerceIn(-155f,155f).toDouble()).put(model).put(color and 0xffffff).toString())
     }
 }

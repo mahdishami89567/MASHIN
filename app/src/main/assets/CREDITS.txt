@@ -23,3 +23,11 @@ Modified by Makoos: material colours baked into vertices, meshes rescaled and sp
 hinged panels, interiors and steering integrated with the game's driving rig and wheels.
 Dena and Samand shells are base Dena and Soren approximations to the in-game trim names,
 not precise Dena Plus or Samand LX scans. https://creativecommons.org/licenses/by/4.0/
+
+Touring edition. Modified meshes: resized, mobile decimation, materials and articulation, original wheels and controls. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Free Lamborghini Gallardo 2004 Desiccated_Lemon (https://sketchfab.com/Desiccated_Lemon) https://sketchfab.com/3d-models/free-lamborghini-gallardo-2004-e6a7d7e98f4c46ca841eb930184b0f09
+2014 Audi R8 (FREE TO USE) itsvipergfx (https://sketchfab.com/itsvipergfx) https://sketchfab.com/3d-models/2014-audi-r8-free-to-use-e32c7e692d46410eb60c078bb5e272f4
+Peykan 3D Model Mohammad Rajabloo (https://sketchfab.com/Mohammad.Rajabloo) https://sketchfab.com/3d-models/peykan-3d-model-8c66c47f3f994bd293d9eccc7b345187
+*FREE* Lowpoly Generic SUV mk2design (https://sketchfab.com/mk2design) https://sketchfab.com/3d-models/free-lowpoly-generic-suv-edc994ad28ed438cb365c0e0389ac177
+Gallardo creator also credited as ALIEEEN. Atlas uses the generic SUV. Soren sport uses the previously credited Soren with revised tuning.
+Iran border simplified from Natural Earth 1:50m public domain Admin 0 Countries. www.naturalearthdata.com. Fictional routes.

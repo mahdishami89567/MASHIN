@@ -18,6 +18,7 @@ import com.example.data.WeatherType
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -251,9 +252,12 @@ class GameRenderer(
         }
     }
 
+    @Volatile var exitGarage=false
     private fun startModeInternal() {
         if(room.state.value.online) physics.resetToRoad(-6f+4f*(room.slot%4),-68f-8f*(room.slot/4),0f)
+        else if(exitGarage && activeMode==GameMode.FREE_DRIVE) physics.resetToRoad(40f,-93f,PI.toFloat())
         else physics.resetToRoad(-3f, -68f, 0f)
+        exitGarage=false
         physics.repairAndRefuel()
         driftAccumScore = 0f
         driftCombo = 1
@@ -338,7 +342,7 @@ class GameRenderer(
                 val fwdX = sin(physics.yawRad); val fwdZ = cos(physics.yawRad)
                 val leftX = cos(physics.yawRad); val leftZ = -sin(physics.yawRad)
                 if(physics.speedMs>4f && settings.weather!=WeatherType.RAIN &&
-                    CityBuilder.axes.none{abs(physics.x-it)<16f || abs(physics.z-it)<16f} && abs(physics.z-Routes.passZ(physics.x))>7f){
+                    abs(physics.x)<510f && abs(physics.z)<510f && CityBuilder.axes.none{abs(physics.x-it)<16f || abs(physics.z-it)<16f} && abs(physics.z-Routes.passZ(physics.x))>7f){
                     particles.emit(physics.x-fwdX*1.5f,physics.y+0.2f,physics.z-fwdZ*1.5f,0.4f,0.94f,-0.2f,0.82f,0.75f,0.63f,0.48f,0.45f)
                 }
                 if (physics.isDrifting || physics.isWheelSpinning) {
@@ -483,10 +487,17 @@ class GameRenderer(
 
         room.send(physics.x,physics.z,physics.yawRad,physics.forwardSpeedMs,model.spec.id,cust.bodyColorRgb)
         for(peer in room.peers.values){
-            val age=(android.os.SystemClock.elapsedRealtime()-peer.time).coerceIn(0L,160L)*0.001f
+            val age=android.os.SystemClock.elapsedRealtime()-peer.time
+            if(age>12000L || abs(peer.x-camX)>settings.graphicsQuality.drawDistance || abs(peer.z-camZ)>settings.graphicsQuality.drawDistance)continue
+            val t=(age.toFloat()/peer.gap).coerceIn(0f,1f)
+            val extra=(age-peer.gap).coerceIn(0L,140L)*.001f
+            val delta=peer.yaw-peer.oldYaw
+            val heading=peer.oldYaw+atan2(sin(delta),cos(delta))*t
             val remote=carModels.getOrPut(peer.model){fleet.load(CarCatalog.byId(peer.model))}
-            val vehicle=TrafficCar(peer.x+sin(peer.yaw)*peer.speed*age,peer.z+cos(peer.yaw)*peer.speed*age,
-                peer.yaw,peer.speed,0f,peer.color,remote.spec.length,remote.spec.width,false,false,1f,0f)
+            val vehicle=TrafficCar(peer.oldX+(peer.x-peer.oldX)*t+sin(heading)*peer.speed*extra,
+                peer.oldZ+(peer.z-peer.oldZ)*t+cos(heading)*peer.speed*extra,
+                heading,peer.speed,0f,peer.color,remote.spec.length,remote.spec.width,false,abs(sin(heading))>.7f,1f,0f,
+                wheelTravel=peer.travel+peer.speed*(extra-(1f-t)*peer.gap*.001f))
             drawSimpleTrafficCar(remote,vehicle,effectiveHeadlights)
         }
         // Pedestrians walk along the two sidewalks, outside the driving lanes.
@@ -723,14 +734,14 @@ class GameRenderer(
             }
             CameraMode.COCKPIT -> {
                 val chassisY = model.spec.clearance + (activeCustomization.frontRideHeight + activeCustomization.rearRideHeight) * 0.5f
-                val eyeLocalX = model.steerPivotX - 0.143f
-                val eyeLocalY = chassisY + model.steerPivotY + 0.273f
-                val eyeLocalZ = model.steerPivotZ - 0.524f
+                val eyeLocalX = model.steerPivotX - .055f
+                val eyeLocalY = chassisY + (model.steerPivotY + .315f).coerceAtMost(model.spec.height-chassisY-.12f)
+                val eyeLocalZ = model.steerPivotZ - .57f
                 camX = physics.x + fwdX * eyeLocalZ + leftX * eyeLocalX + shakeX * 0.25f
                 camY = physics.y + eyeLocalY + shakeY * 0.2f
                 camZ = physics.z + fwdZ * eyeLocalZ + leftZ * eyeLocalX
                 camLookX = camX + fwdX * 14f * lookSign
-                camLookY = camY - 2.89f
+                camLookY = camY - 1.94f
                 camLookZ = camZ + fwdZ * 14f * lookSign
             }
             CameraMode.HOOD -> {

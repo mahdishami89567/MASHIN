@@ -15,10 +15,16 @@ const p=[2,-65,0.12,12,"samand",123456];
 let incoming=once(b,'message');a.send(JSON.stringify(p));assert.deepEqual(JSON.parse((await incoming)[0]).p,p);
 incoming=once(b,'message');a.send(JSON.stringify({chat:"سلام\n"}));
 assert.deepEqual(JSON.parse((await incoming)[0]),{chat:"سلام",slot:0});
-incoming=once(b,'message');a.send(JSON.stringify({chat:"spam"}));a.send(JSON.stringify(p));
+incoming=once(b,'message');a.send(JSON.stringify({chat:"spam"}));await new Promise(r=>setTimeout(r,80));a.send(JSON.stringify(p));
 assert.deepEqual(JSON.parse((await incoming)[0]).p,p);
 console.log("PASS chat and rate control")
-//EXTRA
+let pong=once(a,'message');a.send('{"ping":1}');assert.equal(JSON.parse((await pong)[0]).pong,1);
+for(const model of ['gallardo','r8_v10','paykan_deluxe','atlas_4x4','samand_soren']){
+ await new Promise(r=>setTimeout(r,90))
+ const update=[8100,-6900,-1.7,-8,model,1234]
+ const rx=once(b,'message');a.send(JSON.stringify(update));assert.deepEqual(JSON.parse((await rx)[0]).p,update)
+}
+console.log("PASS heartbeat and country-scale travel")
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 async function command(w,op,slot){
   await wait(320)

@@ -63,6 +63,7 @@ class GamePreferences(context: Context) {
                 tcsEnabled = j.optBoolean("tcsEnabled", true),
                 escEnabled = j.optBoolean("escEnabled", true),
                 driftAssist = j.optBoolean("driftAssist", true),
+                steeringSensitivity=j.optDouble("steeringSensitivity",1.0).toFloat().coerceIn(.6f,1.6f),
                 trafficDensity = j.optDouble("trafficDensity", 0.65).toFloat(),
                 graphicsQuality = safeEnum(j.optString("graphicsQuality"), GraphicsQuality.MEDIUM),
                 timeOfDay = safeEnum(j.optString("timeOfDay"), TimeOfDay.MORNING),
@@ -89,6 +90,7 @@ class GamePreferences(context: Context) {
             put("tcsEnabled", s.tcsEnabled)
             put("escEnabled", s.escEnabled)
             put("driftAssist", s.driftAssist)
+            put("steeringSensitivity",s.steeringSensitivity.toDouble())
             put("trafficDensity", s.trafficDensity.toDouble())
             put("graphicsQuality", s.graphicsQuality.name)
             put("timeOfDay", s.timeOfDay.name)

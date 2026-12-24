@@ -98,6 +98,7 @@ import com.example.ui.theme.GlassBorder
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.engine.Iran
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -114,6 +115,7 @@ fun DrivingHudOverlay(
     modeResult: ModeResultState?,
     minimapBuildings: List<MinimapBuilding>,
 ) {
+    var country by remember { mutableStateOf(false) }
     var overview by remember { mutableStateOf(false) }
     var utilityExpanded by remember { mutableStateOf(false) }
 
@@ -156,7 +158,7 @@ fun DrivingHudOverlay(
             ) {
                 // Minimap + FPS
                 Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    CityMinimap(telemetry, minimapBuildings){ overview=true }
+                    CityMinimap(telemetry, minimapBuildings){ country=kotlin.math.abs(telemetry.playerX)>750f || kotlin.math.abs(telemetry.playerZ)>580f; overview=true }
                 }
 
                 // Center Mode Telemetry / Status Banner
@@ -406,7 +408,9 @@ fun DrivingHudOverlay(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Box(Modifier.padding(start=settings.inset.dp,bottom=settings.leftLift.dp)){if (settings.flipControls) pedalsBlock() else steerBlock()}
-                if(utilityExpanded || activeMode!=GameMode.FREE_DRIVE) {
+                if(telemetry.cameraMode==com.example.data.CameraMode.COCKPIT && !utilityExpanded){
+                    CabinCluster(telemetry,settings.fuelEnabled){utilityExpanded=true}
+                } else if(utilityExpanded || activeMode!=GameMode.FREE_DRIVE) {
                     SpeedometerCluster(telemetry = telemetry, fuelEnabled = settings.fuelEnabled)
                 } else {
                     val gear=when(telemetry.gear){ -1->"R";0->"N";else->telemetry.gear.toString() }
@@ -523,13 +527,24 @@ fun DrivingHudOverlay(
                 }
             }
         }
+        if(!overview && !isPaused && modeResult==null && activeMode==GameMode.FREE_DRIVE &&
+            telemetry.playerX in 35f..45f && telemetry.playerZ in -87f..-75f && telemetry.speedKmh in -5..5){
+            Button(modifier=Modifier.align(Alignment.Center),onClick={
+                vm.renderer.exitGarage=true
+                vm.returnToGarage()
+            }){Text(if(vm.renderer.room.state.value.code.isBlank()) "ورود به گاراژ" else "خروج از اتاق و ورود به گاراژ")}
+        }
         if(overview && !isPaused && modeResult==null){
             androidx.activity.compose.BackHandler { overview=false }
             Box(Modifier.fillMaxSize().background(Color(0xFF101922)).clickable{overview=false},
                 contentAlignment=Alignment.Center){
-                Box(Modifier.fillMaxHeight().aspectRatio(1f)){StreetMap(telemetry,minimapBuildings,true)}
+                Box(Modifier.fillMaxHeight().aspectRatio(1f)){StreetMap(telemetry,minimapBuildings,true,country)}
                 Text("بستن  ×",color=Color.White,modifier=Modifier.align(Alignment.TopEnd).padding(18.dp))
-                Text("نقشه شهر",color=Color.White,modifier=Modifier.align(Alignment.TopStart).padding(18.dp))
+                Button(onClick={country=!country},modifier=Modifier.align(Alignment.TopStart).padding(12.dp)){
+                    Text(if(country)"نقشه تهران" else "نقشه ایران")
+                }
+                if(!country)Text("گاراژ کنار پمپ بنزین • از سمت جنوب وارد شوید",color=Color.White,
+                    fontSize=12.sp,modifier=Modifier.align(Alignment.BottomCenter).background(Color(0xE5101922)).padding(6.dp))
             }
         }
     }
@@ -646,17 +661,35 @@ private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding
 }
 
 @Composable
-private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,overview:Boolean) {
+private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,overview:Boolean,country:Boolean=false) {
     val ink=remember{android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{
         textAlign=android.graphics.Paint.Align.CENTER
         typeface=android.graphics.Typeface.DEFAULT_BOLD
     }}
     Canvas(modifier=Modifier.fillMaxSize().padding(4.dp)) {
-            val worldSpan = if(overview)CityBuilder.WORLD_HALF * 2.08f else 320f
+            val worldSpan = if(country)12200f else if(overview)1550f else 320f
             val scale = size.width / worldSpan
-            val cx=center.x+if(overview)0f else telemetry.playerX*scale
-            val cy=center.y+if(overview)0f else telemetry.playerZ*scale
+            val cx=center.x+if(country)-1000f*scale else if(overview)0f else telemetry.playerX*scale
+            val cy=center.y+if(country)-2400f*scale else if(overview)0f else telemetry.playerZ*scale
 
+            if(country){
+                val border=Path().apply{
+                    val pts=Iran.outline
+                    moveTo(cx-pts[0]*scale,cy-pts[1]*scale)
+                    for(i in 2 until pts.size step 2)lineTo(cx-pts[i]*scale,cy-pts[i+1]*scale)
+                    close()
+                }
+                drawPath(border,Color(0xff203d47))
+                drawPath(border,Color(0xff518a98),style=Stroke(1.dp.toPx()))
+            }
+            for((a,b) in Iran.segments){
+                val start=Offset(cx-a.x*scale,cy-a.z*scale)
+                val end=Offset(cx-b.x*scale,cy-b.z*scale)
+                if(maxOf(start.x,end.x)<-10 || minOf(start.x,end.x)>size.width+10 ||
+                    maxOf(start.y,end.y)<-10 || minOf(start.y,end.y)>size.height+10)continue
+                drawLine(if(country)AmberGauge else Color(0xffc7ba9c),start,end,if(country)1.4.dp.toPx() else 18*scale)
+            }
+            if(!country){
             // Roads overlay (flip X so +X left maps naturally? Keep standard top-down)
             val roadColor = Color(0xFFB1BEC8)
             for(axis in CityBuilder.axes){
@@ -686,9 +719,11 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
                 drawRect(Color(0xFF364756), Offset(left, top), Size(w, h))
             }
 
+            }
             fun label(x:Float,z:Float,title:String,color:Int){
                 val u=cx-x*scale
                 val v=cy-z*scale
+                if(u<0 || u>size.width || v<0 || v>size.height)return
                 ink.textSize=if(overview)size.width*.028f else 10.dp.toPx()
                 val pad=ink.textSize*.7f
                 val half=ink.measureText(title)/2+pad*.65f
@@ -698,6 +733,14 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
                 ink.color=android.graphics.Color.WHITE
                 drawContext.canvas.nativeCanvas.drawText(title,left,v-(ink.ascent()+ink.descent())/2,ink)
             }
+            if(country){
+                for((i,t) in Iran.towns.withIndex()){
+                    drawCircle(AmberGauge,2.dp.toPx(),Offset(cx-t.x*scale,cy-t.z*scale))
+                    val off=when(i){0->-180f;1->240f;2->-270f;3->360f;16->-430f;else->260f}
+                    val dx=when(i){1->-90f;2->450f;else->0f}
+                    label(t.x+dx,t.z+off,t.name,0xff142732.toInt())
+                }
+            }else{
             if(overview){
                 label(0f,Streets.tunnelZ,"تونل البرز",0xff345996.toInt())
                 label(350f,0f,"پل غرب",0xff006982.toInt())
@@ -711,6 +754,9 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
             if(overview || (kotlin.math.abs(telemetry.playerX-Streets.gasX)<138f &&
                         kotlin.math.abs(telemetry.playerZ-Streets.gasZ)<138f))
                 label(Streets.gasX,Streets.gasZ,if(overview)"پمپ بنزین" else "بنزین",0xffa32d67.toInt())
+            label(40f,if(overview)-135f else -86f,"گاراژ",0xff9f5809.toInt())
+            if(!overview)for(t in Iran.towns.drop(1))label(t.x,t.z,t.name,0xff005c70.toInt())
+            }
             // Traffic dots
             for ((tx, tz) in telemetry.trafficDots) {
                 drawCircle(AmberGauge.copy(alpha = 0.7f), 2.2f, Offset(cx - tx * scale, cy - tz * scale))
@@ -748,13 +794,15 @@ private fun RotarySteeringWheel(onSteerChange: (Float) -> Unit) {
                 detectDragGestures(
                     onDragEnd = { angleDeg = 0f; onSteerChange(0f) },
                     onDragCancel = { angleDeg = 0f; onSteerChange(0f) },
-                    onDrag = { change, _ ->
-                        val c = Offset(size.width / 2f, size.height / 2f)
-                        val v = change.position - c
-                        val a = (atan2(v.x, -v.y) * 180f / PI.toFloat()).coerceIn(-115f, 115f)
-                        angleDeg = a
-                        // +1 = left, -1 = right
-                        onSteerChange((-a / 90f).coerceIn(-1f, 1f))
+                    onDrag = { change, delta ->
+                        val c=Offset(size.width/2f,size.height/2f)
+                        val v=change.position-c
+                        val prev=v-delta
+                        val turn=if(prev.getDistance()<size.width*.17f || v.getDistance()<size.width*.17f)
+                            delta.x*150f/size.width
+                        else atan2(prev.x*v.y-prev.y*v.x,prev.x*v.x+prev.y*v.y)*180f/PI.toFloat()
+                        angleDeg=(angleDeg+turn).coerceIn(-62f,62f)
+                        onSteerChange(-angleDeg/62f)
                     },
                 )
             },
@@ -865,6 +913,44 @@ private fun HudSmallChip(label: String, active: Boolean, activeColor: Color, onC
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall.copy(color = if (active) activeColor else TextSecondary, fontWeight = FontWeight.Bold))
+        }
+    }
+}
+
+@Composable
+private fun CabinCluster(t:HudTelemetry,fuel:Boolean,expand:()->Unit){
+    val ink=remember{android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{
+        textAlign=android.graphics.Paint.Align.CENTER
+        typeface=android.graphics.Typeface.DEFAULT_BOLD
+        color=android.graphics.Color.WHITE
+    }}
+    Canvas(Modifier.width(172.dp).height(66.dp).background(Color(0xe508111c),RoundedCornerShape(24.dp)).clickable{expand()}){
+        val r=size.height*.4f
+        fun dial(x:Float,ratio:Float,title:String,unit:String,tint:Color){
+            val c=Offset(x,center.y)
+            val bounds=Size(2*r,2*r)
+            val pos=c-Offset(r,r)
+            val stroke=Stroke(3.dp.toPx())
+            drawArc(Color(0xff344355),135f,270f,false,pos,bounds,style=stroke)
+            drawArc(tint,135f,270f*ratio.coerceIn(0f,1f),false,pos,bounds,style=stroke)
+            for(i in 0..24){
+                val angle=(135f+i*11.25f)*PI.toFloat()/180f
+                val dir=Offset(cos(angle),sin(angle))
+                drawLine(if(i>=21)CrimsonRedline else Color.LightGray,c+dir*(r*.87f),c+dir*(r*(if(i%4==0).73f else .81f)),1.dp.toPx())
+            }
+            ink.textSize=15.dp.toPx()
+            drawContext.canvas.nativeCanvas.drawText(title,x,c.y+5.dp.toPx(),ink)
+            ink.textSize=8.dp.toPx()
+            drawContext.canvas.nativeCanvas.drawText(unit,x,c.y+r*.76f,ink)
+        }
+        dial(size.width*.21f,t.speedKmh/260f,t.speedKmh.toString(),"km/h",CyanNos)
+        dial(size.width*.79f,t.rpm/t.maxRpm,t.rpm.toInt().toString(),"RPM",if(t.rpm>t.maxRpm*.85f)CrimsonRedline else AmberGauge)
+        ink.textSize=20.dp.toPx()
+        drawContext.canvas.nativeCanvas.drawText(when(t.gear){-1->"R";0->"N";else->t.gear.toString()},center.x,center.y+4.dp.toPx(),ink)
+        if(fuel){
+            val start=Offset(center.x-12.dp.toPx(),center.y+16.dp.toPx())
+            drawLine(Color.Gray,start,start+Offset(24.dp.toPx(),0f),3.dp.toPx())
+            drawLine(if(t.fuelPercent<.2f)CrimsonRedline else EmeraldOk,start,start+Offset(24.dp.toPx()*t.fuelPercent,0f),3.dp.toPx())
         }
     }
 }

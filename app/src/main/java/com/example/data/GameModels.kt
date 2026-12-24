@@ -205,6 +205,7 @@ data class GameSettings(
     val tcsEnabled: Boolean = true,
     val escEnabled: Boolean = true,
     val driftAssist: Boolean = true,
+    val steeringSensitivity:Float=1f,
     val trafficDensity: Float = 0.65f,
     val graphicsQuality: GraphicsQuality = GraphicsQuality.MEDIUM,
     val timeOfDay: TimeOfDay = TimeOfDay.MORNING,

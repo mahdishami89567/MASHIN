@@ -52,7 +52,7 @@ class CityScene(
 
 object CityBuilder {
     val axes=listOf(-500f,-350f,-220f,-105f,0f,105f,220f,350f,500f)
-    const val WORLD_HALF = 560f
+    const val WORLD_HALF = 9200f
     const val ROAD_HALF_W = 11f
     const val RING_OFFSET = 105f
 
@@ -74,7 +74,7 @@ object CityBuilder {
         val signs = mutableListOf<SignPlacement>()
 
         // Large grass base ground plane
-        grass.planeY(0f, -0.05f, 0f, WORLD_HALF * 2.5f, WORLD_HALF * 2.5f, 1f, 1f, 1f, 38f, 38f)
+        grass.planeY(0f, -0.05f, 0f, WORLD_HALF * 2.5f, WORLD_HALF * 2.5f, 1f, 1f, 1f, 600f, 600f)
 
         // Asphalt Roads: Central cross boulevards + outer square ring boulevard
         val roadY = 0.0f
@@ -159,7 +159,7 @@ object CityBuilder {
             val bd = maxZ - minZ
 
             // Concrete sidewalk platform
-            sidewalks.box(cx, 0.08f, cz, bw, 0.22f, bd, 1f, 1f, 1f, bw / 10f, bd / 10f)
+            sidewalks.box(cx, if(sx>0 && sz<0)-0.115f else 0.08f, cz, bw, 0.22f, bd, 1f, 1f, 1f, bw / 10f, bd / 10f)
 
             // SE quadrant (x>0, z<0) hosts the interactive Gas Station!
             if (sx > 0 && sz < 0) {
@@ -216,6 +216,7 @@ object CityBuilder {
             }
         }
         Districts.build(sidewalks,markings,props,lamps,signs)
+        Iran.build(roads,markings,props,bldA,bldB,lamps,signs,colliders,miniBlds)
         for(sig in Districts.signals){
             val x=sig.x;val z=sig.z
             props.box(x,.09f,z,.42f,.18f,.42f,.44f,.45f,.45f)
@@ -292,7 +293,7 @@ object CityBuilder {
 
         // Alborz-inspired Mountain range horizon ring
         val mSegs = 40
-        val mRadius = 815f
+        val mRadius = 9400f
         for (i in 0 until mSegs) {
             val a0 = (i * 2.0 * PI / mSegs).toFloat()
             val a1 = ((i + 1) * 2.0 * PI / mSegs).toFloat()

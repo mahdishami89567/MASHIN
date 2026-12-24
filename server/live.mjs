@@ -27,6 +27,15 @@ async function sync(a,b,x){
 }
 await sync(a,b,1)
 await sync(b,a,2)
+await new Promise(r=>setTimeout(r,150))
+const frame=[8100,-6900,1.3,25,"gallardo",0x334455]
+const far=read(a)
+b.send(JSON.stringify(frame))
+assert.deepEqual((await far).p,frame)
+const pong=read(b)
+b.send(JSON.stringify({ping:1}))
+assert.equal((await pong).pong,1)
+console.log("PASS intercity and heartbeat")
 console.log('PASS two-way state')
 const echo=read(a),chat=read(b)
 a.send(JSON.stringify({chat:"سلام"}))

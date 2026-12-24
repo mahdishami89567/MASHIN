@@ -226,6 +226,8 @@ fun SettingsSheet(vm: GameEngineViewModel, s: GameSettings) {
             }
         }
 
+        Text("حساسیت فرمان  "+(s.steeringSensitivity*100).toInt()+"٪",color=TextPrimary)
+        Slider(value=s.steeringSensitivity,valueRange=.6f..1.6f,onValueChange={v->vm.updateSettings{it.copy(steeringSensitivity=v)}})
         Text("تراکم ترافیک: ${(s.trafficDensity * 100).toInt()}%", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
         Slider(value = s.trafficDensity, onValueChange = { v -> vm.updateSettings { it.copy(trafficDensity = v) } })
 

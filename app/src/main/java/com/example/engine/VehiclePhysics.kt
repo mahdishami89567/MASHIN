@@ -143,9 +143,9 @@ class VehiclePhysics(
         val btnSteer = (if (input.steerLeft) 1f else 0f) - (if (input.steerRight) 1f else 0f)
         val rawSteer = (btnSteer + input.wheelSteer).coerceIn(-1f, 1f)
         // Speed-sensitive steering lock so high-speed driving stays controlled
-        val maxSteerRad = 0.58f / (1f + speedKmh * speedKmh * 0.000095f).coerceAtMost(3.7f)
-        val targetSteer = rawSteer * (0.65f+0.35f*abs(rawSteer)) * maxSteerRad
-        val steerRate = if (abs(rawSteer) > 0.05f) 4.2f else 6.8f
+        val maxSteerRad = 0.695f / (1f + speedKmh * speedKmh * 0.000125f).coerceAtMost(6f)
+        val targetSteer = (rawSteer * settings.steeringSensitivity).coerceIn(-1f,1f) * maxSteerRad
+        val steerRate = if (abs(rawSteer) > 0.05f) (10.8f-speedKmh*.046f).coerceIn(5f,10.8f)*settings.steeringSensitivity else 13f
         steerVisualRad += (targetSteer - steerVisualRad) * (steerRate * dt).coerceAtMost(1f)
 
         // Effective tuned vehicle stats
@@ -305,7 +305,7 @@ class VehiclePhysics(
             (baseTurn + oversteer).coerceIn(-maxYaw, maxYaw)
         } else 0f
 
-        yawRate += (targetYawRate - yawRate) * (7.5f * dt).coerceAtMost(1f)
+        yawRate += (targetYawRate - yawRate) * ((if(speedKmh<45f)12f else 8f) * dt).coerceAtMost(1f)
         yawRad += yawRate * dt
 
         // Dampen lateral slip speed according to tire grip
