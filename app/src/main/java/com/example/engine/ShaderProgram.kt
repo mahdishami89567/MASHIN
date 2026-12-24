@@ -15,6 +15,7 @@ class LitShaderProgram {
     val uLightColor: Int
     val uAmbientColor: Int
     val uGroundBounceColor: Int
+    val uDent:Int
     val uEnv:Int
     val uBackdrop:Int
     val uCameraPos: Int
@@ -38,6 +39,7 @@ class LitShaderProgram {
 
     init {
         val vs = """
+            uniform float uDent;
             uniform mat4 uMvp;
             uniform mat4 uModel;
             attribute vec3 aPos;
@@ -49,12 +51,16 @@ class LitShaderProgram {
             varying vec2 vUv;
             varying vec3 vVertColor;
             void main() {
-                vec4 worldPos = uModel * vec4(aPos, 1.0);
+                vec3 local=aPos;
+                float crush=uDent*smoothstep(1.28,1.95,aPos.z)*(0.7+0.3*cos(aPos.x*9.0));
+                local.z-=0.28*crush;
+                local.y+=0.085*crush*sin(14.0*aPos.x);
+                vec4 worldPos = uModel * vec4(local, 1.0);
                 vWorldPos = worldPos.xyz;
                 vWorldNormal = normalize(mat3(uModel) * aNormal);
                 vUv = aUv;
                 vVertColor = aColor;
-                gl_Position = uMvp * vec4(aPos, 1.0);
+                gl_Position = uMvp * vec4(local, 1.0);
             }
         """.trimIndent()
 
@@ -198,6 +204,7 @@ class LitShaderProgram {
         uLightColor = GLES20.glGetUniformLocation(programId, "uLightColor")
         uAmbientColor = GLES20.glGetUniformLocation(programId, "uAmbientColor")
         uGroundBounceColor = GLES20.glGetUniformLocation(programId, "uGroundBounceColor")
+        uDent = GLES20.glGetUniformLocation(programId,"uDent")
         uEnv = GLES20.glGetUniformLocation(programId,"uEnv")
         uBackdrop = GLES20.glGetUniformLocation(programId,"uBackdrop")
         uCameraPos = GLES20.glGetUniformLocation(programId, "uCameraPos")

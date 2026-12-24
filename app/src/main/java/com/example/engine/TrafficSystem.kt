@@ -70,7 +70,7 @@ class TrafficSystem {
         val z = if (axisX) laneCoord else along
         val yaw = if (axisX) (if (dirSign > 0) Math.PI.toFloat() * 0.5f else -Math.PI.toFloat() * 0.5f)
         else (if (dirSign > 0) 0f else Math.PI.toFloat())
-        val col = palette[seedIndex % palette.size]
+        val col = if(seedIndex%9==0)0xEAF1ED else palette[seedIndex % palette.size]
         val isTaxi = col == 0xF9A825
         val targetSpd = rng.nextFloat() * 6f + 11f
         return TrafficCar(
@@ -103,7 +103,7 @@ class TrafficSystem {
             val dz = player.z - c.z
             val dist = sqrt(dx * dx + dz * dz)
 
-            var desiredSpeed = c.targetSpeed
+            var desiredSpeed = if(c.colorRgb==0xEAF1ED && pSpeed>25f && dist<90f) 29f else c.targetSpeed
             val fwdX = sin(c.yawRad)
             val fwdZ = cos(c.yawRad)
             val dotAhead = dx * fwdX + dz * fwdZ

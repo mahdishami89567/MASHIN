@@ -41,4 +41,31 @@ await sync(c,a,4)
 console.log('PASS rejoin')
 a.close()
 c.close()
+const response2=await fetch(url,{method:'POST'})
+const key=(await response2.json()).code
+async function extra(){
+ const w=new WebSocket(url.replace('https','wss')+'/'+key)
+ w.binaryType='arraybuffer'
+ const {slot}=await read(w)
+ w.slot=slot
+ return w
+}
+const u=await extra(),v=await extra()
+async function act(s,op,slot){
+ await new Promise(r=>setTimeout(r,400))
+ const reply=read(u)
+ s.send(JSON.stringify({op,slot}))
+ return (await reply).table
+}
+await act(u,'lobby')
+assert.equal((await act(v,'lobby')).length,2)
+await act(u,'offer')
+assert.equal((await act(v,'buy',u.slot)).find(x=>x[0]===v.slot)[3],50)
+assert.equal((await act(v,'team')).find(x=>x[0]===v.slot)[1],1)
+const packet=once(u,'message')
+v.send(new Uint8Array(3200))
+assert.equal((await packet)[0].data.byteLength,3200)
+assert.equal((await act(u,'drift'))[0][6],'drift')
+console.log("PASS market, team, voice transport and drift start")
+u.close();v.close()
 clearTimeout(timer)

@@ -45,12 +45,78 @@ export class Street extends DurableObject {
     }
     return new Response(null,{status:101,webSocket:client});
   }
+  lobby(){
+    const roster=this.ctx.getWebSockets().map(s=>s.deserializeAttachment()).filter(a=>a.v5);
+    const now=Date.now();
+    const table=roster.map(a=>[a.slot,a.team,a.score,a.cash,a.car,a.sale,a.mode,Math.max(0,Math.ceil((a.end-now)/1000)),a.driven]);
+    for(const s of this.ctx.getWebSockets())if(s.deserializeAttachment().v5)s.send(JSON.stringify({table}));
+  }
+  command(ws,a,p,now){
+    if(now-(a.action||0)<250)return;
+    a.action=now;
+    if(!a.v5){
+      if(p.op!=="lobby")return;
+      Object.assign(a,{v5:true,team:0,score:0,cash:100,car:[...cars][a.slot+2],sale:0,mode:"",end:0,driven:""});
+    }
+    const peers=this.ctx.getWebSockets().filter(s=>s.deserializeAttachment().v5);
+    if(p.op==="team" && now>=a.end)a.team=(a.team+1)%3;
+    if(p.op==="offer" && a.car && now>=a.end)a.sale=a.sale?0:50;
+    if(p.op==="drive" && a.car && now>=a.end)a.driven=a.driven?"":a.car;
+    if(p.op==="buy" && !a.reserve && a.cash>=50 && now>=a.end){
+      const s=peers.find(s=>s.deserializeAttachment().slot===p.slot);
+      const b=s?.deserializeAttachment();
+      if(b?.sale===50 && b.car && now>=b.end){
+        if(a.car)a.reserve=a.car;a.car=b.car;a.sale=0;a.driven="";a.cash-=50;b.car=b.reserve||"";b.reserve="";b.driven="";b.sale=0;b.cash+=50;
+        s.serializeAttachment(b);
+      }
+    }
+    if(["drag","drift"].includes(p.op) && peers.length>=2 && !peers.some(s=>s.deserializeAttachment().end>now)){
+      for(const s of peers){
+        const b=s===ws?a:s.deserializeAttachment();
+        Object.assign(b,{mode:p.op,start:now+4000,end:now+34000,score:0,updated:0,origin:null,sale:0});
+        s.serializeAttachment(b);
+      }
+    }
+    ws.serializeAttachment(a);
+    this.lobby();
+  }
+  score(a,p,now){
+    if(!a.mode || a.done===a.end)return false;
+    if(now<a.start){if(now-a.updated<900)return false;a.updated=now;return true}
+    if(now>=a.end){a.done=a.end;return true}
+    const [x,z,yaw]=p;
+    if(!a.origin)a.origin=[x,z,yaw];
+    const prev=a.frame?.p;
+    if(prev){
+      const dx=x-prev[0],dz=z-prev[1],dist=Math.hypot(dx,dz);
+      const dt=Math.min(0.4,(now-a.last)/1000);
+      if(dist>dt*100+1.5){a.done=a.end;a.score=0;return true}
+      if(a.mode==="drag"){
+        const [ox,oz,angle]=a.origin;
+        const f=(x-ox)*Math.sin(angle)+(z-oz)*Math.cos(angle);
+        const side=(x-ox)*Math.cos(angle)-(z-oz)*Math.sin(angle);
+        if(Math.abs(side)<8)a.score=Math.max(a.score,Math.round(f));
+      }else if(dist>dt*5 && Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))>dist*0.22){
+        a.score+=Math.round(dist*10);
+      }
+    }
+    if(now-a.updated<1000)return false;
+    a.updated=now;return true;
+  }
   webSocketMessage(ws,raw){
     const a=ws.deserializeAttachment(),now=Date.now();
     if(now-a.epoch>=1000){a.epoch=now;a.count=0}
-    if(++a.count>16 || typeof raw!=="string" || raw.length>220) return ws.close(1008,"limit");
+    if(raw instanceof ArrayBuffer){
+      if(!a.v5 || raw.byteLength!==3200 || ++a.count>24)return ws.close(1008,"voice");
+      if(now-(a.voiceAt||0)<100)return;
+      a.voiceAt=now;ws.serializeAttachment(a);
+      for(const peer of this.ctx.getWebSockets())if(peer!==ws && peer.deserializeAttachment().v5)peer.send(raw);
+      return;
+    }
+    if(++a.count>24 || typeof raw!=="string" || raw.length>220) return ws.close(1008,"limit");
     let p;
     try{p=JSON.parse(raw)}catch{return ws.close(1008,"json")}
+    if(typeof p?.op==="string")return this.command(ws,a,p,now);
     if(typeof p?.chat==="string"){
       const chat=p.chat.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,"").trim();
       if(!chat || chat.length>96 || now-(a.chatAt||0)<1000)return;
@@ -64,14 +130,16 @@ export class Street extends DurableObject {
     if(!Array.isArray(p)||p.length!==6)return ws.close(1008,"shape");
     const [x,z,yaw,speed,car,color]=p;
     if(![x,z,yaw,speed].every(Number.isFinite)||Math.abs(x)>565||Math.abs(z)>565||Math.abs(yaw)>6.29||Math.abs(speed)>160||!cars.has(car)||!Number.isInteger(color)||color<0||color>16777215)return ws.close(1008,"range");
+    const changed=a.v5 && this.score(a,p,now);
     a.last=now;a.frame={id:a.id,p};ws.serializeAttachment(a);
     this.broadcast(ws,a.frame);
+    if(changed)this.lobby();
   }
   broadcast(ws,data){
     const msg=JSON.stringify(data);
     for(const peer of this.ctx.getWebSockets())if(peer!==ws)try{peer.send(msg)}catch{peer.close(1011)}
   }
-  webSocketClose(ws){this.broadcast(ws,{left:ws.deserializeAttachment().id});ws.close(1000)}
+  webSocketClose(ws){this.broadcast(ws,{left:ws.deserializeAttachment().id});ws.close(1000);this.lobby()}
   webSocketError(ws){ws.close(1011)}
   async alarm(){
     const db=this.ctx.storage,now=Date.now(),until=await db.get("until");

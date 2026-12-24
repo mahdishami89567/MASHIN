@@ -8,6 +8,8 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 class EngineAudioPlayer {
+    @Volatile var boostBass=false
+    private var low=0f
     private var audioTrack: AudioTrack? = null
     private var thread: Thread? = null
     @Volatile private var running = false
@@ -114,6 +116,8 @@ class EngineAudioPlayer {
                         }
                     }
 
+                    low+=(sample-low)*0.061f
+                    if(boostBass) sample+=low*0.7f
                     chunk[i] = (sample.coerceIn(-0.95f, 0.95f) * 32767f).toInt().toShort()
                 }
                 crashPulse = cp

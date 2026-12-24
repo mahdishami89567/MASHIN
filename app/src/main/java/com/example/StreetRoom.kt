@@ -12,7 +12,13 @@ import java.util.concurrent.TimeUnit
 
 data class Peer(val x:Float,val z:Float,val yaw:Float,val speed:Float,val model:String,val color:Int,val time:Long)
 data class LinkState(val code:String="",val message:String="",val online:Boolean=false,val busy:Boolean=false,val count:Int=0)
+data class Driver(val slot:Int,val team:Int,val score:Int,val credit:Int,val car:String,val price:Int,val mode:String,val seconds:Int,val driven:String)
 class StreetRoom {
+    val radio=Radio()
+    val table=MutableStateFlow(emptyList<Driver>())
+    fun command(op:String,target:Int=-1){socket?.send(JSONObject().put("op",op).put("slot",target).toString())}
+    fun talk(){socket?.let{radio.transmit(it)}}
+
     private val http by lazy { OkHttpClient.Builder().pingInterval(10,TimeUnit.SECONDS).build() }
     private val main=Handler(Looper.getMainLooper())
     val state=MutableStateFlow(LinkState())
@@ -34,6 +40,7 @@ class StreetRoom {
         return sent
     }
     fun leave(){
+        radio.stop();table.value=emptyList()
         messages.value=emptyList()
         generation++
         pending?.cancel()
@@ -60,18 +67,28 @@ class StreetRoom {
             if(!c.matches(Regex("[A-F0-9]{10}"))){fail("",404);return}
             state.value=LinkState(c,"در حال اتصال…",busy=true)
             socket=http.newWebSocket(Request.Builder().url("wss://$host/rooms/$c").build(),object:WebSocketListener(){
+                override fun onMessage(ws:WebSocket,bytes:okio.ByteString){
+                    if(ws===socket && bytes.size==3200)radio.receive(bytes.toByteArray())
+                }
                 override fun onMessage(ws:WebSocket,text:String){
-                    if(text.length>512)return
+                    if(text.length>2048)return
                     val obj=runCatching{JSONObject(text)}.getOrNull()?:return
                     main.post {
                         if(gen!=generation)return@post
-                        if(obj.has("chat")){
+                        if(obj.has("table")){
+                            val rows=obj.optJSONArray("table")?:return@post
+                            table.value=(0 until minOf(8,rows.length())).mapNotNull{
+                                val a=rows.optJSONArray(it)?:return@mapNotNull null
+                                Driver(a.optInt(0),a.optInt(1),a.optInt(2),a.optInt(3),a.optString(4),a.optInt(5),a.optString(6),a.optInt(7),a.optString(8))
+                            }.sortedByDescending{it.score}
+                        }else if(obj.has("chat")){
                             val sender=obj.optInt("slot",-1)
                             val name=if(sender==slot)"من" else "راننده "+(sender+1)
                             messages.value=(messages.value+("$name  •  "+obj.optString("chat").take(96))).takeLast(30)
                         }else if(obj.has("hello")&&!state.value.online){
                             slot=obj.optInt("slot",0).coerceIn(0,7)
                             state.value=LinkState(c,"متصل",true,false,1)
+                            command("lobby")
                             ready()
                         }else if(obj.has("left"))peers=peers-obj.optString("left")
                         else runCatching {
@@ -102,7 +119,7 @@ class StreetRoom {
     fun send(x:Float,z:Float,yaw:Float,speed:Float,model:String,color:Int){
         val ws=socket?:return
         val now=SystemClock.elapsedRealtime()
-        if(!state.value.online||now-last<100||ws.queueSize()>2048)return
+        if(!state.value.online||now-last<100||ws.queueSize()>8192)return
         last=now
         ws.send(JSONArray().put(x.toDouble()).put(z.toDouble()).put(yaw.toDouble()%6.283185307).put(speed.toDouble()).put(model).put(color and 0xffffff).toString())
     }

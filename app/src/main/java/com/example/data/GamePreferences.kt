@@ -67,6 +67,9 @@ class GamePreferences(context: Context) {
                 graphicsQuality = safeEnum(j.optString("graphicsQuality"), GraphicsQuality.MEDIUM),
                 timeOfDay = safeEnum(j.optString("timeOfDay"), TimeOfDay.MORNING),
                 weather = safeEnum(j.optString("weather"), WeatherType.CLEAR),
+                leftLift = j.optDouble("leftLift",0.0).toFloat(),
+                rightLift = j.optDouble("rightLift",0.0).toFloat(),
+                inset = j.optDouble("inset",0.0).toFloat(),
                 engineVolume = j.optDouble("engineVolume", 0.7).toFloat(),
                 sfxVolume = j.optDouble("sfxVolume", 0.75).toFloat(),
                 fuelEnabled = j.optBoolean("fuelEnabled", false),
@@ -90,6 +93,9 @@ class GamePreferences(context: Context) {
             put("graphicsQuality", s.graphicsQuality.name)
             put("timeOfDay", s.timeOfDay.name)
             put("weather", s.weather.name)
+            put("leftLift", s.leftLift.toDouble())
+            put("rightLift", s.rightLift.toDouble())
+            put("inset", s.inset.toDouble())
             put("engineVolume", s.engineVolume.toDouble())
             put("sfxVolume", s.sfxVolume.toDouble())
             put("fuelEnabled", s.fuelEnabled)
@@ -118,6 +124,12 @@ class GamePreferences(context: Context) {
                 rimStyle = safeEnum(j.optString("rimStyle"), RimStyle.STEEL),
                 rimColorRgb = j.optInt("rimColorRgb", 0xCBD5E1),
                 caliperColorRgb = j.optInt("caliperColorRgb", 0xE53935),
+                frontBias = j.optDouble("frontBias",0.0).toFloat(),
+                rearBias = j.optDouble("rearBias",0.0).toFloat(),
+                cabinGlow = j.optBoolean("cabinGlow",false),
+                coolLamp = j.optBoolean("coolLamp",false),
+                bass = j.optBoolean("bass",false),
+                twin = j.optBoolean("twin",false),
                 frontRideHeight = j.optDouble("frontRideHeight", 0.0).toFloat(),
                 rearRideHeight = j.optDouble("rearRideHeight", 0.0).toFloat(),
                 camberDeg = j.optDouble("camberDeg", 0.0).toFloat(),
@@ -144,6 +156,12 @@ class GamePreferences(context: Context) {
             put("rimStyle", c.rimStyle.name)
             put("rimColorRgb", c.rimColorRgb)
             put("caliperColorRgb", c.caliperColorRgb)
+            put("frontBias", c.frontBias.toDouble())
+            put("rearBias", c.rearBias.toDouble())
+            put("cabinGlow", c.cabinGlow)
+            put("coolLamp", c.coolLamp)
+            put("bass", c.bass)
+            put("twin", c.twin)
             put("frontRideHeight", c.frontRideHeight.toDouble())
             put("rearRideHeight", c.rearRideHeight.toDouble())
             put("camberDeg", c.camberDeg.toDouble())

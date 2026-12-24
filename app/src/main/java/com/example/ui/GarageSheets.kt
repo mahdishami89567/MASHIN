@@ -331,18 +331,24 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
         }
 
         // Stance: Front/Rear ride height & Camber
-        Text("ارتفاع جلو: ${(cust.frontRideHeight * 100).toInt()} سانت", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
-        Slider(
-            value = cust.frontRideHeight,
-            onValueChange = { vm.updateCustomization(cust.copy(frontRideHeight = it)) },
-            valueRange = -0.08f..0.07f,
-        )
-        Text("ارتفاع عقب: ${(cust.rearRideHeight * 100).toInt()} سانت", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
-        Slider(
-            value = cust.rearRideHeight,
-            onValueChange = { vm.updateCustomization(cust.copy(rearRideHeight = it)) },
-            valueRange = -0.08f..0.07f,
-        )
+        Text("پنوماتیک چهار چرخ",color=AmberGauge)
+        for(front in listOf(true,false))for(left in listOf(true,false)){
+            val avg=if(front)cust.frontRideHeight else cust.rearRideHeight
+            val bias=if(front)cust.frontBias else cust.rearBias
+            val value=avg+if(left)bias else -bias
+            Text((if(front)"جلو " else "عقب ")+(if(left)"چپ " else "راست ")+(value*100).toInt()+" سانت",color=TextPrimary)
+            Slider(value=value.coerceIn(-0.08f,0.07f),valueRange=-0.08f..0.07f,onValueChange={v->
+                val other=2f*avg-value
+                val delta=(v-other)*(if(left)0.5f else -0.5f)
+                vm.updateCustomization(if(front)cust.copy(frontRideHeight=(v+other)/2,frontBias=delta)
+                    else cust.copy(rearRideHeight=(v+other)/2,rearBias=delta))
+            })
+        }
+        ToggleChip("ارتفاع کارخانه",false){vm.updateCustomization(cust.copy(frontRideHeight=0f,rearRideHeight=0f,frontBias=0f,rearBias=0f))}
+        ToggleChip("نور داخل کابین با رنگ نئون",cust.cabinGlow){vm.updateCustomization(cust.copy(cabinGlow=!cust.cabinGlow))}
+        ToggleChip("چراغ یخی",cust.coolLamp){vm.updateCustomization(cust.copy(coolLamp=!cust.coolLamp))}
+        ToggleChip("سر اگزوز دوتایی",cust.twin){vm.updateCustomization(cust.copy(twin=!cust.twin))}
+        ToggleChip("تقویت باس صدای خودرو",cust.bass){vm.updateCustomization(cust.copy(bass=!cust.bass))}
         Text("کمبر چرخ‌ها: ${cust.camberDeg.toInt()}°", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
         Slider(
             value = cust.camberDeg,

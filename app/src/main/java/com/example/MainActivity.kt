@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        vm.renderer.room.radio.stop()
         glSurfaceView?.onPause()
         vm.onHostPause()
     }

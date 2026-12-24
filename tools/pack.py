@@ -1,0 +1,50 @@
+"""Bake the game's articulated meshes as interleaved glTF 2.0 assets."""
+import sys,json,struct,pathlib,math
+out=pathlib.Path('app/src/main/assets/fleet')
+out.mkdir(exist_ok=True)
+files=list(pathlib.Path(sys.argv[1]).glob('*/wheel.txt'))
+assert len(files)>=17
+for file in files:
+    d=file.parent
+    wb,w,ww,r,c=map(float,file.read_text().split())
+    piv={p.stem:float(p.read_text()) for p in d.glob('*.txt') if p!=file}
+    views,acc,meshes,nodes,scene=[],[],[],[],[]
+    data=bytearray()
+    for path in sorted(d.glob('*.bin')):
+        name=path.stem
+        raw=bytearray(path.read_bytes())
+        if not raw:continue
+        assert len(raw)%132==0
+        i=len(views)
+        views.append(dict(buffer=0,byteOffset=len(data),byteLength=len(raw),byteStride=44,target=34962))
+        pts=[]
+        for k in range(0,len(raw),44):
+            x,y,z,a,b,e=struct.unpack_from('<6f',raw,k)
+            pts.append((x,y,z))
+            l=math.sqrt(a*a+b*b+e*e)
+            struct.pack_into('<3f',raw,k+12,*((a/l,b/l,e/l) if l else (0,1,0)))
+        data.extend(raw)
+        attrs={}
+        for key,off,n in [('POSITION',0,3),('NORMAL',12,3),('TEXCOORD_0',24,2),('COLOR_0',32,3)]:
+            attrs[key]=len(acc)
+            a=dict(bufferView=i,byteOffset=off,componentType=5126,count=len(pts),type='VEC'+str(n))
+            if not off:a.update(min=list(map(min,zip(*pts))),max=list(map(max,zip(*pts))))
+            acc.append(a)
+        meshes.append(dict(name=name,primitives=[dict(attributes=attrs)]))
+        locations=[[0,c,0]]
+        if name.startswith('rim') or name in ('caliperMesh','tireMesh'):
+            locations=[[s*(w/2-ww*.44),r,t*wb/2] for s in [-1,1] for t in [-1,1]] if name in ('rimFiveSpokeMesh','tireMesh','caliperMesh') else []
+        if name in ('neonQuad','shadowQuad','spoilerGtMesh','spoilerLipMesh'):locations=[]
+        for loc in locations:
+            for prefix in ('hood','trunk','steer','wiper','door'):
+                if name.startswith(prefix) or prefix=='door' and 'Door' in name:
+                    loc[:]=[piv.get(prefix+'Pivot'+axis,0) for axis in 'XYZ']
+                    loc[1]+=c
+                    if name.startswith('right'):loc[0]*=-1
+            scene.append(len(nodes))
+            nodes.append(dict(mesh=i,translation=loc))
+    doc=dict(asset=dict(version='2.0'),buffers=[dict(byteLength=len(data))],meshes=meshes,bufferViews=views,accessors=acc,nodes=nodes,scene=0,scenes=[dict(nodes=scene)],extras=piv)
+    j=json.dumps(doc,separators=(',',':'),allow_nan=False).encode()
+    j+=b' '*(-len(j)%4)
+    (out/(d.name+'.glb')).write_bytes(struct.pack('<4sIII4s',b'glTF',2,len(data)+len(j)+28,len(j),b'JSON')+j+struct.pack('<I4s',len(data),b'BIN\0')+data)
+print(len(files),'GLB models built')

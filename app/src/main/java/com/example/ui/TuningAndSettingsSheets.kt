@@ -183,6 +183,13 @@ fun TuningSheet(vm: GameEngineViewModel, spec: CarSpec, tuning: TuningLevels, ca
 @Composable
 fun SettingsSheet(vm: GameEngineViewModel, s: GameSettings) {
     GarageSideSheetFrame("تنظیمات و آب‌وهوا", onClose = { vm.openSheet(GarageSheet.NONE) }) {
+        Text("جای کنترل‌ها",color=AmberGauge)
+        Text("ارتفاع سمت چپ",color=TextPrimary)
+        Slider(value=s.leftLift,valueRange=0f..64f,onValueChange={v->vm.updateSettings{it.copy(leftLift=v)}})
+        Text("ارتفاع سمت راست",color=TextPrimary)
+        Slider(value=s.rightLift,valueRange=0f..64f,onValueChange={v->vm.updateSettings{it.copy(rightLift=v)}})
+        Text("فاصله از لبه",color=TextPrimary)
+        Slider(value=s.inset,valueRange=0f..32f,onValueChange={v->vm.updateSettings{it.copy(inset=v)}})
         Text("زمان روز", style = MaterialTheme.typography.labelLarge.copy(color = AmberGauge))
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TimeOfDay.entries.forEach { t ->

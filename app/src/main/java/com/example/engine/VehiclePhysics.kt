@@ -358,6 +358,8 @@ class VehiclePhysics(
         val targetTemp = 84f + (rpm / maxRpm) * 16f + (if (nosActive) 8f else 0f)
         engineTempC += (targetTemp - engineTempC) * (0.25f * dt).coerceAtMost(1f)
 
+        if(y>0.1f && abs(z)<88f && abs(x-350f)<10f)x=x.coerceIn(343.1f,356.9f)
+        y=Routes.elevation(x,z,y)
         // World boundary clamp
         val bound = worldHalfSize - 4f
         if (x > bound) { x = bound; resolveImpact(-1f, 0f, settings) }

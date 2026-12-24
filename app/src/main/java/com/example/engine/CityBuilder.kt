@@ -242,6 +242,7 @@ object CityBuilder {
                 markings.planeY(t.toFloat(),0.035f,axis+side,4.2f,0.155f,0.91f,0.90f,0.85f)
             }
         }
+        Routes.build(roads,props)
         // Outer boulevard, local streets and the north tunnel.
         for(axis in listOf(-500f,-350f,-220f,220f,350f,500f)){
             val width=if(kotlin.math.abs(axis)>300f)32f else 14f

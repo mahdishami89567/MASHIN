@@ -180,6 +180,12 @@ data class CarCustomization(
     val rimStyle: RimStyle = RimStyle.STEEL,
     val rimColorRgb: Int = 0xCBD5E1,
     val caliperColorRgb: Int = 0xE53935,
+    val frontBias: Float = 0f,
+    val rearBias: Float = 0f,
+    val cabinGlow: Boolean = false,
+    val coolLamp: Boolean = false,
+    val bass: Boolean = false,
+    val twin: Boolean = false,
     val frontRideHeight: Float = 0.0f, // -0.09 (lowered) .. +0.08 (lifted)
     val rearRideHeight: Float = 0.0f,
     val camberDeg: Float = 0f, // 0..10 negative camber
@@ -203,6 +209,9 @@ data class GameSettings(
     val graphicsQuality: GraphicsQuality = GraphicsQuality.MEDIUM,
     val timeOfDay: TimeOfDay = TimeOfDay.MORNING,
     val weather: WeatherType = WeatherType.CLEAR,
+    val leftLift: Float = 0f,
+    val rightLift: Float = 0f,
+    val inset: Float = 0f,
     val engineVolume: Float = 0.7f,
     val sfxVolume: Float = 0.75f,
     val fuelEnabled: Boolean = false,

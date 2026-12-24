@@ -35,6 +35,7 @@ class GameRenderer(
 
     private lateinit var litShader: LitShaderProgram
     private lateinit var unlitShader: UnlitShaderProgram
+    private val fleet=Fleet(assets)
     private lateinit var skyMesh:GpuMesh
     private lateinit var textures: ProceduralTextures
     private lateinit var city: CityScene
@@ -148,10 +149,10 @@ class GameRenderer(
 
         onLoadProgress(0.86f, "بارگذاری مدل‌های خودرو و ترافیک...")
         carModels.clear()
-        val initialModel = CarMeshBuilder.buildCar(activeCarSpec)
+        val initialModel = fleet.load(activeCarSpec)
         carModels[activeCarSpec.id] = initialModel
-        trafficSedanModel = CarMeshBuilder.buildCar(CarCatalog.byId("peugeot_405"))
-        trafficPickupModel = CarMeshBuilder.buildCar(CarCatalog.byId("nissan_blue"))
+        trafficSedanModel = fleet.load(CarCatalog.byId("peugeot_405"))
+        trafficPickupModel = fleet.load(CarCatalog.byId("nissan_blue"))
 
         traffic.ensureCount((activeSettings.graphicsQuality.maxTraffic * activeSettings.trafficDensity).toInt().coerceAtLeast(0))
         physics.spec = activeCarSpec
@@ -186,8 +187,9 @@ class GameRenderer(
         }
 
         // Lazy build selected car model on GL thread
-        val spec = activeCarSpec
-        val playerModel = carModels.getOrPut(spec.id) { CarMeshBuilder.buildCar(spec) }
+        val loan=room.table.value.firstOrNull{it.slot==room.slot}?.driven
+        val spec = if(!isGarageMode && !loan.isNullOrBlank()) CarCatalog.byId(loan) else activeCarSpec
+        val playerModel = carModels.getOrPut(spec.id) { fleet.load(spec) }
         physics.spec = spec
         physics.tuning = activeTuning
 
@@ -270,7 +272,7 @@ class GameRenderer(
         camY = 2.6f
         camZ = physics.z - cos(physics.yawRad) * 6.5f
         camLookX = physics.x
-        camLookY = -0.54f
+        camLookY = physics.y - 0.54f
         camLookZ = physics.z + 4.5f
         if(activeMode!=GameMode.FREE_DRIVE) showBanner(activeMode.titleFa)
     }
@@ -336,12 +338,16 @@ class GameRenderer(
             if (settings.graphicsQuality.particlesEnabled) {
                 val fwdX = sin(physics.yawRad); val fwdZ = cos(physics.yawRad)
                 val leftX = cos(physics.yawRad); val leftZ = -sin(physics.yawRad)
+                if(physics.speedMs>4f && settings.weather!=WeatherType.RAIN &&
+                    CityBuilder.axes.none{abs(physics.x-it)<16f || abs(physics.z-it)<16f} && abs(physics.z-Routes.passZ(physics.x))>7f){
+                    particles.emit(physics.x-fwdX*1.5f,physics.y+0.2f,physics.z-fwdZ*1.5f,0.4f,0.94f,-0.2f,0.82f,0.75f,0.63f,0.48f,0.45f)
+                }
                 if (physics.isDrifting || physics.isWheelSpinning) {
                     val rwX = physics.x - fwdX * (model.spec.wheelBase * 0.5f)
                     val rwZ = physics.z - fwdZ * (model.spec.wheelBase * 0.5f)
                     val hw = model.spec.width * 0.46f
-                    particles.emit(rwX + leftX * hw, 0.18f, rwZ + leftZ * hw, -fwdX * 0.5f, 0.7f, -fwdZ * 0.5f, 0.55f, 0.85f, 0.86f, 0.88f, 0.36f)
-                    particles.emit(rwX - leftX * hw, 0.18f, rwZ - leftZ * hw, -fwdX * 0.5f, 0.7f, -fwdZ * 0.5f, 0.55f, 0.85f, 0.86f, 0.88f, 0.36f)
+                    particles.emit(rwX + leftX * hw, physics.y+0.18f, rwZ + leftZ * hw, -fwdX * 0.5f, 0.7f, -fwdZ * 0.5f, 0.55f, 0.85f, 0.86f, 0.88f, 0.36f)
+                    particles.emit(rwX - leftX * hw, physics.y+0.18f, rwZ - leftZ * hw, -fwdX * 0.5f, 0.7f, -fwdZ * 0.5f, 0.55f, 0.85f, 0.86f, 0.88f, 0.36f)
                 }
                 if (physics.nosActive) {
                     val exX = physics.x + fwdX * model.exhaustZ + leftX * model.exhaustX
@@ -366,6 +372,7 @@ class GameRenderer(
             particles.step(dt)
         }
 
+        audioPlayer.boostBass=cust.bass
         // Update synthesized engine audio
         audioPlayer.update(
             driving = !isPaused && !modeFinished,
@@ -400,7 +407,7 @@ class GameRenderer(
             env = env,
             camX = camX, camY = camY, camZ = camZ,
             hlX = physics.x + fwdX * (model.spec.length * 0.45f),
-            hlY = 0.75f,
+            hlY = physics.y + 0.75f,
             hlZ = physics.z + fwdZ * (model.spec.length * 0.45f),
             hDirX = fwdX,
             hDirY = if (highBeamOn) -0.02f else -0.10f,
@@ -467,10 +474,30 @@ class GameRenderer(
         room.send(physics.x,physics.z,physics.yawRad,physics.forwardSpeedMs,model.spec.id,cust.bodyColorRgb)
         for(peer in room.peers.values){
             val age=(android.os.SystemClock.elapsedRealtime()-peer.time).coerceIn(0L,160L)*0.001f
-            val remote=carModels.getOrPut(peer.model){CarMeshBuilder.buildCar(CarCatalog.byId(peer.model))}
+            val remote=carModels.getOrPut(peer.model){fleet.load(CarCatalog.byId(peer.model))}
             val vehicle=TrafficCar(peer.x+sin(peer.yaw)*peer.speed*age,peer.z+cos(peer.yaw)*peer.speed*age,
                 peer.yaw,peer.speed,0f,peer.color,remote.spec.length,remote.spec.width,false,false,1f,0f)
             drawSimpleTrafficCar(remote,vehicle,effectiveHeadlights)
+        }
+        // Pedestrians walk along the two sidewalks, outside the driving lanes.
+        if(settings.graphicsQuality.shadowsEnabled)for(i in 0 until 12){
+            val x=if(i%2==0)13.8f else -13.8f
+            val z=(i*21f+animTimeSec*1.25f)%134f-82f
+            if(abs(z-physics.z)>74f || abs(x-physics.x)>68f)continue
+            fun part(dx:Float,y:Float,dz:Float,w:Float,h:Float,d:Float,r:Float,g:Float,b:Float,angle:Float=0f){
+                Matrix.setIdentityM(modelMatrix,0)
+                Matrix.translateM(modelMatrix,0,x+dx,y,z+dz)
+                Matrix.rotateM(modelMatrix,0,angle,1f,0f,0f)
+                Matrix.scaleM(modelMatrix,0,w/0.44f,h/0.45f,d/0.44f)
+                drawLitMesh(signal,modelMatrix,r,g,b,false,0,0f,4f,0f,0f,0f,0f,1f)
+            }
+            part(0f,1.32f,0f,0.39f,0.63f,0.24f,0.15f+i%4*0.16f,0.25f,0.32f)
+            part(0f,1.78f,0f,0.21f,0.26f,0.22f,0.6f,0.41f,0.32f)
+            for(side in listOf(-1f,1f)){
+                val swing=sin(6f*animTimeSec+i)*side
+                part(side*0.105f,0.61f,swing*0.13f,0.145f,0.84f,0.14f,0.09f,0.12f,0.17f,-18f*swing)
+                part(side*0.24f,1.26f,-swing*0.11f,0.1f,0.61f,0.12f,0.17f,0.19f,0.22f,19f*swing)
+            }
         }
         // Draw AI Traffic cars
         for (tc in traffic.cars) {
@@ -656,26 +683,26 @@ class GameRenderer(
                 val dist = 6.12f
                 val tx = physics.x - fwdX * dist * lookSign + shakeX
                 val tz = physics.z - fwdZ * dist * lookSign
-                val ty = 2.38f + shakeY
+                val ty = physics.y + 2.38f + shakeY
                 val smooth = (7.8f * rawDt).coerceAtMost(1f)
                 camX += (tx - camX) * smooth
                 camY += (ty - camY) * smooth
                 camZ += (tz - camZ) * smooth
                 camLookX = physics.x + fwdX * 4.5f * lookSign
-                camLookY = -0.54f
+                camLookY = physics.y - 0.54f
                 camLookZ = physics.z + fwdZ * 4.5f * lookSign
             }
             CameraMode.CHASE_FAR -> {
                 val dist = 9.4f
                 val tx = physics.x - fwdX * dist * lookSign + shakeX
                 val tz = physics.z - fwdZ * dist * lookSign
-                val ty = 3.9f + shakeY
+                val ty = physics.y + 3.9f + shakeY
                 val smooth = (6.2f * rawDt).coerceAtMost(1f)
                 camX += (tx - camX) * smooth
                 camY += (ty - camY) * smooth
                 camZ += (tz - camZ) * smooth
                 camLookX = physics.x + fwdX * 5.0f * lookSign
-                camLookY = 1.3f
+                camLookY = physics.y + 1.3f
                 camLookZ = physics.z + fwdZ * 5.0f * lookSign
             }
             CameraMode.COCKPIT -> {
@@ -706,16 +733,16 @@ class GameRenderer(
                 camY = physics.y + 0.56f + shakeY * 0.15f
                 camZ = physics.z + fwdZ * zOff
                 camLookX = camX + fwdX * 18f * lookSign
-                camLookY = 0.62f
+                camLookY = physics.y + 0.62f
                 camLookZ = camZ + fwdZ * 18f * lookSign
             }
             CameraMode.CINEMATIC -> {
                 val orbit = physics.yawRad + 0.92f + sin(animTimeSec * 0.47f)*0.52f
                 camX = physics.x + sin(orbit) * 5.6f
-                camY = 1.32f + sin(animTimeSec * 0.8f) * 0.29f
+                camY = physics.y + 1.32f + sin(animTimeSec * 0.8f) * 0.29f
                 camZ = physics.z + cos(orbit) * 5.6f
                 camLookX = physics.x
-                camLookY = 1.0f
+                camLookY = physics.y + 1.0f
                 camLookZ = physics.z
             }
         }
@@ -774,6 +801,10 @@ class GameRenderer(
         Matrix.rotateM(subMatrix, 0, pitchDeg - rakeDeg, 1f, 0f, 0f)
         Matrix.rotateM(subMatrix, 0, rollDeg, 0f, 0f, 1f)
 
+        val lean=(cust.frontBias+cust.rearBias)*32f
+        Matrix.rotateM(subMatrix,0,lean,0f,0f,1f)
+        val dent=if(isGarage || !activeSettings.damageEnabled)0f else 1f-physics.health
+        GLES20.glUniform1f(litShader.uDent,dent)
         // Main painted body
         drawLitMesh(model.bodyMesh, subMatrix, bodyCol[0], bodyCol[1], bodyCol[2], true, 0, f.specular, f.shininess, f.metallic, 0f, 0f, 0f, 1f)
         // Separate roof (dual-tone)
@@ -781,10 +812,18 @@ class GameRenderer(
         // Dark trim, bumpers, grilles, pillars, exhaust
         drawLitMesh(model.trimMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.25f, 14f, 0.2f, 0f, 0f, 0f, 1f)
 
+        GLES20.glUniform1f(litShader.uDent,0f)
+        if(cust.twin){
+            System.arraycopy(subMatrix,0,wheelMatrix,0,16)
+            Matrix.translateM(wheelMatrix,0,model.exhaustX+0.107f,model.exhaustY,model.exhaustZ)
+            Matrix.scaleM(wheelMatrix,0,0.19f,0.19f,0.54f)
+            drawLitMesh(signal,wheelMatrix,0.47f,0.5f,0.52f,false,0,0.95f,70f,0.7f,0f,0f,0f,1f)
+        }
         // Hinged Hood
         val hoodM = FloatArray(16)
         System.arraycopy(subMatrix, 0, hoodM, 0, 16)
-        Matrix.translateM(hoodM, 0, 0f, model.hoodPivotY, model.hoodPivotZ)
+        Matrix.translateM(hoodM, 0, 0f, model.hoodPivotY+dent*0.055f, model.hoodPivotZ)
+        Matrix.scaleM(hoodM,0,1f,1f,1f-dent*0.145f)
         Matrix.rotateM(hoodM, 0, -hoodAngle, 1f, 0f, 0f)
         drawLitMesh(model.hoodMesh, hoodM, bodyCol[0], bodyCol[1], bodyCol[2], true, 0, f.specular, f.shininess, f.metallic, 0f, 0f, 0f, 1f)
 
@@ -816,7 +855,7 @@ class GameRenderer(
         }
 
         // Interior Cockpit + Rotating Steering Wheel
-        drawLitMesh(model.interiorMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.12f, 8f, 0f, 0.065f, 0.067f, 0.068f, 1f)
+        drawLitMesh(model.interiorMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.12f, 8f, 0f, 0.065f+neonCol[0]*(if(cust.cabinGlow)0.18f else 0f),0.067f+neonCol[1]*(if(cust.cabinGlow)0.18f else 0f),0.068f+neonCol[2]*(if(cust.cabinGlow)0.18f else 0f),1f)
         val swM = FloatArray(16)
         System.arraycopy(subMatrix, 0, swM, 0, 16)
         Matrix.translateM(swM, 0, model.steerPivotX, model.steerPivotY, model.steerPivotZ)
@@ -841,8 +880,9 @@ class GameRenderer(
         drawLitMesh(model.wiperMesh, wpM, 1f, 1f, 1f, true, 0, 0.3f, 12f, 0f, 0f, 0f, 0f, 1f)
 
         // Lights (emissive control!)
+        GLES20.glUniform1f(litShader.uDent,dent)
         val hlGlow = if(isGarage)0.0f else if (lightsOn) (if (highBeam) 1.55f else 1.15f) else 0.08f
-        drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.98f, 0.90f, true, 0, 0.9f, 64f, 0.2f, hlGlow, hlGlow * 0.95f, hlGlow * 0.80f, 1f)
+        drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.98f, 0.90f, true, 0, 0.9f, 64f, 0.2f, hlGlow*(if(cust.coolLamp)0.47f else 1f),hlGlow*0.95f,hlGlow*(if(cust.coolLamp)1.5f else 0.80f), 1f)
         val tailGlow = if (lightsOn) 0.55f else 0.05f
         drawLitMesh(model.taillightsMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.5f, 32f, 0f, tailGlow, 0.03f, 0.03f, 1f)
         val brkGlow = if (braking) 1.35f else 0f
@@ -858,6 +898,7 @@ class GameRenderer(
         drawLitMesh(model.plateFrontMesh, subMatrix, 1f, 1f, 1f, false, textures.plateTex, 0.2f, 12f, 0f, 0.06f, 0.06f, 0.06f, 1f)
         drawLitMesh(model.plateRearMesh, subMatrix, 1f, 1f, 1f, false, textures.plateTex, 0.2f, 12f, 0f, 0.06f, 0.06f, 0.06f, 1f)
 
+        GLES20.glUniform1f(litShader.uDent,0f)
         // 4 Independent Rotating Wheels (with steering pivot on front + camber!)
         val halfTrack = spec.width * 0.5f - spec.wheelWidth * 0.44f
         val halfWb = spec.wheelBase * 0.5f
@@ -873,7 +914,8 @@ class GameRenderer(
         )
         for ((wx, wz, isFront) in wheelPositions) {
             System.arraycopy(modelMatrix, 0, wheelMatrix, 0, 16)
-            Matrix.translateM(wheelMatrix, 0, wx, wheelY, wz)
+            val twist=(cust.frontBias-cust.rearBias)*(if(isFront)1f else -1f)*(if(wx>0f)1f else -1f)
+            Matrix.translateM(wheelMatrix,0,wx,wheelY+twist.coerceAtLeast(0f),wz)
             if (isFront) Matrix.rotateM(wheelMatrix, 0, steerDeg, 0f, 1f, 0f)
             // Negative camber tilts top of wheel inward toward car center
             val camberAngle = if (wx > 0f) -cust.camberDeg else cust.camberDeg
@@ -897,7 +939,7 @@ class GameRenderer(
     private fun drawSimpleTrafficCar(model: CarModel, tc: TrafficCar, headlightsOn: Boolean) {
         val c = rgbToFloats(tc.colorRgb)
         Matrix.setIdentityM(modelMatrix, 0)
-        Matrix.translateM(modelMatrix, 0, tc.x, 0f, tc.z)
+        Matrix.translateM(modelMatrix, 0, tc.x, Routes.elevation(tc.x,tc.z,if(!tc.axisX)1f else 0f), tc.z)
         Matrix.rotateM(modelMatrix, 0, Math.toDegrees(tc.yawRad.toDouble()).toFloat(), 0f, 1f, 0f)
 
         if (activeSettings.graphicsQuality.shadowsEnabled) {
@@ -916,6 +958,15 @@ class GameRenderer(
         val tl = if (headlightsOn || tc.speed < 2f) 0.75f else 0.08f
         drawLitMesh(model.taillightsMesh, subMatrix, 1f, 0.08f, 0.08f, false, 0, 0.4f, 16f, 0f, tl, 0.02f, 0.02f, 1f)
 
+        if(tc.colorRgb==0xEAF1ED){
+            for(side in listOf(-1f,1f)){
+                System.arraycopy(modelMatrix,0,wheelMatrix,0,16)
+                Matrix.translateM(wheelMatrix,0,side*0.208f,model.spec.height+0.063f,0f)
+                Matrix.scaleM(wheelMatrix,0,0.91f,0.25f,0.44f)
+                val flash=if(sin(animTimeSec*16f)*side>0f)1f else 0.12f
+                drawLitMesh(signal,wheelMatrix,0.07f,0.07f,0.09f,false,0,0.6f,24f,0f,if(side>0)flash else 0f,0f,if(side<0)flash else 0f,1f)
+            }
+        }
         val ht = model.spec.width * 0.46f
         val hw = model.spec.wheelBase * 0.5f
         for ((wx, wz) in listOf(Pair(ht, hw), Pair(-ht, hw), Pair(ht, -hw), Pair(-ht, -hw))) {

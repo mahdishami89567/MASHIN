@@ -256,16 +256,43 @@ object CarMeshBuilder {
         leftDoor.box(0.012f, 0f, -doorLen * 0.5f, 0.025f, beltY * 0.67f, doorLen, 1f, 1f, 1f)
         leftDoor.box(0.045f, beltY * 0.25f, -doorLen * 0.72f, 0.03f, 0.04f, 0.16f, 0.15f, 0.16f, 0.18f) // handle
         // Left side mirror
-        leftDoor.box(0.11f, beltY * 0.48f, -0.16f, 0.16f, 0.085f, 0.12f, 0.12f, 0.13f, 0.15f)
+
         // Right door (-X)
         rightDoor.box(-0.012f, 0f, -doorLen * 0.5f, 0.025f, beltY * 0.67f, doorLen, 1f, 1f, 1f)
         rightDoor.box(-0.045f, beltY * 0.25f, -doorLen * 0.72f, 0.03f, 0.04f, 0.16f, 0.15f, 0.16f, 0.18f)
-        rightDoor.box(-0.11f, beltY * 0.48f, -0.16f, 0.16f, 0.085f, 0.12f, 0.12f, 0.13f, 0.15f)
+        for(side in listOf(-1f,1f)){
+            val door=if(side>0f)leftDoor else rightDoor
+            val my=beltY*0.56f
+            door.box(side*0.045f,my-0.035f,-0.16f,0.125f,0.034f,0.068f,0.11f,0.12f,0.13f)
+            for(i in 0 until 24){
+                val a=i*PI.toFloat()/12;val b=(i+1)*PI.toFloat()/12
+                val x=side*0.138f
+                val w=if(classic)0.087f else 0.104f
+                val h=if(hatch)0.049f else 0.055f
+                door.quadDoubleSided(x+cos(a)*w,my+sin(a)*h,-0.206f,x+cos(b)*w,my+sin(b)*h,-0.206f,
+                    x+cos(b)*w*0.9f,my+sin(b)*h*0.9f,-0.127f,x+cos(a)*w*0.9f,my+sin(a)*h*0.9f,-0.127f)
+                door.tri(x,my,-0.208f,x+cos(b)*w,my+sin(b)*h,-0.208f,x+cos(a)*w,my+sin(a)*h,-0.208f,0.42f,0.49f,0.55f)
+                door.tri(x,my,-0.086f,x+cos(a)*w*0.9f,my+sin(a)*h*0.9f,-0.127f,x+cos(b)*w*0.9f,my+sin(b)*h*0.9f,-0.127f)
+            }
+        }
 
         // Cross sections follow belt, window seals, roof rail, crown and the opposite rail.
         // The same edges are shared by the windscreen and side panels.
         val hatch=spec.bodyStyle==CarBodyStyle.HATCHBACK
-        val railWidth=if(classic)0.798f else if(hatch)0.719f else 0.746f
+        val railWidth=when(spec.id){
+            "samand"->0.764f
+            "peugeot_405"->0.786f
+            "peugeot_pars"->0.773f
+            "pride_131"->0.804f
+            "pride_111"->0.783f
+            "tiba"->0.728f
+            "shahin"->0.718f
+            "quick"->0.748f
+            "tara_v4"->0.757f
+            "dena_plus_turbo"->0.77f
+            "peugeot_207"->0.734f
+            else->if(classic)0.798f else if(hatch)0.719f else 0.746f
+        }
         val frontSlope=windBottomZ-windTopZ
         val backSlope=roofBackZ-rearGlassBottomZ
         val rise=roofY-beltY-0.036f
@@ -358,7 +385,17 @@ object CarMeshBuilder {
         // Instrument cluster hood & glowing dial strip on driver (+X) side
         interior.box(hw * 0.42f, beltY * 1.02f, dashZ + 0.06f, 0.34f, 0.11f, 0.16f, 0.08f, 0.09f, 0.11f)
         interior.box(hw * 0.42f, beltY * 1.00f, dashZ - 0.01f, 0.28f, 0.06f, 0.02f, 0.95f, 0.35f, 0.25f)
-        val accent=if(classic) 0.36f else if(modern) 0.26f else 0.14f
+        val accent=when(spec.id){
+            "samand","peugeot_pars","peykan_classic"->0.47f
+            "dena_plus_turbo","tara_v4","shahin"->0.35f
+            "peugeot_206","peugeot_207"->0.55f
+            else->0.17f
+        }
+        val vents=when(spec.id){"peugeot_206","peugeot_207","quick"->2;"nissan_blue","pride_131"->1;else->3}
+        for(i in 0 until vents){
+            val x=(i-(vents-1)*0.5f)*0.084f
+            interior.box(x,beltY*1.03f,dashZ-0.194f,0.007f,0.081f,0.018f,accent,accent,accent)
+        }
         interior.box(0f,beltY*0.94f,dashZ-0.179f,W*0.79f,0.034f,0.018f,accent,if(classic)0.16f else accent,if(classic)0.07f else accent)
         for(i in -3..3)interior.box(0f,beltY*1.025f+i*0.009f,dashZ-0.186f,0.24f,0.004f,0.014f,0.28f,0.31f,0.34f)
         if(modern){
@@ -445,7 +482,12 @@ object CarMeshBuilder {
             }
         }
         // 8) Lights (Headlights, Taillights, Brake Lights, Reverse Lights, Turn Signals)
-        val lightY = beltY * 0.724f
+        val lightY = beltY * when(spec.id){
+            "samand"->0.672f
+            "peugeot_405","peugeot_pars"->0.7f
+            "tara_v4","shahin"->0.75f
+            else->0.724f
+        }
         // Distinct tapered lenses and inset reflectors for each family.
         val lampHeight = when (spec.id) {
             "peykan_classic", "nissan_blue" -> 0.19f

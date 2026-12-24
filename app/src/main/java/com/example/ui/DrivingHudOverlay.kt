@@ -400,7 +400,7 @@ fun DrivingHudOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom,
             ) {
-                if (settings.flipControls) pedalsBlock() else steerBlock()
+                Box(Modifier.padding(start=settings.inset.dp,bottom=settings.leftLift.dp)){if (settings.flipControls) pedalsBlock() else steerBlock()}
                 if(utilityExpanded || activeMode!=GameMode.FREE_DRIVE) {
                     SpeedometerCluster(telemetry = telemetry, fuelEnabled = settings.fuelEnabled)
                 } else {
@@ -414,7 +414,7 @@ fun DrivingHudOverlay(
                         }
                     }
                 }
-                if (settings.flipControls) steerBlock() else pedalsBlock()
+                Box(Modifier.padding(end=settings.inset.dp,bottom=settings.rightLift.dp)){if (settings.flipControls) steerBlock() else pedalsBlock()}
             }
         }
 
@@ -649,6 +649,12 @@ private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding
             drawCircle(EmeraldOk,32f*scale,Offset(cx-285f*scale,cy-285f*scale))
             drawCircle(CyanNos,4f,Offset(cx-56f*scale,cy+56f*scale))
 
+            for(i in -500 until 500 step 8){
+                val x=i.toFloat()
+                drawLine(AmberGauge,Offset(cx-x*scale,cy-com.example.engine.Routes.passZ(x)*scale),
+                    Offset(cx-(x+8f)*scale,cy-com.example.engine.Routes.passZ(x+8f)*scale),12f*scale)
+            }
+            drawLine(CyanNos,Offset(cx-350f*scale,cy-88f*scale),Offset(cx-350f*scale,cy+88f*scale),9f*scale)
             // Buildings
             for (b in buildings) {
                 val left = cx - b.maxX * scale

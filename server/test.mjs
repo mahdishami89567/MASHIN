@@ -18,6 +18,28 @@ assert.deepEqual(JSON.parse((await incoming)[0]),{chat:"سلام",slot:0});
 incoming=once(b,'message');a.send(JSON.stringify({chat:"spam"}));a.send(JSON.stringify(p));
 assert.deepEqual(JSON.parse((await incoming)[0]).p,p);
 console.log("PASS chat and rate control")
+//EXTRA
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+async function command(w,op,slot){
+  await wait(320)
+  const got=once(a,"message")
+  w.send(JSON.stringify({op,slot}))
+  return JSON.parse((await got)[0]).table
+}
+await command(a,"lobby")
+const list=await command(b,"lobby")
+const buyer=list.find(x=>x[0]===1)
+assert.equal(list.length,2)
+await command(a,"offer")
+const deal=await command(b,"buy",0)
+assert.equal(deal.find(x=>x[0]===1)[3],50)
+assert.equal(deal.find(x=>x[0]===0)[3],150)
+assert.equal((await command(b,"team")).find(x=>x[0]===1)[1],1)
+assert.equal((await command(a,"drag"))[0][6],"drag")
+const binary=once(b,"message")
+a.send(new Uint8Array(3200))
+assert.equal((await binary)[0].length,3200)
+console.log("PASS room economy, team, challenge, binary relay")
 for(let i=2;i<8;i++)await connect();
 await assert.rejects(connect(),/409/);
 let closed=once(a,'close');a.send('[]');assert.equal((await closed)[0],1008);
