@@ -27,6 +27,22 @@ for file in files:
         pts=[]
         for k in range(0,len(raw),44):
             x,y,z,a,b,e=struct.unpack_from('<6f',raw,k)
+            # Match the replacement bumpers and keep the cabin inside the narrow rally shell.
+            if shell.exists():
+                sedan=d.name=='peugeot_405'
+                if name=='plateFrontMesh':
+                    y+=.16 if sedan else .017
+                    z=2.178 if sedan else 2.052
+                if name=='plateRearMesh':
+                    z=-2.301 if sedan else -1.847
+                if not sedan:
+                    if name=='interiorMesh' and abs(x)>.56:
+                        x=math.copysign(.56+(abs(x)-.56)*.46,x)
+                    # Lens surfaces in the original atlas share the trim material.
+                    if name=='headlightsMesh' or (name=='trimMesh' and z>1.51 and .41<y<.65 and .24<abs(x)<.68):
+                        shine=.66+.28*min(1.,max(0.,(y-.44)/.16))
+                        struct.pack_into('<3f',raw,k+32,shine*.94,shine*.97,shine)
+                struct.pack_into('<3f',raw,k,x,y,z)
             pts.append((x,y,z))
             l=math.sqrt(a*a+b*b+e*e)
             struct.pack_into('<3f',raw,k+12,*((a/l,b/l,e/l) if l else (0,1,0)))
