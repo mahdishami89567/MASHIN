@@ -1,0 +1,31 @@
+name: Verify and distribute Makoos 7.3
+on:
+  push:
+    branches: [main]
+    paths: ['releases/7.3.patch']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51613173415
+          github-token: ${{ github.token }}
+          name: Makoos-unsigned
+      - name: Apply public release signature and check exact bytes
+        run: |
+          mv app-release-unsigned.apk Makoos.apk
+          git apply -p2 releases/7.3.patch
+          mv Makoos.apk Makoos-7.3.apk
+          sha256sum -c releases/SHA256SUMS
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs Makoos-7.3.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Makoos-7.3-signed
+          path: Makoos-7.3.apk
+          if-no-files-found: error
