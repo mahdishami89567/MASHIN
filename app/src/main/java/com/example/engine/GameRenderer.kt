@@ -462,8 +462,8 @@ class GameRenderer(
             Matrix.rotateM(modelMatrix, 0, sp.yawDeg, 0f, 1f, 0f)
             Matrix.scaleM(modelMatrix, 0, sp.w, sp.h, 1f)
             val tex = if (sp.isRoadSign) textures.roadSignTex[sp.texIndex] else textures.shopSigns[sp.texIndex % textures.shopSigns.size]
-            val sigGlow = if (settings.timeOfDay == TimeOfDay.NIGHT) 0.40f else 0.05f
-            drawLitMesh(city.signQuadMesh, modelMatrix, 1f, 1f, 1f, false, tex, 0.08f, 6f, 0f, sigGlow, sigGlow, sigGlow, 1f)
+            val sigGlow = if (settings.timeOfDay == TimeOfDay.NIGHT) 0.72f else 0.46f
+            drawLitMesh(city.signQuadMesh, modelMatrix, 1f, 1f, 1f, false, tex, 0.08f, -1f, 0f, sigGlow, sigGlow, sigGlow, 1f)
         }
 
         // Active Time-Trial Checkpoint Arch

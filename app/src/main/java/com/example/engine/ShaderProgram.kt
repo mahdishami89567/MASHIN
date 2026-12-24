@@ -182,7 +182,7 @@ class LitShaderProgram {
                     }
                 }
 
-                vec3 col = ambient + diffuse + specular + envTerm + headlightTerm + uEmissive;
+                vec3 col = ambient + diffuse + specular + envTerm + headlightTerm + (uShininess < 0.0 ? baseColor * uEmissive : uEmissive);
 
                 // Atmospheric distance fog
                 float camDist = length(uCameraPos - vWorldPos);

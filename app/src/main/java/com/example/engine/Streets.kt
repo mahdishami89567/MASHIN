@@ -20,10 +20,11 @@ object Streets {
         Guide("بلوار آزادی","Azadi Blvd."),
         Guide("پل غرب","West Bridge"),
         Guide("پل غرب","West Bridge"),
-        Guide("بوستان لاله","Laleh Park",1),
+        Guide("پارک شهر","City Park",1),
         Guide("پمپ بنزین","Fuel Station",-1),
         Guide("جاده کوهستان","Mountain Road"),
-        Guide("پمپ بنزین","Fuel Station",1)
+        Guide("پمپ بنزین","Fuel Station",1),
+        Guide("پارک شهر","City Park")
     )
     fun furnish(lines:MeshBuilder,props:MeshBuilder,signs:MutableList<SignPlacement>){
         fun gantry(z:Float,forward:Int,back:Int){
@@ -37,6 +38,17 @@ object Streets {
                 val x=-5.15f*s
                 props.box(x,7f,z,10.15f,2.82f,.34f,.27f,.32f,.34f)
                 signs.add(SignPlacement(x,7f,z-.19f*s,if(s>0)180f else 0f,10f,2.7f,if(s>0)forward else back,true))
+                val second=when{
+                    z == -40f && s>0 -> 5
+                    z == -40f -> 2
+                    z == 74f && s<0 -> 8
+                    s>0 && z<200f -> 7
+                    s<0 && z>100f -> 0
+                    else -> if(s>0)forward else back
+                }
+                if(second!=(if(s>0)forward else back)){
+                    signs.add(SignPlacement(-x,7f,z-.19f*s,if(s>0)180f else 0f,10f,2.7f,second,true))
+                }
             }
         }
         gantry(-40f,0,8)

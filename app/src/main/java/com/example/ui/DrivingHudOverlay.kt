@@ -114,6 +114,7 @@ fun DrivingHudOverlay(
     modeResult: ModeResultState?,
     minimapBuildings: List<MinimapBuilding>,
 ) {
+    var overview by remember { mutableStateOf(false) }
     var utilityExpanded by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -155,7 +156,7 @@ fun DrivingHudOverlay(
             ) {
                 // Minimap + FPS
                 Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    CityMinimap(telemetry = telemetry, buildings = minimapBuildings)
+                    CityMinimap(telemetry, minimapBuildings){ overview=true }
                 }
 
                 // Center Mode Telemetry / Status Banner
@@ -522,6 +523,15 @@ fun DrivingHudOverlay(
                 }
             }
         }
+        if(overview && !isPaused && modeResult==null){
+            androidx.activity.compose.BackHandler { overview=false }
+            Box(Modifier.fillMaxSize().background(Color(0xFF101922)).clickable{overview=false},
+                contentAlignment=Alignment.Center){
+                Box(Modifier.fillMaxHeight().aspectRatio(1f)){StreetMap(telemetry,minimapBuildings,true)}
+                Text("بستن  ×",color=Color.White,modifier=Modifier.align(Alignment.TopEnd).padding(18.dp))
+                Text("نقشه شهر",color=Color.White,modifier=Modifier.align(Alignment.TopStart).padding(18.dp))
+            }
+        }
     }
 }
 
@@ -627,22 +637,12 @@ private fun MiniBar(label: String, value: Float, color: Color) {
 }
 
 @Composable
-private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding>) {
-    var overview by remember{mutableStateOf(false)}
+private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding>,openMap:()->Unit) {
     Surface(shape=CircleShape,color=Color(0xDB14212C),border=BorderStroke(1.dp,GlassBorder),
-        modifier=Modifier.size(104.dp).clickable(onClickLabel="نقشه شهر"){overview=true}){
+        modifier=Modifier.size(104.dp).clickable(onClickLabel="نقشه شهر"){openMap()}){
         StreetMap(telemetry,buildings,false)
     }
-    if(overview) androidx.compose.ui.window.Dialog(
-        onDismissRequest={overview=false},
-        properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)
-    ){
-        Box(Modifier.fillMaxSize().background(Color(0xEE101922)).clickable{overview=false},
-            contentAlignment=Alignment.Center){
-            Box(Modifier.fillMaxHeight().aspectRatio(1f)){StreetMap(telemetry,buildings,true)}
-            Text("بستن  ×",color=Color.White,modifier=Modifier.align(Alignment.TopEnd).padding(18.dp))
-        }
-    }
+
 }
 
 @Composable
@@ -683,13 +683,13 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
                 val top = cy - b.maxZ * scale
                 val w = (b.maxX - b.minX) * scale
                 val h = (b.maxZ - b.minZ) * scale
-                drawRect(Color(0xFF1E293B), Offset(left, top), Size(w, h))
+                drawRect(Color(0xFF364756), Offset(left, top), Size(w, h))
             }
 
             fun label(x:Float,z:Float,title:String,color:Int){
                 val u=cx-x*scale
                 val v=cy-z*scale
-                ink.textSize=if(overview)size.width*.034f else 10.dp.toPx()
+                ink.textSize=if(overview)size.width*.028f else 10.dp.toPx()
                 val pad=ink.textSize*.7f
                 val half=ink.measureText(title)/2+pad*.65f
                 val left=u.coerceIn(half,size.width-half)
@@ -704,6 +704,7 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
                 label(0f,0f,"میدان ولیعصر",0xff00684d.toInt())
                 label(0f,524f,"جاده کوهستان",0xff985619.toInt())
                 label(0f,-315f,"بلوار آزادی",0xff345996.toInt())
+                label(-56f, 65f,"پارک شهر",0xff187047.toInt())
                 label(285f,285f,"بوستان لاله",0xff187047.toInt())
             }
             if(overview || (kotlin.math.abs(telemetry.playerX-Streets.gasX)<138f &&

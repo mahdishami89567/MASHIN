@@ -52,8 +52,11 @@ with open("drive.png","rb") as f:
     width,height=struct.unpack(">II",f.read(24)[16:])
 tap=["adb","shell","input","tap",str(int(width*.075)),str(int(height*.155))]
 subprocess.run(tap,check=True)
-time.sleep(3)
+time.sleep(6)
+subprocess.run(["adb","shell","uiautomator","dump","/sdcard/map.xml"],check=True)
+labels=subprocess.check_output(["adb","exec-out","cat","/sdcard/map.xml"]).decode()
 with open("map.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
+assert "بستن" in labels, "Map overlay missing"
 subprocess.run(["adb","shell","input","tap",str(width//2),str(height//2)],check=True)
 time.sleep(2)
 x,y=str(int(width*0.936)),str(int(height*0.785))

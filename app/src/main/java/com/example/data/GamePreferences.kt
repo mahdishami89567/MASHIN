@@ -110,7 +110,7 @@ class GamePreferences(context: Context) {
     fun loadCustomization(carId: String): CarCustomization {
         val spec = CarCatalog.byId(carId)
         val raw = prefs.getString("custom_$carId", null)
-            ?: return CarCustomization(bodyColorRgb = spec.defaultColorRgb, rimStyle=if(spec.id=="samand") RimStyle.FIVE_SPOKE else RimStyle.STEEL)
+            ?: return CarCustomization(bodyColorRgb = spec.defaultColorRgb, rimStyle=when(spec.id){"samand","peugeot_405"->RimStyle.FIVE_SPOKE;"peugeot_pars"->RimStyle.MULTI_SPOKE;else->RimStyle.STEEL})
         return runCatching {
             val j = JSONObject(raw)
             CarCustomization(
@@ -141,7 +141,7 @@ class GamePreferences(context: Context) {
                 hoodOpen = false,
                 trunkOpen = false,
             )
-        }.getOrDefault(CarCustomization(bodyColorRgb = spec.defaultColorRgb, rimStyle=if(spec.id=="samand") RimStyle.FIVE_SPOKE else RimStyle.STEEL))
+        }.getOrDefault(CarCustomization(bodyColorRgb = spec.defaultColorRgb, rimStyle=when(spec.id){"samand","peugeot_405"->RimStyle.FIVE_SPOKE;"peugeot_pars"->RimStyle.MULTI_SPOKE;else->RimStyle.STEEL}))
     }
 
     fun saveCustomization(carId: String, c: CarCustomization) {
