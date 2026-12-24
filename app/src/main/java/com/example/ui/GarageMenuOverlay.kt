@@ -239,7 +239,11 @@ fun GarageMenuOverlay(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .navigationBarsPadding()
-                    .padding(start = 18.dp, bottom = 92.dp),
+                    .padding(start = 18.dp, bottom = 92.dp)
+                    .clickable {
+                        val owned=profile.ownedCarIds.toList()
+                        if(owned.isNotEmpty())vm.selectOwnedCar(owned[(owned.indexOf(previewCarId)+1)%owned.size])
+                    },
             ) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(
@@ -247,7 +251,7 @@ fun GarageMenuOverlay(
                         style = MaterialTheme.typography.titleMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold),
                     )
                     Text(
-                        text = "${carSpec.categoryFa} • ${carSpec.drivetrain.labelFa}",
+                        text = "ماشین بعدی  ‹",
                         style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary),
                     )
                     Spacer(Modifier.height(4.dp))

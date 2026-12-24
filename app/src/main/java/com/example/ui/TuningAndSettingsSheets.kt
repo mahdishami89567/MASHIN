@@ -183,6 +183,7 @@ fun TuningSheet(vm: GameEngineViewModel, spec: CarSpec, tuning: TuningLevels, ca
 @Composable
 fun SettingsSheet(vm: GameEngineViewModel, s: GameSettings) {
     GarageSideSheetFrame("تنظیمات و آب‌وهوا", onClose = { vm.openSheet(GarageSheet.NONE) }) {
+        Text("مدل‌های اقتباس‌شده • CC BY 4.0\nپژو ۴۰۵ • Mehrdad995    پژو ۲۰۶ • thcyrax",color=TextSecondary)
         Text("جای کنترل‌ها",color=AmberGauge)
         Text("ارتفاع سمت چپ",color=TextPrimary)
         Slider(value=s.leftLift,valueRange=0f..64f,onValueChange={v->vm.updateSettings{it.copy(leftLift=v)}})

@@ -231,8 +231,8 @@ data class PlayerProfile(
     val bestDriftScore: Int = 0,
     val bestTrafficScore: Int = 0,
     val bestTimeTrialSec: Float = 0f,
-    val ownedCarIds: Set<String> = setOf("pride_131","samand"),
-    val selectedCarId: String = "samand",
+    val ownedCarIds: Set<String> = setOf("pride_131","samand","peugeot_405","peugeot_206"),
+    val selectedCarId: String = "peugeot_405",
 )
 
 data class HudTelemetry(

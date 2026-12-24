@@ -16,6 +16,7 @@ import kotlin.random.Random
 
 class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     private fun photo(name:String)=assets.open("$name.jpg").use { android.graphics.BitmapFactory.decodeStream(it)!! }
+    val lamps405 = upload(photo("lamps405"),false)
     val skyTex = upload(photo("skidpan"),true)
     val urbanTex = upload(photo("urban_street_01"),true)
     val studioTex = upload(photo("studio_small_08"),true)
@@ -284,7 +285,7 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     )
 
     fun dispose() {
-        val all = (listOf(skyTex, urbanTex, studioTex, softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, roadSignTex, plateTex) + shopSigns)
+        val all = (listOf(lamps405,skyTex, urbanTex, studioTex, softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, roadSignTex, plateTex) + shopSigns)
             .filter { it != 0 }.toIntArray()
         GLES20.glDeleteTextures(all.size, all, 0)
     }

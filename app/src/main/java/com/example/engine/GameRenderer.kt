@@ -881,18 +881,20 @@ class GameRenderer(
 
         // Lights (emissive control!)
         GLES20.glUniform1f(litShader.uDent,dent)
+        val imported=spec.id=="peugeot_405" || spec.id=="peugeot_206"
+        val lenses=if(spec.id=="peugeot_405")textures.lamps405 else 0
         val hlGlow = if(isGarage)0.0f else if (lightsOn) (if (highBeam) 1.55f else 1.15f) else 0.08f
-        drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.98f, 0.90f, true, 0, 0.9f, 64f, 0.2f, hlGlow*(if(cust.coolLamp)0.47f else 1f),hlGlow*0.95f,hlGlow*(if(cust.coolLamp)1.5f else 0.80f), 1f)
+        drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.98f, 0.90f, true, lenses, 0.9f, 64f, 0.2f, hlGlow*(if(cust.coolLamp)0.47f else 1f),hlGlow*0.95f,hlGlow*(if(cust.coolLamp)1.5f else 0.80f), 1f)
         val tailGlow = if (lightsOn) 0.55f else 0.05f
-        drawLitMesh(model.taillightsMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.5f, 32f, 0f, tailGlow, 0.03f, 0.03f, 1f)
+        drawLitMesh(model.taillightsMesh, subMatrix, 1f, if(imported && lenses==0)0.05f else 1f, if(imported && lenses==0)0.04f else 1f, true, lenses, 0.5f, 32f, 0f, tailGlow, 0.03f, 0.03f, 1f)
         val brkGlow = if (braking) 1.35f else 0f
-        drawLitMesh(model.brakeLightsMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.6f, 32f, 0f, brkGlow, 0.02f, 0.02f, 1f)
+        if(!imported || braking)drawLitMesh(model.brakeLightsMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.6f, 32f, 0f, brkGlow, 0.02f, 0.02f, 1f)
         val revGlow = if (reversing) 1.0f else 0f
-        drawLitMesh(model.reverseLightsMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.4f, 24f, 0f, revGlow, revGlow, revGlow, 1f)
+        if(!imported || reversing)drawLitMesh(model.reverseLightsMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.4f, 24f, 0f, revGlow, revGlow, revGlow, 1f)
         val lSig = if (leftSig) 1.1f else 0f
         val rSig = if (rightSig) 1.1f else 0f
-        drawLitMesh(model.leftSignalMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.3f, 16f, 0f, lSig, lSig * 0.6f, 0f, 1f)
-        drawLitMesh(model.rightSignalMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.3f, 16f, 0f, rSig, rSig * 0.6f, 0f, 1f)
+        if(!imported || leftSig)drawLitMesh(model.leftSignalMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.3f, 16f, 0f, lSig, lSig * 0.6f, 0f, 1f)
+        if(!imported || rightSig)drawLitMesh(model.rightSignalMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.3f, 16f, 0f, rSig, rSig * 0.6f, 0f, 1f)
 
         // Iranian License Plates
         drawLitMesh(model.plateFrontMesh, subMatrix, 1f, 1f, 1f, false, textures.plateTex, 0.2f, 12f, 0f, 0.06f, 0.06f, 0.06f, 1f)
@@ -951,6 +953,17 @@ class GameRenderer(
         Matrix.translateM(subMatrix, 0, 0f, model.spec.clearance, 0f)
         drawLitMesh(model.bodyMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
         drawLitMesh(model.roofMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
+        if(model.spec.id=="peugeot_405" || model.spec.id=="peugeot_206"){
+            fun panel(mesh:GpuMesh,x:Float,y:Float,z:Float){
+                System.arraycopy(subMatrix,0,wheelMatrix,0,16)
+                Matrix.translateM(wheelMatrix,0,x,y,z)
+                drawLitMesh(mesh,wheelMatrix,c[0],c[1],c[2],true,0,0.55f,36f,0.25f,0f,0f,0f,1f)
+            }
+            panel(model.hoodMesh,0f,model.hoodPivotY,model.hoodPivotZ)
+            panel(model.trunkMesh,0f,model.trunkPivotY,model.trunkPivotZ)
+            panel(model.leftDoorMesh,model.doorPivotX,model.doorPivotY,model.doorPivotZ)
+            panel(model.rightDoorMesh,-model.doorPivotX,model.doorPivotY,model.doorPivotZ)
+        }
         drawLitMesh(model.trimMesh, subMatrix, 0.14f, 0.15f, 0.17f, false, 0, 0.2f, 10f, 0f, 0f, 0f, 0f, 1f)
         drawLitMesh(model.glassMesh, subMatrix, 0.08f, 0.11f, 0.15f, false, 0, 0.9f, 64f, 0.4f, 0f, 0f, 0f, 0.85f)
         val hl = if (headlightsOn) 1.0f else 0.05f

@@ -119,7 +119,7 @@ object CarCatalog {
             wheelRadius = 0.30f,
             wheelWidth = 0.19f,
             clearance = 0.16f,
-            defaultColorRgb = 0x212832,
+            defaultColorRgb = 0xAE2230,
             baseHp = 108f,
             baseTorqueNm = 142f,
             weightKg = 1050f,
@@ -145,7 +145,7 @@ object CarCatalog {
             wheelRadius = 0.31f,
             wheelWidth = 0.19f,
             clearance = 0.17f,
-            defaultColorRgb = 0x90A4AE,
+            defaultColorRgb = 0xBAC1CB,
             baseHp = 102f,
             baseTorqueNm = 153f,
             weightKg = 1120f,
@@ -327,7 +327,7 @@ object CarCatalog {
     val paintPresets: List<Int> = listOf(
         0xECEFF1, // سفید یخچالی
         0x14181F, // مشکی متالیک
-        0x90A4AE, // نقره‌ای
+        0xBAC1CB, // نقره‌ای
         0x455A64, // نوک‌مدادی
         0xC62828, // قرمز اسپرت
         0x880E4F, // آلبالویی

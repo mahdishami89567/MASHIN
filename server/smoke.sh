@@ -21,6 +21,19 @@ adb shell uiautomator dump /sdcard/screen.xml || true
 adb exec-out cat /sdcard/screen.xml > screen.xml
 python3 - <<'PY'
 import re,subprocess,xml.etree.ElementTree as ET
+import time
+for v in ET.parse("screen.xml").iter("node"):
+    if "ماشین بعدی" in (v.get("text","")+v.get("content-desc","")):
+        x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
+        def tap():
+            subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
+            time.sleep(3)
+        tap()
+        with open("hatch.png","wb") as f:
+            subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
+        for i in range(3):tap()
+        break
+else: raise RuntimeError("Garage switch missing")
 for v in ET.parse("screen.xml").iter("node"):
     if "شروع رانندگی" in (v.get("text","")+v.get("content-desc","")):
         x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))

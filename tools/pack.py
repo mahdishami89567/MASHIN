@@ -1,4 +1,5 @@
 """Bake the game's articulated meshes as interleaved glTF 2.0 assets."""
+import zipfile
 import sys,json,struct,pathlib,math
 out=pathlib.Path('app/src/main/assets/fleet')
 out.mkdir(exist_ok=True)
@@ -6,6 +7,12 @@ files=list(pathlib.Path(sys.argv[1]).glob('*/wheel.txt'))
 assert len(files)>=17
 for file in files:
     d=file.parent
+    shell=pathlib.Path("tools/shells")/(d.name+".zip")
+    if shell.exists():
+        with zipfile.ZipFile(shell) as f:
+            for name in f.namelist():
+                assert (d/name).is_file() and pathlib.Path(name).name==name
+                (d/name).write_bytes(f.read(name))
     wb,w,ww,r,c=map(float,file.read_text().split())
     piv={p.stem:float(p.read_text()) for p in d.glob('*.txt') if p!=file}
     views,acc,meshes,nodes,scene=[],[],[],[],[]
