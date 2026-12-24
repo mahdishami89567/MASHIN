@@ -1,0 +1,38 @@
+name: Publish verified Makoos 8.0
+on:
+  push:
+    branches: [distribute-v8-0]
+    paths: ['releases/8.0.patch']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51650461399
+          github-token: ${{ github.token }}
+          name: Makoos-unsigned
+      - name: Verify the exact signed APK and package it
+        run: |
+          mv app-release-unsigned.apk Makoos-8.0.apk
+          git apply -p2 releases/8.0.patch
+          echo 'a19a1adaede8c1bcf3afe6fe4982de297095a247855da7dfe704566894bf9cf6  Makoos-8.0.apk' | sha256sum -c -
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Makoos-8.0.apk
+          zip -q Makoos-8.0.zip Makoos-8.0.apk
+          unzip -p Makoos-8.0.zip | cmp - Makoos-8.0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Makoos-8.0-signed
+          path: Makoos-8.0.apk
+      - name: Publish Android downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v8.0 --target 8241b160471e616ae950f89fc61d443f374c2373 --title 'معکوس ۸.۰' --notes 'برای نصب، فایل APK را دانلود کنید یا فایل ZIP را استخراج کنید. هر دو شامل یک نسخه هستند.' Makoos-8.0.apk Makoos-8.0.zip
+          gh release view v8.0 --json assets --jq '.assets[] | [.name,.size,.url] | @tsv'
