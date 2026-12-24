@@ -8,6 +8,9 @@ assert len(files)>=17
 for file in files:
     d=file.parent
     shell=pathlib.Path("tools/shells")/(d.name+".zip")
+    pars=d.name=='peugeot_pars'
+    if pars:
+        shell=shell.with_name('peugeot_405.zip')
     if shell.exists():
         with zipfile.ZipFile(shell) as f:
             for name in f.namelist():
@@ -29,10 +32,26 @@ for file in files:
             x,y,z,a,b,e=struct.unpack_from('<6f',raw,k)
             # Match the replacement bumpers and keep the cabin inside the narrow rally shell.
             if shell.exists():
-                sedan=d.name=='peugeot_405'
+                sedan=pars or d.name=='peugeot_405'
+                if pars and name in ('headlightsMesh','bodyMesh','trimMesh','hoodMesh','plateFrontMesh'):
+                    # Work in chassis coordinates so adjoining hood and fender edges stay aligned.
+                    hood=name=='hoodMesh'
+                    Y=y+(piv['hoodPivotY'] if hood else 0)
+                    Z=z+(piv['hoodPivotZ'] if hood else 0)
+                    if Z>1.45:
+                        u=abs(x)
+                        t=min(1.,(Z-1.45)/.43)
+                        if name=='headlightsMesh':
+                            struct.pack_into('<2f',raw,k+24,(u-.32)/.44,(.532-Y)/.142)
+                        sweep=max(0.,1-abs(u-.34)/.26)*min(1.,max(0.,(Y-.39)/.12))
+                        x+=math.copysign(.081*sweep*t,x)
+                        y-=.022*sweep*t
+                        z+=t*(.078-.14*u*u)
+                        if name=='bodyMesh' and u<.345 and .405<Y<.513 and Z>2.065:
+                            struct.pack_into('<3f',raw,k+32,.09,.10,.12)
                 if name=='plateFrontMesh':
                     y+=.16 if sedan else .017
-                    z=2.178 if sedan else 2.052
+                    z=2.256 if pars else 2.178 if sedan else 2.052
                 if name=='plateRearMesh':
                     z=-2.301 if sedan else -1.847
                 if not sedan:

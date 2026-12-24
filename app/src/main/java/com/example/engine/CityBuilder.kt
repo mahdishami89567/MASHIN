@@ -146,20 +146,13 @@ object CityBuilder {
                 markings.planeY(off, roadY + 0.025f, s * 2.4f, 4.2f, 1.2f, 0.94f, 0.94f, 0.94f)
             }
         }
-        // Overhead Iranian highway sign near start avenue
-        val startSignZ = -48f
-        props.box(ROAD_HALF_W + 1.5f, 3.8f, startSignZ, 0.4f, 7.6f, 0.4f, 0.35f, 0.38f, 0.42f)
-        props.box(-ROAD_HALF_W - 1.5f, 3.8f, startSignZ, 0.4f, 7.6f, 0.4f, 0.35f, 0.38f, 0.42f)
-        props.box(0f, 7.1f, startSignZ, (ROAD_HALF_W + 1.7f) * 2f, 0.45f, 0.45f, 0.35f, 0.38f, 0.42f)
-        signs.add(SignPlacement(0f, 7.1f, startSignZ - 0.3f, 180f, 13.5f, 2.8f, 0, isRoadSign = true))
-        signs.add(SignPlacement(0f, 7.1f, startSignZ + 0.3f, 0f, 13.5f, 2.8f, 0, isRoadSign = true))
-
+        Streets.furnish(markings,props,signs)
         // Sidewalks & City Blocks (4 inner quadrants around center)
         val innerQ = listOf(Pair(1f, 1f), Pair(-1f, 1f), Pair(1f, -1f), Pair(-1f, -1f))
         val rng = Random(2026)
 
-        val gasStationX = 56f
-        val gasStationZ = -56f
+        val gasStationX = Streets.gasX
+        val gasStationZ = Streets.gasZ
 
         for ((sx, sz) in innerQ) {
             val minX = if (sx > 0) ROAD_HALF_W + 1.5f else -(RING_OFFSET - ROAD_HALF_W - 1.5f)
@@ -221,46 +214,32 @@ object CityBuilder {
         }
 
         // Outer ring perimeter buildings for dense skyline feel
-        val outerRingCoords = listOf(-142f, -72f, 0f, 72f, 142f)
-        for (c in outerRingCoords) {
-            if (kotlin.math.abs(c) < 18f) continue
-            addBuilding(if (rng.nextBoolean()) bldA else bldB, roofs, colliders, miniBlds, signs, c, 146f, 28f, 24f, rng.nextInt(12, 34).toFloat(), null, 180f)
-            addBuilding(if (rng.nextBoolean()) bldA else bldB, roofs, colliders, miniBlds, signs, c, -146f, 28f, 24f, rng.nextInt(12, 34).toFloat(), null, 0f)
-            addBuilding(if (rng.nextBoolean()) bldA else bldB, roofs, colliders, miniBlds, signs, 146f, c, 24f, 28f, rng.nextInt(12, 34).toFloat(), null, -90f)
-            addBuilding(if (rng.nextBoolean()) bldA else bldB, roofs, colliders, miniBlds, signs, -146f, c, 24f, 28f, rng.nextInt(12, 34).toFloat(), null, 90f)
+        for (c in listOf(-164f,-65f,65f,164f)) {
+            for(side in listOf(-1f,1f)){
+                addBuilding(bldA,roofs,colliders,miniBlds,signs,c,side*145f,28f,24f,rng.nextInt(12,34).toFloat(),if(c<0)1 else 4,if(side>0)180f else 0f)
+                if(kotlin.math.abs(c)<100f)
+                    addBuilding(bldB,roofs,colliders,miniBlds,signs,side*146f,c,24f,28f,rng.nextInt(12,34).toFloat(),5,if(side>0)-90f else 90f)
+            }
         }
-
         for((x,z,_) in signals){
             props.cylinderY(x,0f,3.3f,z,0.09f,0.07f,8,0.22f,0.23f,0.25f)
             props.box(x,3.8f,z,0.40f,1.3f,0.40f,0.06f,0.065f,0.07f)
         }
-        // Lane dividers stop before junctions and the central island.
-        for(axis in listOf(-105f,0f,105f))for(t in -504..504 step 9){
-            if(axes.any{kotlin.math.abs(it-t)<18f} || (axis==0f && kotlin.math.abs(t)<36))continue
-            for(side in listOf(-5.3f,5.3f)){
-                markings.planeY(axis+side,0.035f,t.toFloat(),0.155f,4.2f,0.91f,0.90f,0.85f)
-                markings.planeY(t.toFloat(),0.035f,axis+side,4.2f,0.155f,0.91f,0.90f,0.85f)
-            }
-        }
+
         Routes.build(roads,props)
         // Outer boulevard, local streets and the north tunnel.
         for(axis in listOf(-500f,-350f,-220f,220f,350f,500f)){
-            val width=if(kotlin.math.abs(axis)>300f)32f else 14f
+            val width=Streets.width(axis)
             roads.planeY(axis,0.001f,0f,width,1030f,1f,1f,1f,1f,42f)
             addRoadStripX(roads,0f,axis,1030f,width,0.005f)
-            for(t in -490..490 step 10){
-                if(axes.any{kotlin.math.abs(it-t)<18f}) continue
-                markings.box(axis,0.024f,t.toFloat(),0.18f,0.015f,4f,0.97f,0.87f,0.54f)
-                markings.box(t.toFloat(),0.024f,axis,4f,0.015f,0.18f,0.97f,0.87f,0.54f)
-            }
         }
         for(side in listOf(-1f,1f)){
             val x=side*12f
-            props.box(x,3.6f,285f,1f,7.2f,85f,0.37f,0.4f,0.44f)
+            props.box(x,3.6f,Streets.tunnelZ,1f,7.2f,Streets.tunnelLength,0.37f,0.4f,0.44f)
             colliders.add(AabbCollider(x-0.5f,x+0.5f,242.5f,327.5f))
             for(z in 250..320 step 10) lamps.box(side*7f,6.85f,z.toFloat(),0.45f,0.12f,4f,1f,0.9f,0.72f)
         }
-        props.box(0f,7.3f,285f,25f,0.8f,85f,0.29f,0.32f,0.37f)
+        props.box(0f,7.3f,Streets.tunnelZ,25f,0.8f,Streets.tunnelLength,0.29f,0.32f,0.37f)
         for(x in listOf(-426f,-285f,-165f,-52f,52f,165f,285f,426f))for(z in listOf(-426f,-285f,-165f,-52f,52f,165f,285f,426f)){
             if(kotlin.math.abs(x)<240f && kotlin.math.abs(z)<240f)continue
             if(x==285f && z==285f){
@@ -269,7 +248,7 @@ object CityBuilder {
             }
             for(side in listOf(-1f,1f)){
                 val height=if(z<0f)rng.nextInt(7,15) else rng.nextInt(18,46)
-                addBuilding(if(z<0)bldB else bldA,roofs,colliders,miniBlds,signs,x+side*19f,z,30f,53f,height.toFloat(),null,0f)
+                addBuilding(if(z<0)bldB else bldA,roofs,colliders,miniBlds,signs,x+side*19f,z,30f,53f,height.toFloat(),if(side>0)rng.nextInt(4,6) else null,if(z>0)180f else 0f)
             }
         }
         // Street lights along main boulevards

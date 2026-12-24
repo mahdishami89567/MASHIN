@@ -151,13 +151,13 @@ class GameRenderer(
         carModels.clear()
         val initialModel = fleet.load(activeCarSpec)
         carModels[activeCarSpec.id] = initialModel
-        trafficSedanModel = fleet.load(CarCatalog.byId("peugeot_405"))
+        trafficSedanModel = carModels.getOrPut("peugeot_405"){fleet.load(CarCatalog.byId("peugeot_405"))}
         trafficPickupModel = fleet.load(CarCatalog.byId("nissan_blue"))
 
         traffic.ensureCount((activeSettings.graphicsQuality.maxTraffic * activeSettings.trafficDensity).toInt().coerceAtLeast(0))
         physics.spec = activeCarSpec
         physics.tuning = activeTuning
-        physics.resetToRoad(0f, -68f, 0f)
+        physics.resetToRoad(-3f, -68f, 0f)
         lastFrameMs = SystemClock.elapsedRealtime()
         ready = true
         onLoadProgress(1.0f, "آماده حرکت!")
@@ -205,7 +205,7 @@ class GameRenderer(
         // Process UI requests
         if (pendingReset) {
             pendingReset = false
-            physics.resetToRoad(0f, -68f, 0f)
+            physics.resetToRoad(-3f, -68f, 0f)
             camShake = 0f
         }
         if (pendingRepair) {
@@ -253,7 +253,7 @@ class GameRenderer(
 
     private fun startModeInternal() {
         if(room.state.value.online) physics.resetToRoad(-6f+4f*(room.slot%4),-68f-8f*(room.slot/4),0f)
-        else physics.resetToRoad(0f, -68f, 0f)
+        else physics.resetToRoad(-3f, -68f, 0f)
         physics.repairAndRefuel()
         driftAccumScore = 0f
         driftCombo = 1
@@ -272,7 +272,7 @@ class GameRenderer(
         camY = 2.6f
         camZ = physics.z - cos(physics.yawRad) * 6.5f
         camLookX = physics.x
-        camLookY = physics.y - 0.54f
+        camLookY = physics.y + 0.35f
         camLookZ = physics.z + 4.5f
         if(activeMode!=GameMode.FREE_DRIVE) showBanner(activeMode.titleFa)
     }
@@ -453,11 +453,15 @@ class GameRenderer(
 
         // Persian shopfront & road signs
         for (sp in city.signs) {
+            val sx=camX-sp.x
+            val sz=camZ-sp.z
+            if(sx*sx+sz*sz>settings.graphicsQuality.drawDistance*settings.graphicsQuality.drawDistance)continue
+            if(when(sp.yawDeg){180f->sz>0f;0f->sz<0f;90f->sx<0f;else->sx>0f})continue
             Matrix.setIdentityM(modelMatrix, 0)
             Matrix.translateM(modelMatrix, 0, sp.x, sp.y, sp.z)
             Matrix.rotateM(modelMatrix, 0, sp.yawDeg, 0f, 1f, 0f)
             Matrix.scaleM(modelMatrix, 0, sp.w, sp.h, 1f)
-            val tex = if (sp.isRoadSign) textures.roadSignTex else textures.shopSigns[sp.texIndex % textures.shopSigns.size]
+            val tex = if (sp.isRoadSign) textures.roadSignTex[sp.texIndex] else textures.shopSigns[sp.texIndex % textures.shopSigns.size]
             val sigGlow = if (settings.timeOfDay == TimeOfDay.NIGHT) 0.40f else 0.05f
             drawLitMesh(city.signQuadMesh, modelMatrix, 1f, 1f, 1f, false, tex, 0.08f, 6f, 0f, sigGlow, sigGlow, sigGlow, 1f)
         }
@@ -501,7 +505,13 @@ class GameRenderer(
         }
         // Draw AI Traffic cars
         for (tc in traffic.cars) {
-            val tModel = if (tc.colorRgb == 0x1565C0) trafficPickupModel else trafficSedanModel
+            if(abs(tc.x-camX)>settings.graphicsQuality.drawDistance || abs(tc.z-camZ)>settings.graphicsQuality.drawDistance)continue
+            val tModel = when(tc.colorRgb){
+                0x1565C0 -> trafficPickupModel
+                0x90A4AE,0x37474F -> carModels.getOrPut("peugeot_pars"){fleet.load(CarCatalog.byId("peugeot_pars"))}
+                0xB71C1C,0xECEFF1 -> carModels.getOrPut("peugeot_206"){fleet.load(CarCatalog.byId("peugeot_206"))}
+                else -> trafficSedanModel
+            }
             drawSimpleTrafficCar(tModel, tc, effectiveHeadlights)
         }
 
@@ -680,7 +690,7 @@ class GameRenderer(
 
         when (cameraMode) {
             CameraMode.CHASE_CLOSE -> {
-                val dist = 6.12f
+                val dist = 5.52f
                 val tx = physics.x - fwdX * dist * lookSign + shakeX
                 val tz = physics.z - fwdZ * dist * lookSign
                 val ty = physics.y + 2.38f + shakeY
@@ -689,7 +699,7 @@ class GameRenderer(
                 camY += (ty - camY) * smooth
                 camZ += (tz - camZ) * smooth
                 camLookX = physics.x + fwdX * 4.5f * lookSign
-                camLookY = physics.y - 0.54f
+                camLookY = physics.y + 0.35f
                 camLookZ = physics.z + fwdZ * 4.5f * lookSign
             }
             CameraMode.CHASE_FAR -> {
@@ -881,10 +891,11 @@ class GameRenderer(
 
         // Lights (emissive control!)
         GLES20.glUniform1f(litShader.uDent,dent)
-        val imported=spec.id=="peugeot_405" || spec.id=="peugeot_206"
+        val imported=spec.id=="peugeot_pars" || spec.id=="peugeot_405" || spec.id=="peugeot_206"
         val lenses=if(spec.id=="peugeot_405")textures.lamps405 else 0
+        val frontLens=if(spec.id=="peugeot_pars")textures.parsLens else lenses
         val hlGlow = if(isGarage)0.0f else if (lightsOn) (if (highBeam) 1.55f else 1.15f) else 0.08f
-        drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.98f, 0.90f, true, lenses, 0.9f, 64f, 0.2f, hlGlow*(if(cust.coolLamp)0.47f else 1f),hlGlow*0.95f,hlGlow*(if(cust.coolLamp)1.5f else 0.80f), 1f)
+        drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.98f, 0.90f, true, frontLens, 0.9f, 64f, 0.2f, hlGlow*(if(cust.coolLamp)0.47f else 1f),hlGlow*0.95f,hlGlow*(if(cust.coolLamp)1.5f else 0.80f), 1f)
         val tailGlow = if (lightsOn) 0.55f else 0.05f
         drawLitMesh(model.taillightsMesh, subMatrix, 1f, if(imported && lenses==0)0.05f else 1f, if(imported && lenses==0)0.04f else 1f, true, lenses, 0.5f, 32f, 0f, tailGlow, 0.03f, 0.03f, 1f)
         val brkGlow = if (braking) 1.35f else 0f
@@ -953,7 +964,7 @@ class GameRenderer(
         Matrix.translateM(subMatrix, 0, 0f, model.spec.clearance, 0f)
         drawLitMesh(model.bodyMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
         drawLitMesh(model.roofMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
-        if(model.spec.id=="peugeot_405" || model.spec.id=="peugeot_206"){
+        if(model.spec.id=="peugeot_pars" || model.spec.id=="peugeot_405" || model.spec.id=="peugeot_206"){
             fun panel(mesh:GpuMesh,x:Float,y:Float,z:Float){
                 System.arraycopy(subMatrix,0,wheelMatrix,0,16)
                 Matrix.translateM(wheelMatrix,0,x,y,z)
@@ -966,8 +977,13 @@ class GameRenderer(
         }
         drawLitMesh(model.trimMesh, subMatrix, 0.14f, 0.15f, 0.17f, false, 0, 0.2f, 10f, 0f, 0f, 0f, 0f, 1f)
         drawLitMesh(model.glassMesh, subMatrix, 0.08f, 0.11f, 0.15f, false, 0, 0.9f, 64f, 0.4f, 0f, 0f, 0f, 0.85f)
+        val optics=when(model.spec.id){
+            "peugeot_pars"->textures.parsLens
+            "peugeot_405"->textures.lamps405
+            else->0
+        }
         val hl = if (headlightsOn) 1.0f else 0.05f
-        drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.95f, 0.8f, false, 0, 0.5f, 24f, 0f, hl, hl * 0.9f, hl * 0.7f, 1f)
+        drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.95f, 0.8f, false, optics, 0.5f, 24f, 0f, hl, hl * 0.9f, hl * 0.7f, 1f)
         val tl = if (headlightsOn || tc.speed < 2f) 0.75f else 0.08f
         drawLitMesh(model.taillightsMesh, subMatrix, 1f, 0.08f, 0.08f, false, 0, 0.4f, 16f, 0f, tl, 0.02f, 0.02f, 1f)
 
@@ -985,7 +1001,8 @@ class GameRenderer(
         for ((wx, wz) in listOf(Pair(ht, hw), Pair(-ht, hw), Pair(ht, -hw), Pair(-ht, -hw))) {
             System.arraycopy(modelMatrix, 0, wheelMatrix, 0, 16)
             Matrix.translateM(wheelMatrix, 0, wx, model.spec.wheelRadius, wz)
-            drawLitMesh(model.rimSteelMesh,wheelMatrix,0.65f,0.67f,0.71f,true,0,0.6f,45f,0.5f,0f,0f,0f,1f)
+            Matrix.rotateM(wheelMatrix,0,tc.wheelTravel*57.29578f/model.spec.wheelRadius,1f,0f,0f)
+            drawLitMesh(if(model.spec.id=="peugeot_pars")model.rimMultiSpokeMesh else model.rimSteelMesh,wheelMatrix,0.65f,0.67f,0.71f,true,0,0.6f,45f,0.5f,0f,0f,0f,1f)
             drawLitMesh(model.tireMesh, wheelMatrix, 0.12f, 0.12f, 0.13f, false, 0, 0.08f, 6f, 0f, 0f, 0f, 0f, 1f)
         }
     }

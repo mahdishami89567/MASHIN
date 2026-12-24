@@ -22,6 +22,7 @@ class TrafficCar(
     var dirSign: Float,
     var laneCoord: Float,
     var nearMissCooldown: Float = 0f,
+    var wheelTravel: Float = 0f,
 )
 
 class TrafficSystem {
@@ -63,7 +64,7 @@ class TrafficSystem {
         val axisX = seedIndex % 2 == 0
         val roadCenter = roads[(seedIndex/4) % roads.size]
         val dirSign = if ((seedIndex / 2) % 2 == 0) 1f else -1f
-        val laneOffset = if (dirSign > 0) -4.2f else 4.2f
+        val laneOffset = dirSign * (if(axisX)1f else -1f) * (Streets.width(roadCenter)*0.25f)
         val laneCoord = roadCenter + laneOffset
         val along = rng.nextFloat() * 260f - 130f
         val x = if (axisX) along else laneCoord
@@ -115,7 +116,7 @@ class TrafficSystem {
             val along=if(c.axisX)c.x else c.z
             if(abs(abs(c.laneCoord)-105f)<6f && !green(c.axisX)){
                 for(cross in listOf(-105f,105f)){
-                    val gap=(cross-along)*c.dirSign-15f
+                    val gap=(cross-along)*c.dirSign-18f
                     if(gap in -0.5f..35f)desiredSpeed=minOf(desiredSpeed,maxOf(0f,gap*0.8f))
                 }
             }
@@ -128,6 +129,7 @@ class TrafficSystem {
             val accelRate = if (desiredSpeed < c.speed) 9f else 4f
             c.speed += (desiredSpeed - c.speed) * (accelRate * dt).coerceAtMost(1f)
 
+            c.wheelTravel += c.speed*dt
             c.x += fwdX * c.speed * dt
             c.z += fwdZ * c.speed * dt
 

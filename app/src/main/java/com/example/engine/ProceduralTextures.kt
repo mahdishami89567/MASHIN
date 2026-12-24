@@ -16,6 +16,26 @@ import kotlin.random.Random
 
 class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     private fun photo(name:String)=assets.open("$name.jpg").use { android.graphics.BitmapFactory.decodeStream(it)!! }
+    val parsLens=upload(parsOptics(),false)
+    private fun parsOptics():Bitmap {
+        val b=Bitmap.createBitmap(512,160,Bitmap.Config.ARGB_8888)
+        val c=Canvas(b)
+        val p=Paint(Paint.ANTI_ALIAS_FLAG)
+        c.drawColor(0xff333841.toInt())
+        for(x in listOf(128f,302f)){
+            p.shader=RadialGradient(x,80f,81f,intArrayOf(0xff202632.toInt(),0xff555962.toInt(),
+                0xffffffff.toInt(),0xff757e89.toInt(),0xffeef3ff.toInt(),0xff464951.toInt()),
+                floatArrayOf(0f,.26f,.34f,.53f,.86f,1f),Shader.TileMode.CLAMP)
+            c.drawCircle(x,80f,81f,p)
+        }
+        p.shader=null
+        p.color=0xffd58226.toInt()
+        c.drawRoundRect(RectF(396f,10f,509f,150f),14f,14f,p)
+        p.color=0x70ffffff
+        p.strokeWidth=3f
+        for(i in 0..512 step 9)c.drawLine(i.toFloat(),0f,i.toFloat(),160f,p)
+        return b
+    }
     val lamps405 = upload(photo("lamps405"),false)
     val skyTex = upload(photo("skidpan"),true)
     val urbanTex = upload(photo("urban_street_01"),true)
@@ -30,7 +50,7 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     val buildingNightTexB: Int
     val garageFloorTex: Int
     val shopSigns: List<Int>
-    val roadSignTex: Int
+    val roadSignTex: List<Int>
     var plateTex: Int = 0
         private set
 
@@ -52,7 +72,7 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
             upload(createPersianSignBitmap("نانوایی سنگک", Color.parseColor("#6D4C41"), Color.parseColor("#FFF8E1")), false),
             upload(createPersianSignBitmap("کارواش سریع", Color.parseColor("#006064"), Color.WHITE), false),
         )
-        roadSignTex = upload(createPersianSignBitmap("بلوار آزادی • میدان ولیعصر", Color.parseColor("#1565C0"), Color.WHITE), false)
+        roadSignTex = Streets.guides.map { upload(guideBitmap(it),false) }
         updatePlateTexture("۱۱", "ب", "۳۴۵", "۱۱")
     }
 
@@ -110,14 +130,6 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
         p.color = Color.argb(36, 20, 22, 26)
         c.drawRect(size * 0.17f, 0f, size * 0.33f, size.toFloat(), p)
         c.drawRect(size * 0.67f, 0f, size * 0.83f, size.toFloat(), p)
-        // Edge white solid lines
-        p.color = Color.rgb(225, 228, 232)
-        c.drawRect(8f, 0f, 18f, size.toFloat(), p)
-        c.drawRect(size - 18f, 0f, size - 8f, size.toFloat(), p)
-        // Center dashed yellow line
-        p.color = Color.rgb(245, 195, 55)
-        c.drawRect(size * 0.5f - 6f, 36f, size * 0.5f + 6f, size * 0.44f, p)
-        c.drawRect(size * 0.5f - 6f, size * 0.56f, size * 0.5f + 6f, size - 36f, p)
         return bmp
     }
 
@@ -218,6 +230,36 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
         return bmp
     }
 
+    private fun guideBitmap(g:Streets.Guide):Bitmap {
+        val bmp=Bitmap.createBitmap(1024,256,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(bmp)
+        canvas.drawColor(if(g.turn==0)0xff00684d.toInt() else 0xff114c87.toInt())
+        val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+            color=Color.WHITE
+            strokeWidth=7f
+            style=Paint.Style.STROKE
+            typeface=Typeface.DEFAULT_BOLD
+            textAlign=Paint.Align.CENTER
+        }
+        canvas.drawRoundRect(RectF(10f,10f,1014f,246f),22f,22f,p)
+        p.style=Paint.Style.FILL
+        val ax=if(g.turn==1)891f else 133f
+        canvas.save()
+        canvas.rotate(90f*g.turn,ax,128f)
+        canvas.drawRect(ax-14,84f,ax+14,208f,p)
+        canvas.drawPath(Path().apply{
+            moveTo(ax,41f);lineTo(ax+69,116f);lineTo(ax-69,116f);close()
+        },p)
+        canvas.restore()
+        val tx=if(g.turn==1)421f else 603f
+        p.textSize=111f
+        p.textSize*=minOf(1f,735f/p.measureText(g.fa))
+        canvas.drawText(g.fa,tx,135f,p)
+        p.textSize=59f
+        canvas.drawText(g.en,tx,216f,p)
+        return bmp
+    }
+
     private fun createPersianSignBitmap(text: String, bgColor: Int, textColor: Int): Bitmap {
         val w = 512; val h = 128
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -285,7 +327,7 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     )
 
     fun dispose() {
-        val all = (listOf(lamps405,skyTex, urbanTex, studioTex, softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, roadSignTex, plateTex) + shopSigns)
+        val all = (listOf(parsLens,lamps405,skyTex, urbanTex, studioTex, softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, plateTex) + roadSignTex + shopSigns)
             .filter { it != 0 }.toIntArray()
         GLES20.glDeleteTextures(all.size, all, 0)
     }

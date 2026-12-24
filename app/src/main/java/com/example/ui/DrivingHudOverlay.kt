@@ -1,6 +1,10 @@
 package com.example.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import com.example.engine.Streets
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -625,13 +629,29 @@ private fun MiniBar(label: String, value: Float, color: Color) {
 @Composable
 private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding>) {
     var overview by remember{mutableStateOf(false)}
-    Surface(
-        shape = CircleShape,
-        color = Color(0xC41B232B),
-        border = BorderStroke(1.dp, GlassBorder),
-        modifier = Modifier.size(104.dp).clickable{overview=!overview},
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+    Surface(shape=CircleShape,color=Color(0xDB14212C),border=BorderStroke(1.dp,GlassBorder),
+        modifier=Modifier.size(104.dp).clickable(onClickLabel="نقشه شهر"){overview=true}){
+        StreetMap(telemetry,buildings,false)
+    }
+    if(overview) androidx.compose.ui.window.Dialog(
+        onDismissRequest={overview=false},
+        properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)
+    ){
+        Box(Modifier.fillMaxSize().background(Color(0xEE101922)).clickable{overview=false},
+            contentAlignment=Alignment.Center){
+            Box(Modifier.fillMaxHeight().aspectRatio(1f)){StreetMap(telemetry,buildings,true)}
+            Text("بستن  ×",color=Color.White,modifier=Modifier.align(Alignment.TopEnd).padding(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,overview:Boolean) {
+    val ink=remember{android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{
+        textAlign=android.graphics.Paint.Align.CENTER
+        typeface=android.graphics.Typeface.DEFAULT_BOLD
+    }}
+    Canvas(modifier=Modifier.fillMaxSize().padding(4.dp)) {
             val worldSpan = if(overview)CityBuilder.WORLD_HALF * 2.08f else 320f
             val scale = size.width / worldSpan
             val cx=center.x+if(overview)0f else telemetry.playerX*scale
@@ -640,14 +660,16 @@ private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding
             // Roads overlay (flip X so +X left maps naturally? Keep standard top-down)
             val roadColor = Color(0xFFB1BEC8)
             for(axis in CityBuilder.axes){
-                val w=(if(kotlin.math.abs(axis)>300f)32f else if(kotlin.math.abs(axis)==220f)14f else 22f)*scale
+                val w=Streets.width(axis)*scale
                 drawLine(roadColor,Offset(cx-axis*scale,cy-515f*scale),Offset(cx-axis*scale,cy+515f*scale),w)
                 drawLine(roadColor,Offset(cx-515f*scale,cy-axis*scale),Offset(cx+515f*scale,cy-axis*scale),w)
             }
             drawCircle(roadColor,26f*scale,Offset(cx,cy))
             drawCircle(EmeraldOk,11.5f*scale,Offset(cx,cy))
             drawCircle(EmeraldOk,32f*scale,Offset(cx-285f*scale,cy-285f*scale))
-            drawCircle(CyanNos,4f,Offset(cx-56f*scale,cy+56f*scale))
+            drawRect(Color(0xff28785c),Offset(cx+16f*scale,cy-89f*scale),Size(73f*scale,73f*scale))
+            drawLine(Color(0xff677ca1),Offset(cx,cy-(Streets.tunnelZ-Streets.tunnelLength/2)*scale),
+                Offset(cx,cy-(Streets.tunnelZ+Streets.tunnelLength/2)*scale),22f*scale)
 
             for(i in -500 until 500 step 8){
                 val x=i.toFloat()
@@ -664,6 +686,29 @@ private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding
                 drawRect(Color(0xFF1E293B), Offset(left, top), Size(w, h))
             }
 
+            fun label(x:Float,z:Float,title:String,color:Int){
+                val u=cx-x*scale
+                val v=cy-z*scale
+                ink.textSize=if(overview)size.width*.034f else 10.dp.toPx()
+                val pad=ink.textSize*.7f
+                val half=ink.measureText(title)/2+pad*.65f
+                val left=u.coerceIn(half,size.width-half)
+                ink.color=color
+                drawContext.canvas.nativeCanvas.drawRoundRect(left-half,v-pad,left+half,v+pad,pad*.42f,pad*.42f,ink)
+                ink.color=android.graphics.Color.WHITE
+                drawContext.canvas.nativeCanvas.drawText(title,left,v-(ink.ascent()+ink.descent())/2,ink)
+            }
+            if(overview){
+                label(0f,Streets.tunnelZ,"تونل البرز",0xff345996.toInt())
+                label(350f,0f,"پل غرب",0xff006982.toInt())
+                label(0f,0f,"میدان ولیعصر",0xff00684d.toInt())
+                label(0f,524f,"جاده کوهستان",0xff985619.toInt())
+                label(0f,-315f,"بلوار آزادی",0xff345996.toInt())
+                label(285f,285f,"بوستان لاله",0xff187047.toInt())
+            }
+            if(overview || (kotlin.math.abs(telemetry.playerX-Streets.gasX)<138f &&
+                        kotlin.math.abs(telemetry.playerZ-Streets.gasZ)<138f))
+                label(Streets.gasX,Streets.gasZ,if(overview)"پمپ بنزین" else "بنزین",0xffa32d67.toInt())
             // Traffic dots
             for ((tx, tz) in telemetry.trafficDots) {
                 drawCircle(AmberGauge.copy(alpha = 0.7f), 2.2f, Offset(cx - tx * scale, cy - tz * scale))
@@ -680,14 +725,14 @@ private fun CityMinimap(telemetry: HudTelemetry, buildings: List<MinimapBuilding
             val yawDeg = Math.toDegrees(telemetry.playerYawRad.toDouble()).toFloat()
             rotate(degrees = -yawDeg, pivot = Offset(px, py)) {
                 val path = Path().apply {
-                    moveTo(px, py - 12f)
-                    lineTo(px - 9f, py + 10f)
-                    lineTo(px + 9f, py + 10f)
+                    moveTo(px, py - 7.dp.toPx())
+                    lineTo(px - 5.dp.toPx(), py + 5.dp.toPx())
+                    lineTo(px + 5.dp.toPx(), py + 5.dp.toPx())
                     close()
                 }
+                drawPath(path,Color.White,style=Stroke(1.7.dp.toPx()))
                 drawPath(path, CrimsonRedline)
             }
-        }
     }
 }
 

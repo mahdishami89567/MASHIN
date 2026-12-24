@@ -31,7 +31,9 @@ for v in ET.parse("screen.xml").iter("node"):
         tap()
         with open("hatch.png","wb") as f:
             subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
-        for i in range(3):tap()
+        tap()
+        with open("pars.png","wb") as f:
+            subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
         break
 else: raise RuntimeError("Garage switch missing")
 for v in ET.parse("screen.xml").iter("node"):
@@ -45,9 +47,15 @@ sleep 8
 adb shell pidof nabzekhiaban.ir
 adb exec-out screencap -p > drive.png
 python3 - <<'PY'
-import subprocess,struct
+import subprocess,struct,time
 with open("drive.png","rb") as f:
     width,height=struct.unpack(">II",f.read(24)[16:])
+tap=["adb","shell","input","tap",str(int(width*.075)),str(int(height*.155))]
+subprocess.run(tap,check=True)
+time.sleep(3)
+with open("map.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
+subprocess.run(["adb","shell","input","tap",str(width//2),str(height//2)],check=True)
+time.sleep(2)
 x,y=str(int(width*0.936)),str(int(height*0.785))
 subprocess.run(["adb","shell","input","swipe",x,y,x,y,"3000"],check=True)
 PY

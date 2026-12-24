@@ -231,7 +231,7 @@ data class PlayerProfile(
     val bestDriftScore: Int = 0,
     val bestTrafficScore: Int = 0,
     val bestTimeTrialSec: Float = 0f,
-    val ownedCarIds: Set<String> = setOf("pride_131","samand","peugeot_405","peugeot_206"),
+    val ownedCarIds: Set<String> = setOf("pride_131","samand","peugeot_405","peugeot_206","peugeot_pars"),
     val selectedCarId: String = "peugeot_405",
 )
 
