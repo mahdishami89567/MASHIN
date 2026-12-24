@@ -73,8 +73,8 @@ class GameRenderer(
     @Volatile var rightSignal = false
     @Volatile var hazardOn = false
     @Volatile var wipersOn = false
-    @Volatile var garageOrbitYawDeg = 42f
-    @Volatile var garageOrbitPitchDeg = 7f
+    @Volatile var garageOrbitYawDeg = 46f
+    @Volatile var garageOrbitPitchDeg = 9f
     @Volatile var garageZoomDist = 4.88f
     @Volatile var plateDirty = true
     @Volatile private var lastPlateKey = ""
@@ -278,11 +278,10 @@ class GameRenderer(
     }
 
     private fun renderGarage(model: CarModel, cust: CarCustomization, env: SceneLighting, dt: Float) {
-        // Gentle idle orbit when user isn't dragging
-        garageOrbitYawDeg = (garageOrbitYawDeg + dt * 1.1f) % 360f
+        // Preserve the angle selected by the player while comparing cars.
         val yawRad = Math.toRadians(garageOrbitYawDeg.toDouble()).toFloat()
         val pitchRad = Math.toRadians(garageOrbitPitchDeg.coerceIn(6f, 52f).toDouble()).toFloat()
-        val dist = garageZoomDist.coerceIn(3.6f, 10.5f)
+        val dist = (garageZoomDist * (1.98f/aspectRatio).coerceIn(1f,1.2f)).coerceIn(3.6f,7.6f)
         val cx = sin(yawRad) * cos(pitchRad) * dist
         val cy = (sin(pitchRad) * dist + 0.85f).coerceAtLeast(0.7f)
         val cz = cos(yawRad) * cos(pitchRad) * dist
@@ -296,8 +295,8 @@ class GameRenderer(
 
         // Studio walls & ceiling
         Matrix.setIdentityM(modelMatrix, 0)
-        drawLitMesh(city.garageRoomMesh,modelMatrix,1f,1f,1f,true,0,0.13f,14f,0f,0.055f,0.055f,0.065f,1f)
-        drawLitMesh(city.garageFloorMesh,modelMatrix,0.77f,0.78f,0.79f,false,textures.garageFloorTex,0.24f,32f,0.1f,0f,0f,0f,1f)
+        drawLitMesh(city.garageRoomMesh,modelMatrix,1f,1f,1f,false,textures.workshop,0f,-1f,0f,0.48f,0.48f,0.48f,1f)
+        drawLitMesh(city.garageFloorMesh,modelMatrix,0.88f,0.9f,0.98f,false,textures.garageFloorTex,0.14f,32f,0.1f,0f,0f,0f,1f)
 
         // Draw player's customized car centered at origin facing +Z
         drawCar(
@@ -1096,7 +1095,7 @@ class GameRenderer(
             return SceneLighting(
                 skyR = 0.05f, skyG = 0.06f, skyB = 0.09f,
                 lightDirX = 0.45f, lightDirY = 0.85f, lightDirZ = 0.55f,
-                lightR = 1.05f, lightG = 1.02f, lightB = 0.98f,
+                lightR = 0.87f, lightG = 0.86f, lightB = 0.84f,
                 ambR = 0.42f, ambG = 0.46f, ambB = 0.55f,
                 gndR = 0.12f, gndG = 0.13f, gndB = 0.18f,
                 fogStart = 18f, fogEnd = 48f,

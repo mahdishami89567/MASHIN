@@ -271,7 +271,7 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
     }
 
     fun zoomGarage(scaleFactor: Float) {
-        renderer.garageZoomDist = (renderer.garageZoomDist / scaleFactor).coerceIn(3.6f, 10.5f)
+        renderer.garageZoomDist = (renderer.garageZoomDist / scaleFactor).coerceIn(3.6f, 7.6f)
     }
 
     // Showroom car actions

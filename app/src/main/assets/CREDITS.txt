@@ -13,3 +13,4 @@ https://sketchfab.com/3d-models/vehicle-peugeot-206-33657ac0e044493daf495d45424e
 Via AllenAI Objaverse. Rescaled, split into moving panels, converted materials, re-rigged
 and combined with the game's interior, wheels, plates and accessories. 405 light map by Mehrdad995.
 Pars variant derived from the credited 405 shell with reshaped hood, fascia, and original twin reflector optics.
+Workshop wall artwork generated for the garage with OpenAI image generation.

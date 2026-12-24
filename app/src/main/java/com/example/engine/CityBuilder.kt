@@ -310,27 +310,16 @@ object CityBuilder {
 
         // Garage Showroom Environment (dark luxury automotive studio)
         val gRoom = MeshBuilder()
-        // Concrete bays, steel framing, roller shutters and recessed LED strips.
-        for(side in listOf(-1f,1f)){
-            for(row in 0..8){
-                val tint=0.34f+0.018f*(row%3)
-                gRoom.box(0f,row*0.66f+0.33f,8f*side,16f,0.65f,0.15f,tint,tint,tint)
-                gRoom.box(8f*side,row*0.66f+0.33f,0f,0.15f,0.65f,16f,tint,tint,tint)
-            }
-            for(i in -2..2){
-                val v=i*3.72f
-                gRoom.box(v,2.95f,side*7.85f,0.19f,5.9f,0.22f,0.12f,0.13f,0.14f)
-                gRoom.box(side*7.85f,2.95f,v,0.22f,5.9f,0.19f,0.12f,0.13f,0.14f)
-                gRoom.box(side*7.72f,2.1f,v,0.045f,2.7f,0.055f,1.6f,1.65f,1.7f)
-                gRoom.box(v,3.52f,side*7.68f,2.65f,0.09f,0.15f,1.85f,1.8f,1.65f)
-            }
-            for(i in 0..26)gRoom.box(-1.84f,i*0.124f,side*7.73f,3.43f,0.114f,0.1f,0.17f,0.19f,0.21f)
-            gRoom.box(0f,0.22f,side*7.76f,16f,0.44f,0.12f,0.11f,0.12f,0.13f)
-            gRoom.box(side*7.77f,0.22f,0f,0.12f,0.44f,16f,0.11f,0.12f,0.13f)
+        // Inward-facing workshop walls. Keep UVs upright when orbiting the car.
+        for(s in listOf(-1f,1f)){
+            val a=8f*s
+            gRoom.quad(-a,0f,-a, a,0f,-a, a,5.34f,-a, -a,5.34f,-a,
+                1f,1f,1f,0f,1f,1f,0f)
+            gRoom.quad(a,0f,-a, a,0f,a, a,5.34f,a, a,5.34f,-a,
+                1f,1f,1f,0f,1f,1f,0f)
         }
-
         val gFloor = MeshBuilder()
-        gFloor.planeY(0f, 0.0f, 0f, 16f, 16f, 1f, 1f, 1f, 4f, 4f)
+        gFloor.planeY(0f, 0.0f, 0f, 16f, 16f, 1f, 1f, 1f, 1f, 1f)
 
         val checkpoints = listOf(
             CheckpointGate(0f, -35f, 0f),

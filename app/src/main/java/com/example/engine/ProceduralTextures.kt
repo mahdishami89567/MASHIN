@@ -48,6 +48,7 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     val buildingDayTexB: Int
     val buildingNightTexA: Int
     val buildingNightTexB: Int
+    val workshop=upload(photo("workshop"),false)
     val garageFloorTex: Int
     val shopSigns: List<Int>
     val roadSignTex: List<Int>
@@ -217,16 +218,28 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     }
 
     private fun createGarageFloorBitmap(): Bitmap {
-        val size = 512
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
+        val size=1024
+        val bmp=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
         val rng=Random(97)
         val pixels=IntArray(size*size){i->
             val x=i%size;val y=i/size
-            val v=if(x%256<2 || y%256<2)58 else 107+rng.nextInt(-7,8)
-            Color.rgb(v,v+1,v+4)
+            val r2=(x-512)*(x-512)+(y-512)*(y-512)
+            val pool=(1f-r2/164000f).coerceIn(0f,1f)
+            val v=27+(pool*52).toInt()+rng.nextInt(-6,7)-(if(x%128==0||y%128==0)15 else 0)
+            Color.rgb(v,v+4,v+9)
         }
         bmp.setPixels(pixels,0,size,0,0,size,size)
+        val c=Canvas(bmp)
+        val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE}
+        pen.color=0xff1b222b.toInt()
+        pen.strokeWidth=6f
+        c.drawCircle(512f,512f,192f,pen)
+        pen.color=0xffb7babc.toInt()
+        pen.strokeWidth=1f
+        c.drawCircle(512f,512f,197f,pen)
+        pen.color=0xffffb527.toInt()
+        pen.strokeWidth=3.5f
+        for(i in 0..3)c.drawArc(RectF(320f,320f,704f,704f),i*90f+9f,72f,false,pen)
         return bmp
     }
 
@@ -327,7 +340,7 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     )
 
     fun dispose() {
-        val all = (listOf(parsLens,lamps405,skyTex, urbanTex, studioTex, softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, plateTex) + roadSignTex + shopSigns)
+        val all = (listOf(workshop,parsLens,lamps405,skyTex, urbanTex, studioTex, softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, plateTex) + roadSignTex + shopSigns)
             .filter { it != 0 }.toIntArray()
         GLES20.glDeleteTextures(all.size, all, 0)
     }
