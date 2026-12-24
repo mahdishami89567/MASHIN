@@ -18,3 +18,8 @@ local.properties
 debug.keystore
 .android-preview/
 /app/src/main/assets/fleet/
+*.p12
+*.jks
+*.keystore
+*Makoos-signing-password*
+*.idsig

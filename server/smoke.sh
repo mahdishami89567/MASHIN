@@ -1,8 +1,8 @@
 #!/bin/bash
 set -eu
 adb shell settings put secure immersive_mode_confirmations confirmed
-adb install apk/app-debug.apk
-adb shell am start -W -n nabzekhiaban.ir/com.example.MainActivity
+adb install apk/Makoos.apk
+adb shell am start -W -n ir.makoos.game/com.example.MainActivity
 sleep 20
 adb shell uiautomator dump /sdcard/initial.xml || true
 adb exec-out cat /sdcard/initial.xml > initial.xml
@@ -15,7 +15,7 @@ for v in ET.parse("initial.xml").iter("node"):
         break
 END
 sleep 3
-adb shell pidof nabzekhiaban.ir
+adb shell pidof ir.makoos.game
 adb exec-out screencap -p > garage.png
 adb shell uiautomator dump /sdcard/screen.xml || true
 adb exec-out cat /sdcard/screen.xml > screen.xml
@@ -44,7 +44,7 @@ for v in ET.parse("screen.xml").iter("node"):
 else: raise RuntimeError("Start control not found")
 PY
 sleep 8
-adb shell pidof nabzekhiaban.ir
+adb shell pidof ir.makoos.game
 adb exec-out screencap -p > drive.png
 python3 - <<'PY'
 import subprocess,struct,time
@@ -62,7 +62,7 @@ time.sleep(2)
 x,y=str(int(width*0.936)),str(int(height*0.785))
 subprocess.run(["adb","shell","input","swipe",x,y,x,y,"3000"],check=True)
 PY
-adb shell pidof nabzekhiaban.ir
+adb shell pidof ir.makoos.game
 adb exec-out screencap -p > moving.png
 python3 - <<'PY'
 import subprocess,struct,time
@@ -74,7 +74,7 @@ for mode in ("far","cabin","hood","bumper","exterior"):
     if mode in ("cabin","exterior"):
         with open(mode+".png","wb") as f:
             subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
-subprocess.run(["adb","shell","pidof","nabzekhiaban.ir"],check=True)
+subprocess.run(["adb","shell","pidof","ir.makoos.game"],check=True)
 PY
 
 adb shell input keyevent KEYCODE_HOME
@@ -82,6 +82,6 @@ sleep 3
 adb shell input swipe 530 1900 530 300 450
 sleep 3
 adb exec-out screencap -p > launcher.png
-adb shell am start -W -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:nabzekhiaban.ir
+adb shell am start -W -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:ir.makoos.game
 sleep 4
 adb exec-out screencap -p > appinfo.png

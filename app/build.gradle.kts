@@ -13,11 +13,11 @@ android {
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "nabzekhiaban.ir"
+    applicationId = "ir.makoos.game"
     minSdk = 24
     targetSdk = 36
-    versionCode = 10
-    versionName = "7.2"
+    versionCode = 11
+    versionName = "7.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -47,7 +47,7 @@ android {
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      if (!providers.gradleProperty("unsignedApk").isPresent) signingConfig = signingConfigs.getByName("release")
     }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
