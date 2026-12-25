@@ -102,7 +102,7 @@ fun RoomBar(vm:GameEngineViewModel,modifier:Modifier){
             if(me!=null)TextButton({vm.updateInput{ControlInput()};open=true}){
                 Text(if(speaking)"در حال ارسال صدا" else if(me.seconds>30)"آماده ${me.seconds-30}" else if(me.seconds>0)"${me.seconds} ثانیه • ${me.score}" else "باشگاه")
             }
-            Text("  "+link.message+"  "+link.count+"/8  "+link.code,color=Color.White,style=MaterialTheme.typography.labelSmall)
+            Text("  "+link.message+"  "+link.count+"/8  "+link.code+(if(link.ping>0)"   "+link.ping+" ms" else ""),color=Color.White,style=MaterialTheme.typography.labelSmall)
             if(link.online)TextButton({vm.updateInput{ControlInput()};visible=true}){Text("چت")}
             if(link.online)TextButton({
                 val intent=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"کد اتاق معکوس\n"+link.code)

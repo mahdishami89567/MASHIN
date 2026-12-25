@@ -488,16 +488,15 @@ class GameRenderer(
         room.send(physics.x,physics.z,physics.yawRad,physics.forwardSpeedMs,model.spec.id,cust.bodyColorRgb)
         for(peer in room.peers.values){
             val age=android.os.SystemClock.elapsedRealtime()-peer.time
-            if(age>12000L || abs(peer.x-camX)>settings.graphicsQuality.drawDistance || abs(peer.z-camZ)>settings.graphicsQuality.drawDistance)continue
-            val t=(age.toFloat()/peer.gap).coerceIn(0f,1f)
-            val extra=(age-peer.gap).coerceIn(0L,140L)*.001f
-            val delta=peer.yaw-peer.oldYaw
-            val heading=peer.oldYaw+atan2(sin(delta),cos(delta))*t
+            if(age>2500L || abs(peer.x-camX)>settings.graphicsQuality.drawDistance || abs(peer.z-camZ)>settings.graphicsQuality.drawDistance)continue
+            // Position at sample time plus bounded dead reckoning. Never coast after a stop.
+            val elapsed=(age+peer.lag).coerceIn(0L,170L)*.001f
+            val step=if(abs(peer.speed)<.35f)0f else elapsed*peer.speed
+            val heading=peer.yaw
             val remote=carModels.getOrPut(peer.model){fleet.load(CarCatalog.byId(peer.model))}
-            val vehicle=TrafficCar(peer.oldX+(peer.x-peer.oldX)*t+sin(heading)*peer.speed*extra,
-                peer.oldZ+(peer.z-peer.oldZ)*t+cos(heading)*peer.speed*extra,
+            val vehicle=TrafficCar(peer.x+sin(heading)*step,peer.z+cos(heading)*step,
                 heading,peer.speed,0f,peer.color,remote.spec.length,remote.spec.width,false,abs(sin(heading))>.7f,1f,0f,
-                wheelTravel=peer.travel+peer.speed*(extra-(1f-t)*peer.gap*.001f))
+                wheelTravel=peer.travel+step)
             drawSimpleTrafficCar(remote,vehicle,effectiveHeadlights)
         }
         // Pedestrians walk along the two sidewalks, outside the driving lanes.
@@ -910,7 +909,7 @@ class GameRenderer(
         GLES20.glUniform1f(litShader.uDent,dent)
         val imported=spec.id in Fleet.externalBodies
         val lenses=if(spec.id=="peugeot_405")textures.lamps405 else 0
-        val frontLens=if(spec.id=="peugeot_pars")textures.parsLens else lenses
+        val frontLens=if(spec.id in setOf("peugeot_pars","pars_turbo"))textures.parsLens else lenses
         val hlGlow = if(isGarage)0.0f else if (lightsOn) (if (highBeam) 1.55f else 1.15f) else 0.08f
         drawLitMesh(model.headlightsMesh, subMatrix, 1f, 0.98f, 0.90f, true, frontLens, 0.9f, 64f, 0.2f, hlGlow*(if(cust.coolLamp)0.47f else 1f),hlGlow*0.95f,hlGlow*(if(cust.coolLamp)1.5f else 0.80f), 1f)
         val tailGlow = if (lightsOn) 0.55f else 0.05f
@@ -995,7 +994,7 @@ class GameRenderer(
         drawLitMesh(model.trimMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.2f, 10f, 0f, 0f, 0f, 0f, 1f)
         drawLitMesh(model.glassMesh, subMatrix, 0.08f, 0.11f, 0.15f, false, 0, 0.9f, 64f, 0.4f, 0f, 0f, 0f, 0.85f)
         val optics=when(model.spec.id){
-            "peugeot_pars"->textures.parsLens
+            "peugeot_pars","pars_turbo"->textures.parsLens
             "peugeot_405"->textures.lamps405
             else->0
         }
@@ -1019,7 +1018,7 @@ class GameRenderer(
             System.arraycopy(modelMatrix, 0, wheelMatrix, 0, 16)
             Matrix.translateM(wheelMatrix, 0, wx, model.spec.wheelRadius, wz)
             Matrix.rotateM(wheelMatrix,0,tc.wheelTravel*57.29578f/model.spec.wheelRadius,1f,0f,0f)
-            drawLitMesh(if(model.spec.id=="peugeot_pars")model.rimMultiSpokeMesh else model.rimSteelMesh,wheelMatrix,0.65f,0.67f,0.71f,true,0,0.6f,45f,0.5f,0f,0f,0f,1f)
+            drawLitMesh(if(model.spec.id in setOf("peugeot_pars","pars_turbo"))model.rimMultiSpokeMesh else model.rimSteelMesh,wheelMatrix,0.65f,0.67f,0.71f,true,0,0.6f,45f,0.5f,0f,0f,0f,1f)
             drawLitMesh(model.tireMesh, wheelMatrix, 0.12f, 0.12f, 0.13f, false, 0, 0.08f, 6f, 0f, 0f, 0f, 0f, 1f)
         }
     }

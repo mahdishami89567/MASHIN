@@ -10,8 +10,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-data class Peer(val x:Float,val z:Float,val yaw:Float,val speed:Float,val model:String,val color:Int,val time:Long,val oldX:Float=x,val oldZ:Float=z,val oldYaw:Float=yaw,val travel:Float=0f,val gap:Long=100L)
-data class LinkState(val code:String="",val message:String="",val online:Boolean=false,val busy:Boolean=false,val count:Int=0)
+data class Peer(val x:Float,val z:Float,val yaw:Float,val speed:Float,val model:String,val color:Int,val time:Long,val oldX:Float=x,val oldZ:Float=z,val oldYaw:Float=yaw,val travel:Float=0f,val gap:Long=100L,val lag:Long=0L)
+data class LinkState(val code:String="",val message:String="",val online:Boolean=false,val busy:Boolean=false,val count:Int=0,val ping:Int=0)
 data class Driver(val slot:Int,val team:Int,val score:Int,val credit:Int,val car:String,val price:Int,val mode:String,val seconds:Int,val driven:String)
 class StreetRoom {
     val radio=Radio()
@@ -27,6 +27,7 @@ class StreetRoom {
     @Volatile private var socket:WebSocket?=null
     private var generation=0
     private var pending:Call?=null
+    @Volatile private var clockOffset=0L
     private var last=0L
     @Volatile var slot=0
     var host="nabzekhiaban-rooms.sititehran73.workers.dev"
@@ -69,8 +70,8 @@ class StreetRoom {
             radio.stop()
             peers=emptyMap()
             table.value=emptyList()
-            if(started && status !in listOf(404,1008) && retries<8){
-                val delay=if(status==429)15000L else minOf(12000L,800L shl minOf(4,retries))
+            if(started && status !in listOf(404,1008) && retries<24){
+                val delay=if(status==429)15000L else minOf(8000L,500L shl minOf(4,retries))
                 retries++
                 state.value=LinkState(c,"اتصال دوباره • $retries",busy=true)
                 main.postDelayed({if(gen==generation && socket==null)connect(c)},delay)
@@ -85,6 +86,10 @@ class StreetRoom {
             state.value=LinkState(c,"در حال اتصال…",busy=true)
             val request=Request.Builder().url("wss://$host/rooms/$c")
             if(token.isNotBlank())request.header("X-Resume",token)
+            clockOffset=0L
+            var best=Long.MAX_VALUE
+            var pingAt=0L
+            val latest=java.util.concurrent.ConcurrentHashMap<String,JSONObject>()
             val attempt=http.newWebSocket(request.build(),object:WebSocketListener(){
                 override fun onMessage(ws:WebSocket,bytes:okio.ByteString){
                     if(ws===socket && bytes.size==3200)radio.receive(bytes.toByteArray())
@@ -92,9 +97,24 @@ class StreetRoom {
                 override fun onMessage(ws:WebSocket,text:String){
                     if(text.length>2048)return
                     val obj=runCatching{JSONObject(text)}.getOrNull()?:return
+                    val received=SystemClock.elapsedRealtime()
+                    if(obj.has("p")){
+                        val id=obj.optString("id")
+                        if(latest.put(id,obj)!=null)return
+                    }
                     main.post {
                         if(gen!=generation || ws!==socket)return@post
-                        if(obj.has("pong"))return@post
+                        if(obj.has("pong")){
+                            val rtt=received-pingAt
+                            if(rtt in 0L..5000L && obj.has("at")){
+                                if(rtt<=best){
+                                    best=rtt+5
+                                    clockOffset=obj.getLong("at")-received+rtt/2
+                                }
+                                state.value=state.value.copy(ping=rtt.toInt())
+                            }
+                            return@post
+                        }
                         if(obj.has("table")){
                             val rows=obj.optJSONArray("table")?:return@post
                             table.value=(0 until minOf(8,rows.length())).mapNotNull{
@@ -114,21 +134,25 @@ class StreetRoom {
                             if(!started){started=true;ready()}
                             fun heartbeat(){
                                 if(gen!=generation || socket!==ws)return
+                                pingAt=SystemClock.elapsedRealtime()
                                 if(!ws.send("""{"ping":1}""")){fail(c,0);return}
-                                main.postDelayed({heartbeat()},9000)
+                                main.postDelayed({heartbeat()},4000)
                             }
-                            main.postDelayed({heartbeat()},9000)
+                            heartbeat()
                         }else if(obj.has("left"))peers=peers-obj.optString("left")
                         else runCatching {
-                            val p=obj.getJSONArray("p")
+                            val frame=latest.remove(obj.optString("id"))?:return@runCatching
+                            val p=frame.getJSONArray("p")
                             val id=obj.getString("id")
                             val x=p.getDouble(0).toFloat();val z=p.getDouble(1).toFloat()
                             val yaw=p.getDouble(2).toFloat();val speed=p.getDouble(3).toFloat()
                             val now=SystemClock.elapsedRealtime()
+                            val delay=if(clockOffset!=0L && frame.has("at"))now+clockOffset-frame.getLong("at") else now-received
+                            if(delay>700L)return@runCatching
                             val prev=peers[id]?.takeIf{now-it.time<700 && kotlin.math.hypot(x-it.x,z-it.z)<55f}
                             val gap=(now-(prev?.time?:now)).coerceIn(48L,220L)
                             val travel=(prev?.travel?:0f)+speed*gap*.001f
-                            if(id in peers||peers.size<7)peers=peers+(id to Peer(x,z,yaw,speed,CarCatalog.byId(p.getString(4)).id,p.getInt(5),now,prev?.x?:x,prev?.z?:z,prev?.yaw?:yaw,travel,gap))
+                            if(id in peers||peers.size<7)peers=peers+(id to Peer(x,z,yaw,speed,CarCatalog.byId(p.getString(4)).id,p.getInt(5),now,prev?.x?:x,prev?.z?:z,prev?.yaw?:yaw,travel,gap,delay.coerceIn(0L,180L)))
                         }
                         if(state.value.count!=1+peers.size)state.value=state.value.copy(count=1+peers.size)
                     }
@@ -154,9 +178,12 @@ class StreetRoom {
     fun send(x:Float,z:Float,yaw:Float,speed:Float,model:String,color:Int){
         val ws=socket?:return
         val now=SystemClock.elapsedRealtime()
-        if(!state.value.online||now-last<75||ws.queueSize()>8192)return
+        if(!state.value.online||now-last<48||ws.queueSize()>3200)return
         if(!x.isFinite()||!z.isFinite()||!yaw.isFinite()||!speed.isFinite())return
         last=now
-        ws.send(JSONArray().put(x.toDouble()).put(z.toDouble()).put(yaw.toDouble()%6.283185307).put(speed.coerceIn(-155f,155f).toDouble()).put(model).put(color and 0xffffff).toString())
+        val p=JSONArray().put(x.toDouble()).put(z.toDouble()).put(yaw.toDouble()%6.283185307).put(speed.coerceIn(-155f,155f).toDouble()).put(model).put(color and 0xffffff)
+        val offset=clockOffset
+        if(offset==0L)ws.send(p.toString())
+        else ws.send(JSONObject().put("p",p).put("at",now+offset).toString())
     }
 }

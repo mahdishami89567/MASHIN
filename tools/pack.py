@@ -8,7 +8,8 @@ assert len(files)>=17
 for file in files:
     d=file.parent
     shell=pathlib.Path("tools/shells")/(d.name+".zip")
-    pars=d.name=='peugeot_pars'
+    pars=d.name in ('peugeot_pars','pars_turbo')
+    if d.name=='r8_track':shell=shell.with_name('r8_v10.zip')
     if d.name=='samand_soren':shell=shell.with_name('samand.zip')
     if pars:
         shell=shell.with_name('peugeot_405.zip')
@@ -18,7 +19,7 @@ for file in files:
                 assert (d/name).is_file() and pathlib.Path(name).name==name
                 (d/name).write_bytes(f.read(name))
     wb,w,ww,r,c=map(float,file.read_text().split())
-    if d.name in ('peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','paykan_deluxe','atlas_4x4'):
+    if d.name in ('peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','r8_track','paykan_deluxe','atlas_4x4'):
         # Build active emitters from the real lens surfaces rather than leaving generic
         # floating blocks from the procedural rig. Preserve the signals and brake functions.
         def light_overlay(source,predicate,color):
@@ -57,7 +58,7 @@ for file in files:
         for k in range(0,len(raw),44):
             x,y,z,a,b,e=struct.unpack_from('<6f',raw,k)
             # Match the replacement bumpers and keep the cabin inside the narrow rally shell.
-            if shell.exists() and d.name in ('peugeot_pars','peugeot_405','peugeot_206'):
+            if shell.exists() and d.name in ('peugeot_pars','pars_turbo','peugeot_405','peugeot_206'):
                 sedan=pars or d.name=='peugeot_405'
                 if pars and name in ('headlightsMesh','bodyMesh','trimMesh','hoodMesh','plateFrontMesh'):
                     # Work in chassis coordinates so adjoining hood and fender edges stay aligned.
@@ -88,15 +89,20 @@ for file in files:
                         shine=.66+.28*min(1.,max(0.,(y-.44)/.16))
                         struct.pack_into('<3f',raw,k+32,shine*.94,shine*.97,shine)
                 struct.pack_into('<3f',raw,k,x,y,z)
-            if d.name in ('peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','paykan_deluxe','atlas_4x4'):
-                lengths={'peykan_classic':4.28,'dena_plus_turbo':4.56,'samand':4.502,'samand_soren':4.502,'gallardo':4.34,'r8_v10':4.43,'atlas_4x4':4.75,'paykan_deluxe':4.32}
+            if d.name in ('peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','r8_track','paykan_deluxe','atlas_4x4'):
+                lengths={'peykan_classic':4.28,'dena_plus_turbo':4.56,'samand':4.502,'samand_soren':4.502,'gallardo':4.34,'r8_v10':4.43,'r8_track':4.43,'atlas_4x4':4.75,'paykan_deluxe':4.32}
                 if name in ('plateFrontMesh','plateRearMesh'):
                     front=name=='plateFrontMesh'
                     z=(lengths[d.name]/2+.022)*(1 if front else -1)
-                    z+={'gallardo':.125,'r8_v10':.10,'paykan_deluxe':-.14,'atlas_4x4':-.055}.get(d.name,0)
+                    z+={'gallardo':.125,'r8_v10':.10,'r8_track':.10,'paykan_deluxe':-.14,'atlas_4x4':-.055}.get(d.name,0)
                     if front:y+=.11 if d.name=='peykan_classic' else .04
                     else:y+=.17 if d.name=='peykan_classic' else .22
                     struct.pack_into('<3f',raw,k,x,y,z)
+            if d.name in ('r8_track','pars_turbo') and name=='trimMesh':
+                # Satin graphite lower aero trim and contrast sill accent
+                if y<.24:
+                    accent=.092<y<.124 and abs(x)>.71
+                    struct.pack_into('<3f',raw,k+32,*((.94,.34,.06) if accent else (.055,.067,.085)))
             pts.append((x,y,z))
             l=math.sqrt(a*a+b*b+e*e)
             struct.pack_into('<3f',raw,k+12,*((a/l,b/l,e/l) if l else (0,1,0)))

@@ -7,6 +7,9 @@ import org.json.JSONObject
 class GamePreferences(context: Context) {
     private val prefs = context.getSharedPreferences("dandeh_akhar_save", Context.MODE_PRIVATE)
 
+    val giftKey=prefs.getString("giftKey",null) ?: java.util.UUID.randomUUID().toString().also{
+        prefs.edit().putString("giftKey",it).apply()
+    }
     fun loadProfile(): PlayerProfile {
         val raw = prefs.getString("profile_json", null) ?: return PlayerProfile()
         return runCatching {
@@ -16,6 +19,7 @@ class GamePreferences(context: Context) {
             for (i in 0 until ownedArr.length()) ownedSet.add(ownedArr.getString(i))
             if (ownedSet.isEmpty()) ownedSet.add("pride_131")
             PlayerProfile(
+                giftTotal = j.optLong("giftTotal",0L),
                 username = j.optString("username", "راننده مهمان"),
                 isGuest = j.optBoolean("isGuest", true),
                 cashToman = j.optLong("cashToman", 180_000_000L),
@@ -37,6 +41,7 @@ class GamePreferences(context: Context) {
         val arr = JSONArray()
         profile.ownedCarIds.forEach { arr.put(it) }
         val j = JSONObject().apply {
+            put("giftTotal",profile.giftTotal)
             put("username", profile.username)
             put("isGuest", profile.isGuest)
             put("cashToman", profile.cashToman)

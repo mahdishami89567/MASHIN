@@ -2,11 +2,29 @@ import {Miniflare} from 'miniflare';
 import WebSocket from 'ws';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
+import {createHash,randomUUID} from 'node:crypto';
 import fs from 'node:fs';
-const mf=new Miniflare({modules:true,script:fs.readFileSync('./worker.mjs','utf8'),compatibilityDate:'2025-09-01',durableObjects:{ROOM:{className:'Street',useSQLite:true}},ratelimits:{LIMIT:{namespace_id:'97342',simple:{limit:30,period:60}}}});
+const hash=s=>createHash('sha256').update(s).digest('hex')
+const admin=randomUUID()
+const mf=new Miniflare({modules:true,bindings:{ADMIN_HASH:hash(admin)},script:fs.readFileSync('./worker.mjs','utf8'),compatibilityDate:'2025-09-01',durableObjects:{ROOM:{className:'Street',useSQLite:true}},ratelimits:{LIMIT:{namespace_id:'97342',simple:{limit:30,period:60}}}});
 const sockets=[];
 try{
 const url=String(await mf.ready)+'rooms';
+const host=String(await mf.ready)
+const player=randomUUID(),id=hash(player).slice(0,16).toUpperCase()
+const manage=(data,key=admin)=>fetch(host+'manage',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(data)})
+const balance=async()=> (await (await fetch(host+'wallet',{headers:{Authorization:'Bearer '+player}})).json()).total
+assert.equal((await manage({},player)).status,403)
+assert.equal(await balance(),0)
+const gift={action:'gift',id,amount:38,op:randomUUID()}
+assert.equal((await manage({...gift,amount:-1})).status,400)
+await Promise.all([manage(gift),manage(gift),manage({...gift,op:randomUUID()})])
+assert.equal(await balance(),76)
+assert.equal((await (await manage({})).json()).history.length,2)
+await manage({action:'rooms',paused:true})
+assert.equal((await fetch(url,{method:'POST'})).status,503)
+await manage({action:'rooms',paused:false})
+console.log('PASS operator login, atomic grant, replay, history, room switch')
 const {code}=await (await fetch(url,{method:'POST'})).json();
 assert.match(code,/^[A-F0-9]{10}$/);
 const connect=async()=>{let w=new WebSocket(url.replace('http','ws')+'/'+code);sockets.push(w);let [msg]=await once(w,'message');assert(JSON.parse(msg).hello);return w};

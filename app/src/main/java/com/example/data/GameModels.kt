@@ -223,6 +223,7 @@ data class GameSettings(
 )
 
 data class PlayerProfile(
+    val giftTotal:Long=0L,
     val username: String = "راننده مهمان",
     val isGuest: Boolean = true,
     val cashToman: Long = 180_000_000L,

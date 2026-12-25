@@ -320,6 +320,8 @@ object CarCatalog {
         CarSpec("quick","کوییک","هاچ‌بک",CarBodyStyle.HATCHBACK,3.989f,1.688f,1.524f,2.412f,0.299f,0.185f,0.19f,0xBDC1C6,87f,128f,1063f,1.5f,160f,13.5f,5,Drivetrain.FWD,0.92f,0.95f,0.90f,210000000L),
         CarSpec("tiba","تیبا","سدان اقتصادی",CarBodyStyle.COMPACT_SEDAN,4.105f,1.641f,1.484f,2.41f,0.285f,0.175f,0.17f,0x987C70,87f,128f,1000f,1.5f,170f,13f,5,Drivetrain.FWD,0.9f,0.91f,0.84f,175000000L),
         CarSpec("shahin","شاهین","سدان توربو",CarBodyStyle.SPORT_SEDAN,4.446f,1.771f,1.49f,2.65f,0.308f,0.185f,0.17f,0x414951,110f,178f,1260f,1.5f,190f,12.7f,5,Drivetrain.FWD,1.05f,1.06f,1.03f,345000000L),
+        CarSpec("pars_turbo","پارس توربو","خیابانی",CarBodyStyle.MID_SEDAN,4.50f,1.73f,1.42f,2.67f,.32f,.225f,.123f,0x334655,212f,286f,1240f,2f,232f,7.2f,6,Drivetrain.FWD,1.24f,1.28f,1.27f,435000000L),
+        CarSpec("r8_track","آئودی R8 پیست","مسابقه‌ای",CarBodyStyle.SPORT_SEDAN,4.43f,1.90f,1.25f,2.65f,.333f,.275f,.094f,0xC62F24,610f,580f,1500f,5.2f,328f,3.4f,7,Drivetrain.AWD,1.57f,1.55f,1.51f,1860000000L),
         CarSpec("r8_v10","آئودی R8 V10","کوپه",CarBodyStyle.SPORT_SEDAN,4.43f,1.90f,1.25f,2.65f,.333f,.25f,.11f,0xA6B7C7,525f,530f,1620f,5.2f,315f,3.8f,6,Drivetrain.AWD,1.46f,1.36f,1.42f,1520000000L),
         CarSpec("gallardo","لامبورگینی گالاردو","سوپراسپرت",CarBodyStyle.SPORT_SEDAN,4.34f,1.90f,1.17f,2.56f,.324f,.27f,.11f,0xF5AF16,500f,510f,1490f,5f,309f,4.2f,6,Drivetrain.AWD,1.42f,1.32f,1.46f,1780000000L),
         CarSpec("paykan_deluxe","پیکان دولوکس","کلاسیک",CarBodyStyle.CLASSIC_SEDAN,4.32f,1.62f,1.43f,2.49f,.29f,.17f,.18f,0xE2D6B6,82f,132f,1050f,1.7f,154f,13.8f,4,Drivetrain.RWD,.88f,.88f,.82f,135000000L),

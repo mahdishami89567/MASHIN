@@ -1,10 +1,99 @@
 import { DurableObject } from "cloudflare:workers";
-const cars = new Set("pride_131 pride_111 peykan_classic nissan_blue peugeot_206 peugeot_405 peugeot_pars dena_plus_turbo tara_v4 drift_coupe_rwd suv_alborz super_azar peugeot_207 samand tiba quick shahin r8_v10 gallardo paykan_deluxe atlas_4x4 samand_soren".split(" "));
+const cars = new Set("pride_131 pride_111 peykan_classic nissan_blue peugeot_206 peugeot_405 peugeot_pars dena_plus_turbo tara_v4 drift_coupe_rwd suv_alborz super_azar peugeot_207 samand tiba quick shahin r8_v10 gallardo paykan_deluxe atlas_4x4 samand_soren r8_track pars_turbo".split(" "));
 const bad = status => new Response(null,{status});
+const hex=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,"0")).join("");
+const json=data=>Response.json(data,{headers:{"Cache-Control":"no-store"}});
+function panel(){
+ const nonce=crypto.randomUUID();
+ return new Response(`<!doctype html><html lang=fa dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>کنترل معکوس</title>
+<style nonce="${nonce}">
+*{box-sizing:border-box}body{margin:0;background:#09121e;color:#f1f5ff;font:16px/1.9 Tahoma,Arial}
+main{max-width:760px;margin:auto;padding:24px 16px}header,article{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:24px}h2{font-size:18px;margin:0}small,p{color:#9eb5cd}section{background:#131f30;border:1px solid #26364b;border-radius:20px;padding:20px;margin:16px 0}
+button,input{font:inherit;border:0;border-radius:11px;padding:11px 15px}input{display:block;width:100%;background:#08111d;color:white;border:1px solid #394b61;margin:6px 0 16px;direction:ltr}
+button{cursor:pointer;background:#ffba46;color:#131a22;font-weight:bold}button.alt{color:#a1eee3;background:#204148}button:disabled{opacity:.5}b,output{color:#64e4cc}article{border-top:1px solid #304056;padding:12px 0;font-size:14px}code{color:#ffce79;direction:ltr}output{position:sticky;top:0;background:#09121e;display:block}button:focus,input:focus{outline:2px solid #65e3c8}
+</style><main><header><h1>معکوس <small> / مدیریت بازی</small></h1><button id=out class=alt hidden>خروج</button></header><output role=status id=msg></output>
+<section id=login><form id=auth><label>کلید مدیریت<input id=key type=password required autocomplete=off></label><button>ورود به پنل</button></form></section>
+<div id=desk hidden><section><header><h2>اتاق‌های آنلاین</h2><b id=mode></b><button class=alt id=toggle></button></header><small>اتاق‌های فعال تا زمان خروج بازیکنان باز می‌مانند.</small></section>
+<section><h2>هدیه به راننده</h2><p>شناسه را از پروفایل بازی بگیر. هر سکه معادل یک میلیون تومان در بازی است.</p>
+<form id=gift><label>شناسه ۱۶ رقمی بازیکن<input id=driver required maxlength=16 pattern="[0-9a-fA-F]{16}"></label><label>تعداد سکه<input type=number min=1 max=10000 step=1 required id=qty></label><button id=send>ارسال سکه</button></form></section>
+<section><header><h2>آخرین پرداخت‌ها</h2><button id=refresh class=alt>به‌روزرسانی</button></header><div id=history></div></section></div></main>
+<script nonce="${nonce}">
+const el=id=>document.getElementById(id);
+let token='',paused=false,op=null;
+async function call(body={}){
+ const r=await fetch('/manage',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!r.ok)throw Error(r.status===403?'کلید اشتباه است':r.status===429?'یک دقیقه صبر کن':'عملیات انجام نشد');
+ const d=await r.json();paused=d.paused;
+ el('desk').hidden=el('out').hidden=false;el('login').hidden=true;
+ el('mode').textContent=paused?'ساخت اتاق متوقف است':'ساخت اتاق فعال است';
+ el('toggle').textContent=paused?'فعال‌سازی':'توقف ساخت اتاق';
+ el('history').replaceChildren();
+ for(const item of d.history){
+ const row=document.createElement('article');
+ for(const [tag,v] of [['code',item.id],['b',item.amount+' سکه'],['small',new Date(item.at).toLocaleString('fa-IR')]]){
+ const part=document.createElement(tag);part.textContent=v;row.append(part)}
+ el('history').append(row)}
+ if(!d.history.length)el('history').textContent='هنوز پرداختی ثبت نشده';
+ el('msg').textContent=body.action==='gift'?'پرداخت ثبت شد':'';
+}
+function fail(e){el('msg').textContent=e.message}
+el('auth').onsubmit=e=>{e.preventDefault();token=el('key').value.trim();el('key').value='';call().catch(fail)};
+el('out').onclick=()=>location.reload();
+el('refresh').onclick=()=>call().catch(fail);
+el('toggle').onclick=()=>{if(confirm(el('toggle').textContent+'؟'))call({action:'rooms',paused:!paused}).catch(fail)};
+el('gift').oninput=()=>op=null;
+el('gift').onsubmit=async e=>{
+ e.preventDefault();const id=el('driver').value.toUpperCase(),amount=Number(el('qty').value);
+ if(!confirm('ارسال '+amount+' سکه به '+id+'؟'))return;
+ el('send').disabled=true;
+ try{op=op||crypto.randomUUID();await call({action:'gift',id,amount,op});op=null;e.target.reset()}catch(e){fail(e)}finally{el('send').disabled=false}
+};
+</script></html>`,{headers:{"Content-Type":"text/html;charset=UTF-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+}
+async function control(db,req,path){
+ if(path==="/gate")return json({paused:!!await db.get("paused")});
+ if(path.startsWith("/balance/"))return json({total:await db.get("gift:"+path.slice(9))||0});
+ const p=await req.json();
+ if(p.action==="rooms"){
+   if(typeof p.paused!=="boolean")return bad(400);
+   await db.put("paused",p.paused);
+ }else if(p.action==="gift"){
+   const {id,amount,op}=p;
+   if(typeof id!=="string"||!/^[A-F0-9]{16}$/.test(id)||!Number.isInteger(amount)||amount<1||amount>10000||typeof op!=="string"||!/^[a-f0-9-]{36}$/.test(op))return bad(400);
+   const success=await db.transaction(async tx=>{
+     const prev=await tx.get("op:"+op);
+     if(prev)return prev.id===id&&prev.amount===amount;
+     const key="gift:"+id,total=(await tx.get(key)||0)+amount;
+     if(total>1000000)return false;
+     const entry={id,amount,at:Date.now()};
+     const history=[entry,...(await tx.get("history")||[])].slice(0,50);
+     await tx.put({[key]:total,["op:"+op]:entry,history});return true;
+   });
+   if(!success)return bad(409);
+ }
+ return json({paused:!!await db.get("paused"),history:await db.get("history")||[]});
+}
+
 export default {
   async fetch(req,env) {
     const path=new URL(req.url).pathname;
     if(path==="/health") return Response.json({version:2});
+    if(path==="/admin")return panel();
+    const store=()=>env.ROOM.get(env.ROOM.idFromName("management-v1"));
+    if(path==="/manage"||path==="/wallet"){
+      const ip=req.headers.get("CF-Connecting-IP")||"local";
+      if(!(await env.LIMIT.limit({key:path+ip})).success)return bad(429);
+      const auth=req.headers.get("Authorization")||"";
+      if(!auth.startsWith("Bearer ")||auth.length>100)return bad(403);
+      const digest=await hex(auth.slice(7));
+      if(path==="/wallet" && req.method==="GET" && /^[a-f0-9-]{36}$/.test(auth.slice(7)))return store().fetch("https://internal/balance/"+digest.slice(0,16).toUpperCase());
+      if(path!=="/manage"||req.method!=="POST"||digest!==env.ADMIN_HASH)return bad(403);
+      if(!req.headers.get("Content-Type")?.startsWith("application/json")||Number(req.headers.get("content-length")||9999)>512)return bad(400);
+      const body=await req.json().catch(()=>null);
+      if(!body || typeof body!=="object")return bad(400);
+      return store().fetch("https://internal/manage",{method:"POST",body:JSON.stringify(body)});
+    }
     const create=path==="/rooms" && req.method==="POST";
     if(!create && (!/^\/rooms\/[A-F0-9]{10}$/.test(path) || req.headers.get("Upgrade")?.toLowerCase()!=="websocket")) return bad(404);
     const ip=req.headers.get("CF-Connecting-IP") || "unknown";
@@ -12,6 +101,7 @@ export default {
     const code=create?crypto.randomUUID().slice(0,8).toUpperCase()+crypto.randomUUID().slice(0,2).toUpperCase():path.slice(7);
     const room=env.ROOM.get(env.ROOM.idFromName(code));
     if(create){
+      if((await (await store().fetch("https://internal/gate")).json()).paused)return bad(503);
       const res=await room.fetch("https://room/create",{method:"POST"});
       return res.ok?Response.json({code},{headers:{"Cache-Control":"no-store"}}):res;
     }
@@ -21,6 +111,8 @@ export default {
 export class Street extends DurableObject {
   async fetch(req){
     const db=this.ctx.storage, now=Date.now();
+    const url=new URL(req.url);
+    if(url.host==="internal")return control(db,req,url.pathname);
     const until=await db.get("until");
     if(req.method==="POST"){
       if(until) return bad(409);
@@ -28,7 +120,7 @@ export class Street extends DurableObject {
       await db.setAlarm(now+45000);
       return new Response("ok");
     }
-    if(!until || now>=until) return bad(404);
+    if(!until || (now>=until && !this.ctx.getWebSockets().length)) return bad(404);
     const peers=this.ctx.getWebSockets().filter(s=>s.readyState===1);
     const key=req.headers.get("X-Resume");
     const old=key && peers.find(s=>s.deserializeAttachment().resume===key);
@@ -122,7 +214,7 @@ export class Street extends DurableObject {
     try{p=JSON.parse(raw)}catch{return ws.close(1008,"json")}
     if(p?.ping===1){
       if(now-(a.ping||0)<2000)return;
-      a.last=a.ping=now;ws.serializeAttachment(a);ws.send('{"pong":1}');return;
+      a.last=a.ping=now;ws.serializeAttachment(a);ws.send(JSON.stringify({pong:1,at:now}));return;
     }
     if(typeof p?.op==="string")return this.command(ws,a,p,now);
     if(typeof p?.chat==="string"){
@@ -135,13 +227,19 @@ export class Street extends DurableObject {
       this.broadcast(ws,msg);
       return;
     }
+    let at=now;
+    if(Array.isArray(p?.p)){
+      if(!Number.isSafeInteger(p.at))return ws.close(1008,"timestamp");
+      if(p.at<now-650 || p.at<=(a.stamp||0)){ws.serializeAttachment(a);return}
+      at=Math.min(now,p.at);a.stamp=at;p=p.p;
+    }
     if(!Array.isArray(p)||p.length!==6)return ws.close(1008,"shape");
     const [x,z,yaw,speed,car,color]=p;
     if(![x,z,yaw,speed].every(Number.isFinite)||Math.abs(x)>9400||Math.abs(z)>9400||Math.abs(yaw)>6.29||Math.abs(speed)>160||!cars.has(car)||!Number.isInteger(color)||color<0||color>16777215)return ws.close(1008,"range");
-    if(now-(a.moved||0)<40){ws.serializeAttachment(a);return}
+    if(now-(a.moved||0)<26){ws.serializeAttachment(a);return}
     a.moved=now;
     const changed=a.v5 && this.score(a,p,now);
-    a.last=now;a.frame={id:a.id,p};ws.serializeAttachment(a);
+    a.last=now;a.frame={id:a.id,p,at};ws.serializeAttachment(a);
     this.broadcast(ws,a.frame);
     if(changed)this.lobby();
   }
@@ -154,6 +252,12 @@ export class Street extends DurableObject {
   async alarm(){
     const db=this.ctx.storage,now=Date.now(),until=await db.get("until");
     const peers=this.ctx.getWebSockets().filter(s=>s.readyState===1);
+    if(peers.some(s=>now-s.deserializeAttachment().last<60000) && until && until-now<3600000){
+      await db.put("until",now+7200000);
+      await db.delete("emptySince");
+      await db.setAlarm(now+30000);
+      return;
+    }
     if(!peers.length && until && now<until){
       const idle=await db.get("emptySince");
       if(!idle)await db.put("emptySince",now);

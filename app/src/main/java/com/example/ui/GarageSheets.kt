@@ -427,6 +427,13 @@ fun ProfileSheet(vm: GameEngineViewModel, profile: PlayerProfile) {
         ) {
             Text("ذخیره نام")
         }
+        val clipboard=androidx.compose.ui.platform.LocalClipboardManager.current
+        OutlinedButton(onClick={clipboard.setText(androidx.compose.ui.text.AnnotatedString(vm.giftId))},
+            modifier=Modifier.fillMaxWidth()){
+            Text("کپی شناسه هدیه  "+vm.giftId)
+        }
+        Button(onClick={vm.checkGifts()},modifier=Modifier.fillMaxWidth()){Text("دریافت هدیه • "+profile.giftTotal+" سکه دریافت شده")}
+        Text("هر سکه یک میلیون تومان به موجودی بازی اضافه می‌کند",color=TextSecondary)
         Text("رکوردهای شخصی", style = MaterialTheme.typography.titleMedium.copy(color = AmberGauge, fontWeight = FontWeight.Bold))
         StatRow("سطح بازیکن", "${profile.level} (تجربه ${profile.xp}/۵۰۰)")
         StatRow("موجودی", "${formatToman(profile.cashToman)} تومان")

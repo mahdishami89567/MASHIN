@@ -272,6 +272,22 @@ object CityBuilder {
                 addBuilding(if(z<0)bldB else bldA,roofs,colliders,miniBlds,signs,x+side*19f,z,30f,53f,height.toFloat(),if(side>0)Districts.places.firstOrNull{it.x==x && it.z==z}?.shop ?: rng.nextInt(4,13) else null,if(z>0)180f else 0f)
             }
         }
+        // Street-facing shops with awnings around the outer apartment blocks.
+        for(x in listOf(-425f,-285f,-165f,-52f,52f,165f,285f,425f))
+            for(z in listOf(-425f,-285f,285f,425f)){
+                if((x==285f && z==285f)||(x==-165f && z==-285f))continue
+                for(side in listOf(-1f,1f)){
+                    val cz=z+side*38f
+                    for(i in listOf(-1,1)){
+                        val cx=x+i*17f
+                        if(colliders.any{it.maxX>cx-15 && it.minX<cx+15 && it.maxZ>cz-8 && it.minZ<cz+8})continue
+                        val height=if(z<0)rng.nextInt(6,16) else rng.nextInt(10,27)
+                        addBuilding(if(i>0)bldB else bldA,roofs,colliders,miniBlds,signs,cx,cz,28f,14f,height.toFloat(),rng.nextInt(4,13),if(side>0)0f else 180f)
+                        props.box(cx,2.65f,cz+side*7.65f,26f,.22f,1.6f,if(i>0).12f else .58f,.28f,.29f)
+                        for(k in -2..2)props.box(cx+k*5.3f,1.32f,cz+side*7.11f,.14f,2.64f,.25f,.15f,.16f,.18f)
+                    }
+                }
+            }
         // Street lights along main boulevards
         for (p in listOf(-85f, -55f, 55f, 85f)) {
             addStreetLamp(props, lamps, ROAD_HALF_W + 1.2f, p)

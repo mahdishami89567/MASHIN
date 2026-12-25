@@ -126,7 +126,38 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
         },
     )
 
+    val giftId=java.security.MessageDigest.getInstance("SHA-256").digest(prefs.giftKey.toByteArray())
+        .take(8).joinToString(""){"%02X".format(java.util.Locale.US,it.toInt() and 255)}
+    private val walletClient=okhttp3.OkHttpClient.Builder().callTimeout(12,java.util.concurrent.TimeUnit.SECONDS).build()
+    private val giftHandler=android.os.Handler(android.os.Looper.getMainLooper())
+    private var checking=false
+    private var closed=false
+    fun checkGifts(manual:Boolean=true){
+        if(checking || closed)return
+        checking=true
+        val request=okhttp3.Request.Builder().url("https://nabzekhiaban-rooms.sititehran73.workers.dev/wallet")
+            .header("Authorization","Bearer "+prefs.giftKey).build()
+        walletClient.newCall(request).enqueue(object:okhttp3.Callback{
+            fun finish(total:Long)=giftHandler.post {
+                checking=false
+                if(closed)return@post
+                val old=_profile.value
+                if(total in 0L..1000000L && total>old.giftTotal){
+                    val delta=total-old.giftTotal
+                    val next=old.copy(giftTotal=total,cashToman=old.cashToman+delta*1000000L)
+                    prefs.saveProfile(next)
+                    _profile.value=next
+                    _toastMessage.value="هدیه دریافت شد • $delta سکه"
+                }else if(manual)_toastMessage.value=if(total<0)"ارتباط با سرور برقرار نشد" else "هدیه جدیدی نداری"
+            }
+            override fun onFailure(call:okhttp3.Call,e:java.io.IOException){finish(-1L)}
+            override fun onResponse(call:okhttp3.Call,response:okhttp3.Response){
+                finish(runCatching{response.use{org.json.JSONObject(it.body!!.string()).getLong("total")}}.getOrDefault(-1L))
+            }
+        })
+    }
     init {
+        checkGifts(false)
         syncRendererState()
     }
 
@@ -153,6 +184,8 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
     }
 
     override fun onCleared() {
+        closed=true
+        walletClient.dispatcher.cancelAll()
         renderer.room.leave()
         super.onCleared()
         audioPlayer.stop()
