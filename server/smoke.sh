@@ -1,6 +1,8 @@
 #!/bin/bash
 set -eu
 adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell wm size 720x1560
+adb shell wm density 280
 adb install apk/Makoos.apk
 adb shell am start -W -n ir.makoos.game/com.example.MainActivity
 sleep 20
@@ -43,7 +45,7 @@ for v in ET.parse("screen.xml").iter("node"):
         break
 else: raise RuntimeError("Start control not found")
 PY
-sleep 8
+sleep 22
 adb shell pidof ir.makoos.game
 adb exec-out screencap -p > drive.png
 python3 - <<'PY'
@@ -52,9 +54,11 @@ with open("drive.png","rb") as f:
     width,height=struct.unpack(">II",f.read(24)[16:])
 tap=["adb","shell","input","tap",str(int(width*.075)),str(int(height*.155))]
 subprocess.run(tap,check=True)
-time.sleep(6)
-subprocess.run(["adb","shell","uiautomator","dump","/sdcard/map.xml"],check=True)
-labels=subprocess.check_output(["adb","exec-out","cat","/sdcard/map.xml"]).decode()
+for i in range(5):
+    time.sleep(6)
+    subprocess.run(["adb","shell","uiautomator","dump","/sdcard/map.xml"],check=True)
+    labels=subprocess.check_output(["adb","exec-out","cat","/sdcard/map.xml"]).decode()
+    if "بستن" in labels: break
 with open("map.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
 assert "بستن" in labels, "Map overlay missing"
 subprocess.run(["adb","shell","input","tap",str(width//2),str(height//2)],check=True)
@@ -70,7 +74,7 @@ with open("drive.png","rb") as f:
     w,h=struct.unpack(">II",f.read(24)[16:])
 for mode in ("far","cabin","hood","bumper","exterior"):
     subprocess.run(["adb","shell","input","tap",str(int(w*0.794)),str(int(h*0.085))],check=True)
-    time.sleep(1.4)
+    time.sleep(4)
     if mode in ("cabin","exterior"):
         with open(mode+".png","wb") as f:
             subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)

@@ -1,0 +1,43 @@
+name: Check released APK
+on:
+  push:
+    branches: [check-makoos81]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir apk
+          curl -fsSL --retry 3 https://github.com/mahdishami89567/MASHIN/releases/download/v8.1/Makoos-8.1.apk -o apk/Makoos.apk
+          echo '52c3f7900039b7a1228317a8a58c7571a94a4293e62a7df9c388e600e6acdb1c  apk/Makoos.apk' | sha256sum -c -
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_5
+          script: bash server/smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator
+          path: |
+            garage.png
+            launcher.png
+            appinfo.png
+            pars.png
+            map.png
+            hatch.png
+            drive.png
+            moving.png
+            cabin.png
+            exterior.png
+            screen.xml
