@@ -1,0 +1,32 @@
+name: Publish Makoos 8.1
+on:
+  push:
+    branches: [distribute-v8-1]
+    paths: ['releases/8.1.patch']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51752150762
+          github-token: ${{ github.token }}
+          name: Makoos-unsigned
+      - name: Verify Android signature and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv app-release-unsigned.apk Makoos-8.1.apk
+          git apply -p2 releases/8.1.patch
+          echo '52c3f7900039b7a1228317a8a58c7571a94a4293e62a7df9c388e600e6acdb1c  Makoos-8.1.apk' | sha256sum -c -
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Makoos-8.1.apk
+          zip -q Makoos-8.1.zip Makoos-8.1.apk
+          unzip -p Makoos-8.1.zip | cmp - Makoos-8.1.apk
+          gh release create v8.1 --target 01a4e231c1a92e9df1175a1d160980dd319bd0a4 --title 'معکوس ۸.۱' --notes 'بهبود همگام‌سازی، گسترش بافت شهری، دو تیپ جدید و دریافت هدیه از پروفایل' Makoos-8.1.apk Makoos-8.1.zip
+          gh release view v8.1 --json assets --jq '.assets[].url'
