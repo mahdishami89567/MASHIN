@@ -161,7 +161,7 @@ class VehiclePhysics(
         val effMass = tuning.effectiveWeight(spec.weightKg)
         val effTopSpeedMs = tuning.effectiveTopSpeed(spec.topSpeedKmh) / 3.6f
         val effBrake = tuning.effectiveBrake(spec.brakePower)
-        val surfaceGrip = settings.weather.gripMultiplier*(if(CityLife.snow(x,z)) .62f else 1f)
+        val surfaceGrip = settings.weather.gripMultiplier
         val effGrip = tuning.effectiveGrip(spec.grip) * surfaceGrip * (0.78f + health * 0.22f)
 
         // Throttle & Reverse / Brake logic

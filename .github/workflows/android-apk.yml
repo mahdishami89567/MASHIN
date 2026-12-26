@@ -95,8 +95,7 @@ jobs:
           name: emulator
           path: |
             garage.png
-            life.png
-            walking.png
+            rewards.png
             store.png
             picker.png
             preview-*.png

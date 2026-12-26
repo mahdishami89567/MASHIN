@@ -122,22 +122,6 @@ fun DrivingHudOverlay(
     var utilityExpanded by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if(settings.damageEnabled && telemetry.cameraMode==com.example.data.CameraMode.COCKPIT && telemetry.healthPercent<.72f && !vm.renderer.walking){
-            Canvas(Modifier.fillMaxSize()){
-                val origin=Offset(size.width*.72f,size.height*.36f)
-                val radius=size.height*(1f-telemetry.healthPercent)*.46f
-                for(i in 0..10){
-                    var last=origin
-                    for(j in 1..5){
-                        val a=i*.571f+kotlin.math.sin(i*31f+j*7f)*.104f
-                        val end=origin+Offset(kotlin.math.cos(a),kotlin.math.sin(a))*((j/5f)*radius)
-                        drawLine(Color(0x99E3F3FF),last,end,1.3f)
-                        if(j==3)drawLine(Color(0x65FFFFFF),end,end+Offset(-kotlin.math.sin(a),kotlin.math.cos(a))*radius*.25f,1f)
-                        last=end
-                    }
-                }
-            }
-        }
         if (photoMode) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
@@ -547,8 +531,7 @@ fun DrivingHudOverlay(
                 }
             }
         }
-        if(!overview && !isPaused && modeResult==null && activeMode==GameMode.FREE_DRIVE && vm.renderer.room.state.value.code.isEmpty() && !vm.isTestDrive)CityControls(vm,telemetry)
-        if(!vm.renderer.walking && !overview && !isPaused && modeResult==null && activeMode==GameMode.FREE_DRIVE &&
+        if(!overview && !isPaused && modeResult==null && activeMode==GameMode.FREE_DRIVE &&
             telemetry.playerX in 35f..45f && telemetry.playerZ in -87f..-75f && telemetry.speedKmh in -5..5){
             Button(modifier=Modifier.align(Alignment.Center),onClick={
                 vm.renderer.exitGarage=true
@@ -564,7 +547,7 @@ fun DrivingHudOverlay(
                 Button(onClick={country=!country},modifier=Modifier.align(Alignment.TopStart).padding(12.dp)){
                     Text(if(country)"نقشه اطراف" else "نقشه ایران")
                 }
-                if(activeMode==GameMode.FREE_DRIVE && !vm.renderer.walking && vm.renderer.destination==null){
+                if(activeMode==GameMode.FREE_DRIVE){
                     val here=Iran.nearAhar(telemetry.playerX,telemetry.playerZ)
                     Column(Modifier.align(Alignment.CenterStart).padding(10.dp).width(158.dp).fillMaxHeight(.60f).verticalScroll(rememberScrollState())){
                         Button(onClick={vm.renderer.arrival=if(here)-1 else 0;overview=false}){Text(if(here)"بازگشت به تهران" else "سفر به اهر")}

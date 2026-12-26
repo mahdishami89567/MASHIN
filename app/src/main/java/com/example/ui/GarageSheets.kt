@@ -196,7 +196,6 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
 
         }
         if(vm.partGroup=="رنگ"){
-        OutlinedTextField(cust.sticker,{vm.updateCustomization(cust.copy(sticker=it.take(14)))},label={Text("نوشتهٔ روی درها")},singleLine=true)
         var mixing by remember{mutableStateOf(false)}
         ToggleChip("ساخت رنگ دلخواه",mixing){mixing=!mixing}
         if(mixing){

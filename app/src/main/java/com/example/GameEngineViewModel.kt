@@ -51,6 +51,18 @@ data class ModeResultState(
 
 class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEventListener {
     private val prefs = GamePreferences(app)
+    fun rewardDay()=(System.currentTimeMillis()+12_600_000L)/86_400_000L
+    fun claimReward(spin:Boolean):Int {
+        val p=_profile.value
+        val day=rewardDay()
+        if((if(spin)p.lastSpin else p.lastDaily)>=day)return 0
+        val coins=if(spin)listOf(1,2,3,5,8,10).random() else 3
+        val next=(if(spin)p.copy(lastSpin=day) else p.copy(lastDaily=day))
+            .copy(cashToman=p.cashToman+coins*1_000_000L)
+        prefs.saveProfile(next)
+        _profile.value=next
+        return coins
+    }
     val audioPlayer = EngineAudioPlayer(app.assets)
 
     private val _screen = MutableStateFlow(AppScreen.SPLASH)
@@ -104,7 +116,7 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
     private val sensorManager = app.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private var glReady = false
-    var isTestDrive = false
+    private var isTestDrive = false
 
     val renderer = GameRenderer(
         assets = app.assets,
@@ -199,83 +211,7 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
         syncRendererState()
     }
 
-    val trip=MutableStateFlow(-1)
-    val carrying=MutableStateFlow(false)
-    val cityNote=MutableStateFlow("")
-    fun today()=(System.currentTimeMillis()+12600000L)/86400000L
-    private fun saveLife(p:PlayerProfile,note:String){
-        prefs.saveProfile(p)
-        _profile.value=p
-        renderer.parked=p.parked
-        cityNote.value=note
-        _toastMessage.value=note
-    }
-    fun prize(spin:Boolean){
-        val p=_profile.value;val day=today()
-        if((if(spin)p.lastSpin else p.lastDaily)>=day)return
-        val award=if(spin)listOf(1,2,3,5,8,10).random() else 3
-        val next=if(spin)p.copy(lastSpin=day) else p.copy(lastDaily=day)
-        saveLife(next.copy(cashToman=p.cashToman+award*1000000L),"جایزه • $award سکه")
-    }
-    fun house(){
-        val p=_profile.value
-        if(!p.house && p.cashToman>=35000000L)saveLife(p.copy(cashToman=p.cashToman-35000000L,house=true),"خانه خریداری شد")
-    }
-    fun park(){
-        val p=_profile.value
-        if(p.house && !isTestDrive && renderer.room.state.value.code.isEmpty() && renderer.physics.speedMs<.8f &&
-            kotlin.math.hypot(renderer.physics.x+548f,renderer.physics.z+160f)<12f){
-            val cars=p.parked.split(",").filter{it in p.ownedCarIds}.toMutableList()
-            if(!cars.remove(p.selectedCarId))cars.add(0,p.selectedCarId)
-            saveLife(p.copy(parked=cars.take(3).joinToString(",")),"جای پارک ذخیره شد")
-        }
-    }
-    fun work(id:Int){
-        if(id !in 0..3 || isTestDrive || renderer.room.state.value.code.isNotBlank())return
-        if(_screen.value==AppScreen.GARAGE)startDriving(GameMode.FREE_DRIVE)
-        trip.value=id;carrying.value=false
-        renderer.destination=com.example.engine.CityLife.pickups[id]
-    }
-    fun collectTrip(){
-        val id=trip.value
-        if(id !in 0..3 || isTestDrive || renderer.walking || renderer.physics.speedMs>1f)return
-        val city=com.example.engine.CityLife
-        val stop=if(carrying.value)city.drops[id] else city.pickups[id]
-        if(kotlin.math.hypot(renderer.physics.x-stop.x,renderer.physics.z-stop.z)>13f)return
-        if(!carrying.value){
-            carrying.value=true;renderer.destination=city.drops[id];return
-        }
-        trip.value=-1;carrying.value=false;renderer.destination=null
-        val day=today();val week=(day+5)/7;val p=_profile.value
-        val n=if(p.jobDay==day)p.dailyJobs+1 else 1
-        val w=if(p.jobWeek==week)p.weeklyJobs+1 else 1
-        val award=listOf(4,6,10,5)[id]+(if(n==3)8 else 0)+(if(w==12)30 else 0)
-        saveLife(p.copy(jobDay=day,jobWeek=week,dailyJobs=n,weeklyJobs=w,jobCount=p.jobCount+1,
-            cashToman=p.cashToman+award*1000000L),"سفر تمام شد • $award سکه")
-    }
-    fun route(to:com.example.engine.Stop?){
-        if(_screen.value==AppScreen.GARAGE)startDriving(GameMode.FREE_DRIVE)
-        trip.value=-1;carrying.value=false;renderer.destination=to
-    }
-    fun used(id:String){
-        val car=CarCatalog.cars.firstOrNull{it.id==id}?:return
-        val p=_profile.value
-        if(id in p.ownedCarIds || id !in usedToday())return
-        val amount=car.priceToman*4/5
-        if(p.cashToman<amount)return
-        saveLife(p.copy(cashToman=p.cashToman-amount,selectedCarId=id,ownedCarIds=p.ownedCarIds+id),"خودروی کارکرده خریداری شد")
-        previewCar(id)
-    }
-    fun usedToday()=CarCatalog.cars.shuffled(kotlin.random.Random(today())).take(7).map{it.id}
-
     fun syncRendererState() {
-        renderer.parked=_profile.value.parked
-        renderer.ticket={giftHandler.post{
-            if(!isTestDrive && _screen.value==AppScreen.DRIVING){
-                val p=_profile.value
-                saveLife(p.copy(cashToman=(p.cashToman-1000000L).coerceAtLeast(0L)),"جریمهٔ رانندگی • یک سکه")
-            }
-        }}
         val carId = _previewCarId.value
         renderer.activeCarSpec = CarCatalog.byId(carId)
         renderer.activeCustomization = _customization.value
@@ -329,7 +265,6 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
     }
 
     fun startDriving(mode: GameMode = _activeMode.value, testDriveCarId: String? = null) {
-        trip.value=-1;renderer.destination=null;renderer.walking=false
         isTestDrive = testDriveCarId != null
         val targetId = testDriveCarId ?: _profile.value.selectedCarId
         _previewCarId.value = targetId
@@ -351,7 +286,6 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
     }
 
     fun returnToGarage() {
-        trip.value=-1;renderer.destination=null;renderer.walking=false
         renderer.room.leave()
         // Save session distance
         val dist = _telemetry.value.distanceSessionKm
@@ -482,7 +416,7 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
         val nextSelected = if (p.selectedCarId == carId) remaining.first() else p.selectedCarId
         val updated = p.copy(
             cashToman = p.cashToman + refund,
-            ownedCarIds = remaining, parked=p.parked.split(",").filter{it in remaining}.joinToString(","),
+            ownedCarIds = remaining,
             selectedCarId = nextSelected,
         )
         _profile.value = updated

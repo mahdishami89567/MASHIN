@@ -48,8 +48,6 @@ class GameRenderer(
     private val traffic = TrafficSystem()
     val room = com.example.StreetRoom()
     private lateinit var needle:GpuMesh
-    private var viewW=1
-    private var viewH=1
     private lateinit var woofer:GpuMesh
     private lateinit var signal:GpuMesh
     private val carModels = LinkedHashMap<String,CarModel>(16,.75f,true)
@@ -181,7 +179,6 @@ class GameRenderer(
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
-        viewW=width;viewH=height
         aspectRatio = width.toFloat() / height.coerceAtLeast(1).toFloat()
         Matrix.perspectiveM(projMatrix, 0, currentFov, aspectRatio, 0.18f, activeSettings.graphicsQuality.drawDistance + 160f)
     }
@@ -224,7 +221,6 @@ class GameRenderer(
         // Update Iranian license plate texture when changed
         val cust = activeCustomization
         physics.engineSwap=cust.swap;physics.ecu=cust.ecu
-        textures.lettering(cust.sticker)
         audioPlayer.style=if(cust.swap>0 && cust.soundStyle==0)cust.swap else when(cust.soundStyle){0->if(spec.id.contains("bmw")||spec.id.contains("benz")||spec.id.startsWith("r8"))2 else 1;else->cust.soundStyle-1}
         audioPlayer.pitch=cust.soundPitch*(1f+(spec.id.hashCode()%9)*.009f)
         audioPlayer.gain=cust.soundGain
@@ -286,93 +282,7 @@ class GameRenderer(
     }
 
     @Volatile var arrival=-2
-    @Volatile var walking=false
-    @Volatile var footRequest=false
-    @Volatile var parked=""
-    @Volatile var destination:Stop?=null
-    @Volatile var ticket:()->Unit={}
-    @Volatile var dirt=0f
-    @Volatile var washRequested=false
-    @Volatile var footX=0f
-    @Volatile var footZ=0f
-    @Volatile var footYaw=0f
-    private var patrol:TrafficCar?=null
-    private var timeout=0f
-    private val trail=java.util.ArrayDeque<Pair<Float,Float>>()
-    private var lastFine=0f
-    private var insideJunction=false
-    private fun cityStep(dt:Float){
-        val p=physics
-        if(footRequest){
-            footRequest=false
-            if(walking){
-                if(kotlin.math.hypot(footX-p.x,footZ-p.z)<5)walking=false else showBanner("به خودرو نزدیک شوید")
-            }else if(p.speedMs<.8f){
-                for(s in listOf(1f,-1f)){
-                    footX=p.x+cos(p.yawRad)*2.1f*s;footZ=p.z-sin(p.yawRad)*2.1f*s
-                    if(clearFoot(footX,footZ)){
-                        footYaw=p.yawRad-s*1.57f;walking=true
-                        p.vx=0f;p.vz=0f;p.speedMs=0f;p.yawRate=0f;p.forwardSpeedMs=0f
-                        break
-                    }
-                }
-            }
-        }
-        if(walking){
-            val i=controlInput
-            footYaw+=dt*2.35f*((if(i.steerLeft)1f else 0f)-(if(i.steerRight)1f else 0f)+i.wheelSteer)
-            val step=(i.throttle-i.brake)*dt*3.4f
-            val x=footX+sin(footYaw)*step;val z=footZ+cos(footYaw)*step
-            if(clearFoot(x,z)){footX=x;footZ=z}
-            return
-        }
-        if(washRequested){washRequested=false;dirt=0f;showBanner("بدنه شسته شد")}
-        dirt=min(1f,dirt+p.speedMs*dt*.00012f)
-        lastFine-=dt
-        val x=CityBuilder.axes.minByOrNull{abs(it-p.x)}?:0f
-        val z=CityBuilder.axes.minByOrNull{abs(it-p.z)}?:0f
-        val intersection=abs(x-p.x)<Streets.width(x)*.5f && abs(z-p.z)<Streets.width(z)*.5f
-        if(intersection && !insideJunction && lastFine<=0 && Districts.signalized(x,z)){
-            val red=traffic.phase(abs(p.vx)>abs(p.vz))==0
-            if(p.speedMs>25f || (red && p.speedMs>2f)){
-                lastFine=24f;ticket()
-                showBanner(if(red)"عبور از چراغ قرمز • یک سکه" else "دوربین سرعت • یک سکه")
-                if(p.speedMs>20f){
-                    val yaw=atan2(p.vx,p.vz)
-                    patrol=TrafficCar(p.x-16*sin(yaw),p.z-16*cos(yaw),yaw,20f,30f,0xEAF1ED,4.4f,1.8f,false,false,1f,0f)
-                    timeout=22f;trail.clear()
-                }
-            }
-        }
-        insideJunction=intersection
-        patrol?.let {car->
-            timeout-=dt
-            val end=trail.peekLast()
-            if(end==null || kotlin.math.hypot(end.first-p.x,end.second-p.z)>2f)trail.add(p.x to p.z)
-            val target=trail.first
-            val dx=target.first-car.x;val dz=target.second-car.z
-            val dist=kotlin.math.hypot(dx,dz)
-            if(dist<1.6f)trail.removeFirst() else{
-                car.yawRad=atan2(dx,dz)
-                val step=min(dist,dt*30f)
-                car.x+=step*dx/dist;car.z+=step*dz/dist;car.wheelTravel+=step
-            }
-            if(kotlin.math.hypot(car.x-p.x,car.z-p.z)<5f){
-                patrol=null;showBanner("پلیس متوقفت کرد");p.vx=0f;p.vz=0f;p.yawRate=0f
-            }else if(timeout<=0){patrol=null;showBanner("پایان تعقیب")}
-        }
-    }
-    private fun clearFoot(x:Float,z:Float):Boolean{
-        val dx=x-physics.x;val dz=z-physics.z
-        val yaw=physics.yawRad
-        if(abs(dx*cos(yaw)-dz*sin(yaw))<physics.spec.width*.5f+.18f &&
-            abs(dx*sin(yaw)+dz*cos(yaw))<physics.spec.length*.5f+.18f)return false
-        if(kotlin.math.hypot(x,z)<city.roundabout.radius || abs(x)>9199 || abs(z)>9199)return false
-        return city.colliders.none{x>it.minX-.27f && x<it.maxX+.27f && z>it.minZ-.27f && z<it.maxZ+.27f}
-    }
-
     private fun travel(index:Int){
-        walking=false;patrol=null
         if(index<0)physics.resetToRoad(-3f,-68f,0f)
         else{
             val p=Iran.towns.last()
@@ -387,7 +297,6 @@ class GameRenderer(
     private var rigs=emptyList<List<GpuMesh>>()
     private val people=mutableListOf<Walker>()
     private fun startModeInternal() {
-        walking=false;footRequest=false;patrol=null;lastFine=0f;insideJunction=false;dirt=0f
         people.clear()
         for(i in 0..11)people.add(Walker(if(i%2==0)13.8f else -13.8f,i*12f-80f,if(i%2==0)0f else 3.14159f,i%4))
         for(i in 0..5) people.add(Walker(2350f+if(i%2==0)11f else -11f,1872f+i*7f,0f,i%4,9f))
@@ -459,10 +368,10 @@ class GameRenderer(
 
     private fun renderDriving(model: CarModel, cust: CarCustomization, env: SceneLighting, dt: Float, rawDt: Float) {
         val settings = activeSettings
-        val travelIndex=arrival
-        if(travelIndex in -1..0){
+        val destination=arrival
+        if(destination in -1..0){
             arrival=-2
-            if(activeMode==GameMode.FREE_DRIVE)travel(travelIndex)
+            if(activeMode==GameMode.FREE_DRIVE)travel(destination)
         }
         val targetTraffic = if(room.state.value.code.isNotEmpty()) 0 else (settings.graphicsQuality.maxTraffic * settings.trafficDensity).toInt().coerceAtLeast(0)
         traffic.ensureCount(targetTraffic)
@@ -481,22 +390,15 @@ class GameRenderer(
                 peer.color,spec.length,spec.width,false,abs(sin(h))>.7f,1f,0f,wheelTravel=peer.travel+step)
             peer.model to car
         }
-        val solo=activeMode==GameMode.FREE_DRIVE && room.state.value.code.isEmpty()
-        val yard=if(solo && abs(physics.x+548)<100 && abs(physics.z+160)<100)
-            parked.split(",").filter{it.isNotBlank() && it!=model.spec.id}.take(3).mapIndexed{i,id->
-                val spec=CarCatalog.byId(id)
-                id to TrafficCar(-548f,-166.75f-i*3.5f,1.57f,0f,0f,spec.defaultColorRgb,spec.length,spec.width,false,true,1f,0f)
-            } else emptyList()
-        physics.obstacles=if(yard.isEmpty())traffic.cars else traffic.cars+yard.map{it.second}
+        physics.obstacles=traffic.cars
         physics.opponents=nearby.map{it.second}
 
         if(dt<=0f || modeFinished)room.send(physics.x,physics.z,physics.yawRad,0f,model.spec.id,cust.bodyColorRgb)
         if (dt > 0f && !modeFinished) {
             val ax=physics.x;val az=physics.z;val speed=physics.forwardSpeedMs
-            if(solo)cityStep(dt)
-            if(!walking)physics.step(dt, controlInput, settings, city.colliders, city.roundabout, city.worldHalfSize)
+            physics.step(dt, controlInput, settings, city.colliders, city.roundabout, city.worldHalfSize)
             for(p in people)p.step(dt,ax,az,physics.x,physics.z,physics.yawRad,model.spec.width,model.spec.length,speed)
-            if(!walking)traffic.step(dt, physics, settings)
+            traffic.step(dt, physics, settings)
             room.send(physics.x,physics.z,physics.yawRad,physics.forwardSpeedMs,model.spec.id,cust.bodyColorRgb)
 
             if (physics.crashedThisFrame) {
@@ -549,7 +451,7 @@ class GameRenderer(
         audioPlayer.boostBass=cust.bass
         // Update synthesized engine audio
         audioPlayer.update(
-            driving = !walking && !isPaused && !modeFinished,
+            driving = !isPaused && !modeFinished,
             rpm = physics.rpm * (1.12f - model.spec.engineLiters * 0.065f).coerceIn(0.82f,1.08f),
             maxRpm = physics.maxRpm,
             throttle = controlInput.throttle,
@@ -565,10 +467,7 @@ class GameRenderer(
         val targetFov = if(cameraMode==CameraMode.COCKPIT)69f else (56f + (speedKmh / 240f) * 16f).coerceIn(56f, 74f)
         currentFov += (targetFov - currentFov) * (5f * rawDt).coerceAtMost(1f)
         camShake = (camShake - rawDt * 1.4f).coerceAtLeast(0f)
-        if(walking){
-            camX=footX;camZ=footZ;camY=Routes.elevation(footX,footZ,camY-1.65f)+1.65f
-            camLookX=camX+sin(footYaw);camLookZ=camZ+cos(footYaw);camLookY=camY-.13f
-        }else updateDrivingCamera(model, rawDt)
+        updateDrivingCamera(model, rawDt)
 
         Matrix.perspectiveM(projMatrix, 0, currentFov, aspectRatio, 0.20f, settings.graphicsQuality.drawDistance + 180f)
         Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, camLookX, camLookY, camLookZ, 0f, 1f, 0f)
@@ -659,13 +558,7 @@ class GameRenderer(
             drawLitMesh(city.checkpointArchMesh, modelMatrix, 0f, 0.92f, 1f, false, 0, 0.4f, 12f, 0f, 0f, 0.72f, 0.85f, 0.82f)
         }
 
-        patrol?.let{drawSimpleTrafficCar(trafficSedanModel,it,true)}
-        destination?.let{
-            Matrix.setIdentityM(modelMatrix,0)
-            Matrix.translateM(modelMatrix,0,it.x,Routes.elevation(it.x,it.z,0f),it.z)
-            drawLitMesh(city.checkpointArchMesh,modelMatrix,1f,.68f,.03f,false,0,.4f,12f,0f,.7f,.45f,.05f,.85f)
-        }
-        for((id,vehicle) in nearby+yard){
+        for((id,vehicle) in nearby){
             val remote=carModels.getOrPut(id){fleet.load(CarCatalog.byId(id))}
             drawSimpleTrafficCar(remote,vehicle,effectiveHeadlights)
         }
@@ -730,34 +623,6 @@ class GameRenderer(
             particles.drawRain(unlitShader, vpMatrix, physics.x, physics.z, settings.graphicsQuality.rainCount, rawDt)
         }
 
-        if(cameraMode==CameraMode.COCKPIT && !walking && settings.graphicsQuality!=com.example.data.GraphicsQuality.LOW){
-            val w=viewW/5;val h=viewH/8;val x=(viewW-w)/2;val y=viewH-h-6
-            GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
-            GLES20.glScissor(x-3,y-3,w+6,h+6)
-            GLES20.glClearColor(.03f,.035f,.04f,1f)
-            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-            GLES20.glScissor(x,y,w,h)
-            GLES20.glViewport(x,y,w,h)
-            GLES20.glClearColor(if(nightBoost>0f).08f else .58f,if(nightBoost>0f).1f else .71f,if(nightBoost>0f).17f else .89f,1f)
-            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-            Matrix.perspectiveM(projMatrix,0,33f,w.toFloat()/h,.25f,180f)
-            projMatrix[0]*=-1f
-            GLES20.glFrontFace(GLES20.GL_CW)
-            Matrix.setLookAtM(viewMatrix,0,physics.x,physics.y+1.52f,physics.z,physics.x-fwdX,physics.y+1.42f,physics.z-fwdZ,0f,1f,0f)
-            Matrix.multiplyMM(vpMatrix,0,projMatrix,0,viewMatrix,0)
-            GLES20.glUseProgram(litShader.programId)
-            Matrix.setIdentityM(modelMatrix,0)
-            fun mirrorMesh(m:GpuMesh,tex:Int=0)=drawLitMesh(m,modelMatrix,1f,1f,1f,tex==0,tex,.05f,4f,0f,0f,0f,0f,1f)
-            mirrorMesh(city.roadsMesh,textures.roadTex);mirrorMesh(city.markingsMesh)
-            mirrorMesh(city.buildingsMeshA,bTexA);mirrorMesh(city.buildingsMeshB,bTexB)
-            mirrorMesh(city.propsMesh)
-            for(tc in traffic.cars+listOfNotNull(patrol))if(abs(tc.x-physics.x)<85 && abs(tc.z-physics.z)<85)
-                drawSimpleTrafficCar(if(tc.colorRgb==0x1565C0)trafficPickupModel else trafficSedanModel,tc,effectiveHeadlights)
-            for((id,tc) in nearby)carModels[id]?.let{drawSimpleTrafficCar(it,tc,effectiveHeadlights)}
-            GLES20.glFrontFace(GLES20.GL_CCW)
-            GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
-            GLES20.glViewport(0,0,viewW,viewH)
-        }
         // Emit HUD telemetry at ~20Hz so UI stays buttery smooth
         hudEmitAccum += rawDt
         if (hudEmitAccum >= 0.05f) {
@@ -793,15 +658,15 @@ class GameRenderer(
                     distanceSessionKm = physics.distanceMeters / 1000f,
                     fps = currentFps,
                     cameraMode = cameraMode,
-                    playerX = if(walking)footX else physics.x,
-                    playerZ = if(walking)footZ else physics.z,
-                    playerYawRad = if(walking)footYaw else physics.yawRad,
+                    playerX = physics.x,
+                    playerZ = physics.z,
+                    playerYawRad = physics.yawRad,
                     nearGasStation = (gdx * gdx + gdz * gdz) < 220f,
                     statusBannerFa = statusBanner,
                     trafficDots = traffic.cars.map { Pair(it.x, it.z) } + room.peers.values.map { Pair(it.x,it.z) },
-                    checkpointX = cp?.x ?: destination?.x ?: 0f,
-                    checkpointZ = cp?.z ?: destination?.z ?: 0f,
-                    hasCheckpoint = hasCp || destination!=null,
+                    checkpointX = cp?.x ?: 0f,
+                    checkpointZ = cp?.z ?: 0f,
+                    hasCheckpoint = hasCp,
                     modeFinished = modeFinished,
                     crashedWarning = physics.crashedThisFrame,
                     isDrifting = physics.isDrifting,
@@ -990,7 +855,6 @@ class GameRenderer(
     ) {
         val spec = model.spec
         val bodyCol = rgbToFloats(cust.bodyColorRgb)
-        if(!isGarage && dirt>0f)for(i in 0..2)bodyCol[i]=bodyCol[i]*(1f-.43f*dirt)+(.18f-.04f*i)*dirt
         val roofCol = if (cust.roofColorRgb != null) rgbToFloats(cust.roofColorRgb) else bodyCol
         val rimCol = rgbToFloats(cust.rimColorRgb)
         val calCol = rgbToFloats(cust.caliperColorRgb)
@@ -1032,15 +896,7 @@ class GameRenderer(
         GLES20.glUniform1f(litShader.uDent,dent)
         // Main painted body
         drawLitMesh(model.bodyMesh, subMatrix, bodyCol[0], bodyCol[1], bodyCol[2], true, 0, f.specular, f.shininess, f.metallic, 0f, 0f, 0f, 1f)
-        if(textures.badge!=0 || cust.seat!=0){
             for(side in listOf(-1f,1f)){
-                if(textures.badge!=0){
-                    System.arraycopy(subMatrix,0,wheelMatrix,0,16)
-                    Matrix.translateM(wheelMatrix,0,side*(spec.width*.5f+.026f),.425f,.265f)
-                    Matrix.rotateM(wheelMatrix,0,side*90f,0f,1f,0f)
-                    Matrix.scaleM(wheelMatrix,0,.81f,.203f,1f)
-                    drawLitMesh(city.signQuadMesh,wheelMatrix,1f,1f,1f,false,textures.badge,0f,-1f,0f,.09f,.09f,.09f,1f)
-                }
                 if(cust.seat!=0){
                     System.arraycopy(subMatrix,0,wheelMatrix,0,16)
                     Matrix.translateM(wheelMatrix,0,side*spec.width*.20f,model.hoodPivotY*.84f,model.hoodPivotZ-.98f)
@@ -1048,7 +904,6 @@ class GameRenderer(
                     drawLitMesh(signal,wheelMatrix,.56f,if(cust.seat==1).25f else .036f,.06f,false,0,.27f,14f,0f,.03f,0f,0f,1f)
                 }
             }
-        }
         if(cust.bass && spec.bodyStyle!=com.example.data.CarBodyStyle.PICKUP){
             System.arraycopy(subMatrix,0,wheelMatrix,0,16)
             Matrix.translateM(wheelMatrix,0,0f,.635f,-spec.length*.5f+.54f)
@@ -1212,7 +1067,7 @@ class GameRenderer(
         Matrix.translateM(subMatrix, 0, 0f, model.spec.clearance, 0f)
         drawLitMesh(model.bodyMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
         drawLitMesh(model.roofMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
-        if(model.spec.id in Fleet.externalBodies || model.spec.id in setOf("tara_v4","quick","shahin","tiba","nissan_blue")){
+        if(model.spec.id in Fleet.externalBodies){
             fun panel(mesh:GpuMesh,x:Float,y:Float,z:Float){
                 System.arraycopy(subMatrix,0,wheelMatrix,0,16)
                 Matrix.translateM(wheelMatrix,0,x,y,z)

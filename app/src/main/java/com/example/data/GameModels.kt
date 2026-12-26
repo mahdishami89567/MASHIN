@@ -184,7 +184,7 @@ data class TuningLevels(
 }
 
 data class CarCustomization(
-    val sticker:String="",val seat:Int=0,val wheelStyle:Int=0,val swap:Int=0,val ecu:Int=0,
+    val seat:Int=0,val wheelStyle:Int=0,val swap:Int=0,val ecu:Int=0,
     val bodyColorRgb: Int = 0xD9D9DF,
     val paintFinish: PaintFinish = PaintFinish.GLOSS,
     val roofColorRgb: Int? = null, // null = same as body
@@ -246,8 +246,7 @@ data class GameSettings(
 
 data class PlayerProfile(
     val claimedKm:Int=0,
-    val lastDaily:Long=-1,val lastSpin:Long=-1,val dailyJobs:Int=0,val jobDay:Long=-1,val weeklyJobs:Int=0,val jobWeek:Long=-1,
-    val house:Boolean=false,val parked:String="",val jobCount:Int=0,
+    val lastDaily:Long=-1,val lastSpin:Long=-1,
     val giftTotal:Long=0L,
     val username: String = "راننده مهمان",
     val isGuest: Boolean = true,
