@@ -1,4 +1,5 @@
 package com.example.ui
+import androidx.compose.ui.draw.clip
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
