@@ -38,10 +38,29 @@ def open_panel(name,expected,filename):
             else:
                 subprocess.run(["adb","logcat","-d","-b","crash","-t","50"])
                 raise AssertionError(filename)
+            if filename=="picker":
+                targets={"نیسان آبی":"nissan","پژو ۲۰۶":"206","تارا":"tara","کوییک":"quick","تیبا":"tiba","شاهین":"shahin"}
+                for direction in [1,-1,-1,-1]:
+                    subprocess.run(["adb","shell","input","swipe",*(["240","636","1390","636"] if direction==1 else ["1360","636","490","636"]),"610"],check=True)
+                    time.sleep(3)
+                    subprocess.run(["adb","shell","uiautomator","dump","/sdcard/list.xml"],check=True)
+                    xml=subprocess.check_output(["adb","exec-out","cat","/sdcard/list.xml"])
+                    for node in ET.fromstring(xml).iter("node"):
+                        label=node.get("text")
+                        if label not in targets:continue
+                        l,t,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
+                        if t<550 or r-l<32:continue
+                        subprocess.run(["adb","shell","input","tap",str((l+r)//2),str((t+b)//2)],check=True)
+                        time.sleep(6)
+                        with open("preview-"+targets.pop(label)+".png","wb") as f:
+                            subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
+                    if not targets:break
+                print("Not captured:",list(targets))
             subprocess.run(["adb","shell","input","keyevent","KEYCODE_BACK"],check=True)
             time.sleep(5)
             return
     raise RuntimeError(filename)
+assert "بازی با دوستان" not in open("screen.xml").read()
 open_panel("شخصی‌سازی","بال عقب","parts")
 open_panel("تقویت","توربو","upgrades")
 open_panel("نمایشگاه","پایداری","picker")

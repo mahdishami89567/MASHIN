@@ -22,11 +22,12 @@ def render(path):
   dx,dy,dz=node['translation']
   for x,y,z,a,b,c,_,__,r,g,t in struct.iter_unpack('<11f',raw[off:off+view['byteLength']]):
    x+=dx;y+=dy;z+=dz
+   if path.stem=="nissan_blue" and name in ("bodyMesh","roofMesh","rightDoorMesh","leftDoorMesh","trunkMesh","hoodMesh"):r,g,t=r*.08,g*.39,t*.87
    if 'glass' in name.lower():r,g,t=.13,.18,.24
    if 'tire' in name.lower():r,g,t=.095,.10,.12
-   if 'rim' in name.lower():r,g,t=.82,.85,.89
+   if name.lower().startswith('rim'):r,g,t=.82,.85,.89
    shade=125+90*max(0,b)+65*abs(a)+32*abs(c)
-   pts.append((.50*x-.866*z,-.986*y+.16*(.866*x+.5*z),.866*x+.5*z+.16*y,
+   pts.append((.77*x-.638*z,-.986*y+.16*(.638*x+.77*z),.638*x+.77*z+.16*y,
      bytes([min(255,max(0,int(ch*shade))) for ch in (r,g,t)])+b'\xff'))
  xmin=min(p[0] for p in pts);xmax=max(p[0] for p in pts)
  ymin=min(p[1] for p in pts);ymax=max(p[1] for p in pts)

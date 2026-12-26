@@ -97,6 +97,7 @@ jobs:
             garage.png
             store.png
             picker.png
+            preview-*.png
             parts.png
             upgrades.png
             start.png

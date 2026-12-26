@@ -20,6 +20,8 @@ for file in files:
                 assert (d/name).is_file() and pathlib.Path(name).name==name
                 (d/name).write_bytes(f.read(name))
     wb,w,ww,r,c=map(float,file.read_text().split())
+    import coachwork
+    coachwork.build(d,wb,w,ww,r,c)
     if d.name in ('drift_coupe_rwd','peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','r8_track','paykan_deluxe','atlas_4x4'):
         # Build active emitters from the real lens surfaces rather than leaving generic
         # floating blocks from the procedural rig. Preserve the signals and brake functions.
@@ -85,10 +87,6 @@ for file in files:
                 if not sedan:
                     if name=='interiorMesh' and abs(x)>.56:
                         x=math.copysign(.56+(abs(x)-.56)*.46,x)
-                    # Lens surfaces in the original atlas share the trim material.
-                    if name=='headlightsMesh' or (name=='trimMesh' and z>1.51 and .41<y<.65 and .24<abs(x)<.68):
-                        shine=.66+.28*min(1.,max(0.,(y-.44)/.16))
-                        struct.pack_into('<3f',raw,k+32,shine*.94,shine*.97,shine)
                 struct.pack_into('<3f',raw,k,x,y,z)
             if d.name in ('drift_coupe_rwd','peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','r8_track','paykan_deluxe','atlas_4x4'):
                 lengths={'drift_coupe_rwd':4.46,'peykan_classic':4.28,'dena_plus_turbo':4.56,'samand':4.502,'samand_soren':4.502,'gallardo':4.34,'r8_v10':4.43,'r8_track':4.43,'atlas_4x4':4.75,'paykan_deluxe':4.32}
