@@ -96,6 +96,7 @@ jobs:
           path: |
             garage.png
             store.png
+            picker.png
             launcher.png
             appinfo.png
             pars.png

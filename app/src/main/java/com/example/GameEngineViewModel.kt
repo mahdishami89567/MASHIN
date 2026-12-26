@@ -232,6 +232,9 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
 
     fun openSheet(sheet: GarageSheet) {
         if (_garageSheet.value == GarageSheet.ONLINE_INFO && sheet != GarageSheet.ONLINE_INFO) renderer.room.leave()
+        if(_garageSheet.value==GarageSheet.SHOWROOM && sheet!=GarageSheet.SHOWROOM && _profile.value.selectedCarId!=_previewCarId.value)
+            previewCar(_profile.value.selectedCarId)
+        renderer.choosingCar=sheet==GarageSheet.SHOWROOM
         _garageSheet.value = sheet
         // Close doors automatically when leaving customize sheet
         if (sheet != GarageSheet.CUSTOMIZE) {
@@ -254,6 +257,7 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
         _customization.value = prefs.loadCustomization(targetId)
         _tuning.value = prefs.loadTuning(targetId)
         _activeMode.value = mode
+        renderer.choosingCar=false
         _garageSheet.value = GarageSheet.NONE
         _isPaused.value = false
         _photoMode.value = false

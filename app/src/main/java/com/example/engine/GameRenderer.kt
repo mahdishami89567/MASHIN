@@ -42,6 +42,7 @@ class GameRenderer(
     private lateinit var textures: ProceduralTextures
     private lateinit var city: CityScene
     private lateinit var particles: ParticleSystem
+    @Volatile var choosingCar=false
     @Volatile var garageTurntable=false
     private val traffic = TrafficSystem()
     val room = com.example.StreetRoom()
@@ -333,12 +334,13 @@ class GameRenderer(
         if(garageTurntable)garageOrbitYawDeg=(garageOrbitYawDeg+dt*13f)%360f
         val yawRad = Math.toRadians(garageOrbitYawDeg.toDouble()).toFloat()
         val pitchRad = Math.toRadians(garageOrbitPitchDeg.coerceIn(6f, 52f).toDouble()).toFloat()
-        val dist = (garageZoomDist * (1.98f/aspectRatio).coerceIn(1f,1.2f)).coerceIn(3.6f,7.6f)
+        val dist = (if(choosingCar) (garageZoomDist*1.14f).coerceIn(5.15f,7f) else garageZoomDist) * (1.98f/aspectRatio).coerceIn(1f,1.2f)
         val cx = sin(yawRad) * cos(pitchRad) * dist
         val cy = (sin(pitchRad) * dist + 0.85f).coerceAtLeast(0.7f)
         val cz = cos(yawRad) * cos(pitchRad) * dist
 
         Matrix.perspectiveM(projMatrix, 0, 48f, aspectRatio, 0.2f, 80f)
+        if(choosingCar){projMatrix[8]=-.32f;projMatrix[9]=-.18f}
         Matrix.setLookAtM(viewMatrix, 0, cx, cy, cz, 0f, 0.72f, 0f, 0f, 1f, 0f)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
@@ -825,14 +827,14 @@ class GameRenderer(
             }
             CameraMode.COCKPIT -> {
                 val chassisY = model.spec.clearance + (activeCustomization.frontRideHeight + activeCustomization.rearRideHeight) * 0.5f
-                val eyeLocalX = model.steerPivotX - .055f
-                val eyeLocalY = chassisY + (model.steerPivotY + .315f).coerceAtMost(model.spec.height-chassisY-.12f)
-                val eyeLocalZ = model.steerPivotZ - .57f
+                val eyeLocalX = model.steerPivotX - .092f
+                val eyeLocalY = chassisY + (model.steerPivotY + .278f).coerceAtMost(model.spec.height-chassisY-.12f)
+                val eyeLocalZ = model.steerPivotZ - .62f
                 camX = physics.x + fwdX * eyeLocalZ + leftX * eyeLocalX + shakeX * 0.25f
                 camY = physics.y + eyeLocalY + shakeY * 0.2f
                 camZ = physics.z + fwdZ * eyeLocalZ + leftZ * eyeLocalX
                 camLookX = camX + fwdX * 14f * lookSign
-                camLookY = camY - 1.94f
+                camLookY = camY - 2.48f
                 camLookZ = camZ + fwdZ * 14f * lookSign
             }
             CameraMode.HOOD -> {
@@ -976,16 +978,22 @@ class GameRenderer(
         drawLitMesh(model.interiorMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.12f, 8f, 0f, 0.065f+neonCol[0]*(if(cust.cabinGlow)0.18f else 0f),0.067f+neonCol[1]*(if(cust.cabinGlow)0.18f else 0f),0.068f+neonCol[2]*(if(cust.cabinGlow)0.18f else 0f),1f)
         val swM = FloatArray(16)
         System.arraycopy(subMatrix, 0, swM, 0, 16)
-        Matrix.translateM(swM, 0, model.steerPivotX, model.steerPivotY, model.steerPivotZ)
+        Matrix.translateM(swM, 0, model.steerPivotX, model.steerPivotY-.028f, model.steerPivotZ-.069f)
         Matrix.rotateM(swM, 0, -18f, 1f, 0f, 0f) // tilted toward driver
         Matrix.rotateM(swM, 0, -Math.toDegrees(steerRad.toDouble()).toFloat() * 3.8f, 0f, 0f, 1f)
         drawLitMesh(model.steeringWheelMesh, swM, 1f, 1f, 1f, true, 0, 0.25f, 18f, 0.2f, 0f, 0f, 0f, 1f)
 
         if(!isGarage && cameraMode==CameraMode.COCKPIT){
+            val warm=spec.id in setOf("peugeot_405","peugeot_pars","peykan_classic","nissan_blue","paykan_deluxe","peugeot_206")
+            System.arraycopy(subMatrix,0,swM,0,16)
+            Matrix.translateM(swM,0,model.steerPivotX,model.steerPivotY*1.02f/.94f,model.steerPivotZ+.011f)
+            Matrix.rotateM(swM,0,180f,0f,1f,0f)
+            Matrix.scaleM(swM,0,.354f,.150f,1f)
+            drawLitMesh(city.signQuadMesh,swM,1f,1f,1f,false,textures.gauges[if(warm)1 else 0],.04f,5f,0f,.035f,.04f,.04f,1f)
             for(i in 0..1){
-                val dial=if(i==0)physics.speedMs*3.6f/240f else physics.rpm/8500f
+                val dial=if(i==0)physics.speedMs*3.6f/240f else physics.rpm/8000f
                 System.arraycopy(subMatrix,0,swM,0,16)
-                Matrix.translateM(swM,0,model.steerPivotX+if(i==0)-0.081f else 0.081f,model.steerPivotY*1.02f/0.94f,model.steerPivotZ+0.012f)
+                Matrix.translateM(swM,0,model.steerPivotX+if(i==0)-0.081f else 0.081f,model.steerPivotY*1.02f/0.94f,model.steerPivotZ+0.007f)
                 Matrix.rotateM(swM,0,-44f+268f*dial.coerceIn(0f,1f),0f,0f,1f)
                 drawLitMesh(needle,swM,0.9f,0.12f,0.04f,false,0,0f,1f,0f,0.74f,0.06f,0f,1f)
             }

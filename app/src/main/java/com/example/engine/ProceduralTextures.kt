@@ -48,6 +48,42 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     val buildingDayTexB: Int
     val buildingNightTexA: Int
     val buildingNightTexB: Int
+    private fun instruments(warm:Boolean):Bitmap{
+        val bmp=Bitmap.createBitmap(1024,432,Bitmap.Config.ARGB_8888)
+        val c=Canvas(bmp)
+        val p=Paint(Paint.ANTI_ALIAS_FLAG)
+        c.drawColor(0xff11151a.toInt())
+        for(i in 0..1){
+            val x=if(i==0)746f else 278f
+            val y=216f
+            p.shader=LinearGradient(x,8f,x,424f,0xffd0d5da.toInt(),0xff323338.toInt(),Shader.TileMode.CLAMP)
+            c.drawCircle(x,y,210f,p)
+            p.shader=RadialGradient(x,y,201f,0xff252c31.toInt(),0xff05080e.toInt(),Shader.TileMode.CLAMP)
+            c.drawCircle(x,y,201f,p)
+            p.shader=null
+            val n=if(i==0)60 else 40
+            val light=if(warm)0xffffd6a1.toInt() else 0xffc7f5ff.toInt()
+            p.textAlign=Paint.Align.CENTER
+            p.typeface=Typeface.create("sans-serif-condensed",Typeface.BOLD)
+            for(j in 0..n){
+                val a=(136f+268f*j/n)*Math.PI/180
+                val u=kotlin.math.cos(a).toFloat();val v=kotlin.math.sin(a).toFloat()
+                val major=j%5==0
+                val inner=if(major)160f else 178f
+                p.color=if(i==1 && j>=33)0xffff4433.toInt() else light
+                p.strokeWidth=if(major)6f else 2.8f
+                c.drawLine(x+u*inner,y+v*inner,x+u*192f,y+v*192f,p)
+                if(major){p.textSize=30f;c.drawText((if(i==0)j*4 else j/5).toString(),x+131*u,y+131*v+10f,p)}
+            }
+            p.textSize=22f;p.color=light
+            c.drawText(if(i==0)"km/h" else "x1000",x,y+74f,p)
+            p.color=if(warm)0xff73491a.toInt() else 0xff18404a.toInt()
+            c.drawRoundRect(x-48f,y+92f,x+48f,y+134f,5f,5f,p)
+            p.color=light;p.textSize=26f;c.drawText(if(i==0)"ABS" else "RPM",x,y+123f,p)
+        }
+        return bmp
+    }
+    val gauges=listOf(upload(instruments(false),false),upload(instruments(true),false))
     val workshop=upload(photo("workshop"),false)
     val garageFloorTex: Int
     val shopSigns: List<Int>
@@ -398,7 +434,7 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     )
 
     fun dispose() {
-        val all = (listOf(workshop,parsLens,lamps405,skyTex, urbanTex, studioTex, softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, plateTex) + roadSignTex + shopSigns)
+        val all = (listOf(workshop,parsLens,lamps405,skyTex, urbanTex, studioTex, softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, plateTex) + roadSignTex + shopSigns + gauges)
             .filter { it != 0 }.toIntArray()
         GLES20.glDeleteTextures(all.size, all, 0)
     }

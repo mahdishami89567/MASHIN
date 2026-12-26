@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
                     when (screen) {
                         AppScreen.SPLASH -> SplashScreen(progress = loadProgress, statusText = loadStatus)
                         AppScreen.GARAGE -> GarageMenuOverlay(
+                            shop=shop,
                             vm = vm,
                             profile = profile,
                             settings = settings,

@@ -24,18 +24,26 @@ adb exec-out cat /sdcard/screen.xml > screen.xml
 python3 - <<'PY'
 import re,subprocess,xml.etree.ElementTree as ET
 import time
-for v in ET.parse("screen.xml").iter("node"):
-    if "＋ سکه" in v.get("text",""):
-        x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
-        subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
-        time.sleep(4)
-        subprocess.run(["adb","shell","uiautomator","dump","/sdcard/shop.xml"],check=True)
-        assert "فروشگاه سکه" in subprocess.check_output(["adb","exec-out","cat","/sdcard/shop.xml"]).decode()
-        with open("store.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
-        subprocess.run(["adb","shell","input","keyevent","KEYCODE_BACK"],check=True)
-        time.sleep(3)
-        break
-else: raise RuntimeError("Coin shop button missing")
+def open_panel(name,expected,filename):
+    for v in ET.parse("screen.xml").iter("node"):
+        if name in v.get("text",""):
+            x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
+            subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
+            for _ in range(3):
+                time.sleep(6)
+                with open(filename+".png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
+                subprocess.run(["adb","shell","uiautomator","dump","/sdcard/"+filename+".xml"],check=True)
+                labels=subprocess.check_output(["adb","exec-out","cat","/sdcard/"+filename+".xml"]).decode()
+                if expected in labels:break
+            else:
+                subprocess.run(["adb","logcat","-d","-b","crash","-t","50"])
+                raise AssertionError(filename)
+            subprocess.run(["adb","shell","input","keyevent","KEYCODE_BACK"],check=True)
+            time.sleep(5)
+            return
+    raise RuntimeError(filename)
+open_panel("نمایشگاه","پایداری","picker")
+open_panel("＋ سکه","فروشگاه سکه","store")
 for v in ET.parse("screen.xml").iter("node"):
     if "ماشین بعدی" in (v.get("text","")+v.get("content-desc","")):
         x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))

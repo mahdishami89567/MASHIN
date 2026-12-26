@@ -18,14 +18,13 @@ import com.example.GameEngineViewModel
 import com.example.data.*
 
 @Composable
-fun CoinStore(vm:GameEngineViewModel,profile:PlayerProfile){
-    val shop=(LocalContext.current as MainActivity).shop
+fun CoinStore(vm:GameEngineViewModel,profile:PlayerProfile,shop:com.example.MyketShop){
     LaunchedEffect(shop){shop.refresh()}
     val gold=Color(0xffffc443)
     val colors=listOf(Color(0xffcd925a),Color(0xffc2d4eb),gold,Color(0xff5cdbef),
         Color(0xfff78fbb),Color(0xffb697ff),Color(0xff6ae4ac),Color(0xff96c2ed))
     fun digits(n:Long)=java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("fa-IR")).format(n)
-    Column(Modifier.fillMaxSize().background(Color(0xf509101a)).clickable(enabled=true,onClick={})
+    Column(Modifier.fillMaxSize().background(Color(0xf509101a))
         .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal=18.dp)){
         Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()){
             Text("فروشگاه سکه",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)

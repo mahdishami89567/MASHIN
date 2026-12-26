@@ -14,10 +14,17 @@ class GamePreferences(context: Context) {
         val raw = prefs.getString("profile_json", null) ?: return PlayerProfile()
         return runCatching {
             val j = JSONObject(raw)
-            val ownedArr = j.optJSONArray("ownedCarIds") ?: JSONArray().put("pride_131")
+            val ownedArr = j.optJSONArray("ownedCarIds") ?: JSONArray().put("peugeot_405")
             val ownedSet = mutableSetOf<String>()
-            for (i in 0 until ownedArr.length()) ownedSet.add(ownedArr.getString(i))
-            if (ownedSet.isEmpty()) ownedSet.add("pride_131")
+            for (i in 0 until ownedArr.length()) {
+                val id=ownedArr.getString(i)
+                when(id){
+                    "pride_131"->ownedSet.add("peugeot_405")
+                    "pride_111"->ownedSet.add("peugeot_206")
+                    else->if(CarCatalog.cars.any{it.id==id})ownedSet.add(id)
+                }
+            }
+            if (ownedSet.isEmpty()) ownedSet.add("peugeot_405")
             PlayerProfile(
                 claimedKm=j.optInt("claimedKm",0),
                 giftTotal = j.optLong("giftTotal",0L),
@@ -31,8 +38,9 @@ class GamePreferences(context: Context) {
                 bestTrafficScore = j.optInt("bestTrafficScore", 0),
                 bestTimeTrialSec = j.optDouble("bestTimeTrialSec", 0.0).toFloat(),
                 ownedCarIds = ownedSet,
-                selectedCarId = j.optString("selectedCarId", "pride_131").let {
-                    if (it in ownedSet) it else ownedSet.first()
+                selectedCarId = j.optString("selectedCarId", "peugeot_405").let {
+                    val selected=when(it){"pride_131"->"peugeot_405";"pride_111"->"peugeot_206";else->it}
+                    if (selected in ownedSet) selected else ownedSet.first()
                 },
             )
         }.getOrDefault(PlayerProfile())

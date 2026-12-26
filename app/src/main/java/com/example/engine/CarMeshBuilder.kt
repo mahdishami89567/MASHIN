@@ -481,11 +481,37 @@ object CarMeshBuilder {
         // Rear-view mirror hanging at top center of windshield
         interior.box(0f, roofY - 0.13f, windTopZ + 0.02f, 0.18f, 0.055f, 0.04f, 0.10f, 0.11f, 0.13f)
 
+        // Upholstered brow with a curved lip that shades the gauges.
+        for(k in 0 until 36){
+            fun contour(j:Int):Float{
+                val t=j/18f-1f
+                return gaugeY+.079f+.044f*(1f-t*t)
+            }
+            val left=gaugeX-.204f+k*.01133f
+            val right=left+.0114f
+            val a=contour(k);val b=contour(k+1)
+            interior.quadDoubleSided(left,a,faceZ-.044f,right,b,faceZ-.044f,right,b-.034f,faceZ+.182f,left,a-.034f,faceZ+.182f,.125f,.133f,.146f)
+            interior.quadDoubleSided(left,a,faceZ-.044f,right,b,faceZ-.044f,right,b-.011f,faceZ-.044f,left,a-.011f,faceZ-.044f,.19f,.193f,.20f)
+        }
+        for(side in listOf(-1f,1f)){
+            interior.box(gaugeX+side*.155f,gaugeY-.106f,faceZ-.04f,.133f,.012f,.02f,.06f,.065f,.069f)
+            interior.cylinderZ(gaugeX+side*.21f,gaugeY-.105f,faceZ-.073f,faceZ-.024f,.014f,14,.095f,.1f,.112f)
+        }
+        // Glove compartment, inset latch and console rails.
+        interior.box(-hw*.425f,beltY*.794f,faceZ+.012f,hw*.465f,.121f,.017f,.13f,.137f,.15f)
+        interior.box(-hw*.43f,beltY*.834f,faceZ,.085f,.018f,.012f,.046f,.05f,.06f)
+        interior.box(-hw*.43f,beltY*.834f,faceZ-.008f,.075f,.007f,.006f,.55f,.57f,.59f)
+        for(side in listOf(-1f,1f)){
+            interior.box(side*.148f,beltY*.86f,faceZ-.016f,.007f,.278f,.014f,accent,accent*.95f,accent*.86f)
+        }
+        if(modern)for(j in -4..4){
+            interior.box(j*.024f,beltY*1.18f, dashZ-.156f,.009f,.018f+.044f*kotlin.math.abs(sin(j*2.15f)),.004f,.23f,.78f,.96f)
+        }
         // Steering wheel mesh (centered at origin, rotates around Z axis!)
         val steerPivotX = hw * 0.42f
         val steerPivotY = beltY * 0.94f
         val steerPivotZ = dashZ - 0.22f
-        val swRadius = if(classic) 0.18f else 0.155f
+        val swRadius = if(classic) .182f else if(modern) .163f else .172f
         val swSegs = 48
         for (i in 0 until swSegs) {
             val a0 = (i * 2.0 * PI / swSegs).toFloat()
@@ -500,6 +526,14 @@ object CarMeshBuilder {
             }
         }
         steerWheel.smoothPanel()
+        if(!classic)for(side in listOf(-1f,1f)){
+            steerWheel.box(.091f*side,0f,-.015f,.054f,.039f,.013f,.058f,.064f,.079f)
+            for(k in -1..1){
+                steerWheel.box((.091f+k*.015f)*side,0f,-.023f,.013f,.026f,.006f,.17f,.18f,.19f)
+                steerWheel.box((.091f+k*.015f)*side,0f,-.027f,.007f,.0016f,.001f,.81f,.86f,.91f)
+            }
+        }
+        if(modern)steerWheel.box(0f,swRadius,-.013f,.016f,.026f,.017f,.82f,.16f,.08f)
         // Spokes & hub
         steerWheel.box(0f, 0f, 0f, 0.09f, 0.08f, 0.045f, 0.16f, 0.17f, 0.20f)
         steerWheel.box(0f, -swRadius * 0.48f, 0f, 0.038f, swRadius * 0.85f, 0.025f, 0.55f, 0.58f, 0.62f)

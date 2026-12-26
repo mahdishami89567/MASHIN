@@ -85,6 +85,7 @@ import com.example.ui.theme.TextSecondary
 @Composable
 fun GarageMenuOverlay(
     vm: GameEngineViewModel,
+    shop:com.example.MyketShop,
     profile: PlayerProfile,
     settings: GameSettings,
     activeMode: GameMode,
@@ -119,11 +120,14 @@ fun GarageMenuOverlay(
         fun cycle(step:Int){
             if(cars.isNotEmpty())vm.selectOwnedCar(cars[(current+step+cars.size)%cars.size])
         }
-        val title=when(previewCarId){
-            "peugeot_pars" -> "پژو پارس ELX"
-            "peugeot_405" -> "پژو ۴۰۵ GLX"
-            "peugeot_206" -> "پژو ۲۰۶ تیپ ۵"
-            else -> carSpec.nameFa
+        val title=carSpec.nameFa
+        if(activeSheet==GarageSheet.SHOWROOM){
+            ShowroomSheet(vm,profile,previewCarId,tuning)
+            return@Box
+        }
+        if(activeSheet==GarageSheet.STORE){
+            CoinStore(vm,profile,shop)
+            return@Box
         }
         Box(Modifier.fillMaxWidth().height(120.dp).background(
             Brush.verticalGradient(listOf(Color(0xFA060C15),Color.Transparent))))
@@ -238,7 +242,7 @@ fun GarageMenuOverlay(
         ) {
             when (activeSheet) {
                 GarageSheet.MODES -> ModesSheet(vm, activeMode)
-                GarageSheet.SHOWROOM -> ShowroomSheet(vm, profile, previewCarId)
+                GarageSheet.SHOWROOM -> {}
                 GarageSheet.CUSTOMIZE -> CustomizeSheet(vm, customization)
                 GarageSheet.TUNING -> TuningSheet(vm, carSpec, tuning, profile.cashToman)
                 GarageSheet.SETTINGS -> SettingsSheet(vm, settings)
@@ -247,7 +251,7 @@ fun GarageMenuOverlay(
                 GarageSheet.NONE,GarageSheet.STORE -> {}
             }
         }
-        if(activeSheet==GarageSheet.STORE)CoinStore(vm,profile)
+
     }
 }
 

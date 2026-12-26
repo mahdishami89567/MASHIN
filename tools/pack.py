@@ -3,6 +3,7 @@ import zipfile
 import sys,json,struct,pathlib,math
 out=pathlib.Path('app/src/main/assets/fleet')
 out.mkdir(exist_ok=True)
+for stale in out.glob("*.glb"): stale.unlink()
 files=list(pathlib.Path(sys.argv[1]).glob('*/wheel.txt'))
 assert len(files)>=17
 for file in files:

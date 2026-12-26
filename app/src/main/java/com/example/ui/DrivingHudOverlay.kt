@@ -412,7 +412,9 @@ fun DrivingHudOverlay(
             ) {
                 Box(Modifier.padding(start=settings.inset.dp,bottom=settings.leftLift.dp)){if (settings.flipControls) pedalsBlock() else steerBlock()}
                 if(telemetry.cameraMode==com.example.data.CameraMode.COCKPIT && !utilityExpanded){
-                    CabinCluster(telemetry,settings.fuelEnabled){utilityExpanded=true}
+                    val gear=when(telemetry.gear){-1->"R";0->"N";else->telemetry.gear.toString()}
+                    Text("${telemetry.speedKmh} km/h   •   $gear",color=Color.White,fontSize=12.sp,
+                        modifier=Modifier.background(Color(0xaa10151b),CircleShape).clickable{utilityExpanded=true}.padding(horizontal=10.dp,vertical=5.dp))
                 } else if(utilityExpanded || activeMode!=GameMode.FREE_DRIVE) {
                     SpeedometerCluster(telemetry = telemetry, fuelEnabled = settings.fuelEnabled)
                 } else {
