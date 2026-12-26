@@ -25,6 +25,18 @@ python3 - <<'PY'
 import re,subprocess,xml.etree.ElementTree as ET
 import time
 for v in ET.parse("screen.xml").iter("node"):
+    if "＋ سکه" in v.get("text",""):
+        x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
+        subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
+        time.sleep(4)
+        subprocess.run(["adb","shell","uiautomator","dump","/sdcard/shop.xml"],check=True)
+        assert "فروشگاه سکه" in subprocess.check_output(["adb","exec-out","cat","/sdcard/shop.xml"]).decode()
+        with open("store.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
+        subprocess.run(["adb","shell","input","keyevent","KEYCODE_BACK"],check=True)
+        time.sleep(3)
+        break
+else: raise RuntimeError("Coin shop button missing")
+for v in ET.parse("screen.xml").iter("node"):
     if "ماشین بعدی" in (v.get("text","")+v.get("content-desc","")):
         x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
         def tap():

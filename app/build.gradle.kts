@@ -16,6 +16,12 @@ android {
     applicationId = "ir.makoos.game"
     minSdk = 24
     targetSdk = 36
+    manifestPlaceholders["marketApplicationId"] = "ir.mservices.market"
+    manifestPlaceholders["marketBindAddress"] = "ir.mservices.market.InAppBillingService.BIND"
+    manifestPlaceholders["marketPermission"] = "ir.mservices.market.BILLING"
+    val iab = providers.environmentVariable("MAKOOS_MYKET_PUBLIC_KEY").orElse("").get().trim()
+    require(iab.matches(Regex("[a-zA-Z0-9+/=]*")))
+    buildConfigField("String", "MYKET_KEY", 34.toChar().toString() + iab + 34.toChar())
     versionCode = 16
     versionName = "8.3"
 
@@ -83,6 +89,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  implementation("ir.myket:billing:2.2")
   implementation(platform(libs.androidx.compose.bom))
   implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)

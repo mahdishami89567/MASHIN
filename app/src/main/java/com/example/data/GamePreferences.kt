@@ -38,7 +38,8 @@ class GamePreferences(context: Context) {
         }.getOrDefault(PlayerProfile())
     }
 
-    fun saveProfile(profile: PlayerProfile) {
+    fun receiptExists(token:String)=prefs.getBoolean("credited:"+token,false)
+    fun saveProfile(profile: PlayerProfile,receipt:String?=null):Boolean {
         val arr = JSONArray()
         profile.ownedCarIds.forEach { arr.put(it) }
         val j = JSONObject().apply {
@@ -56,7 +57,10 @@ class GamePreferences(context: Context) {
             put("ownedCarIds", arr)
             put("selectedCarId", profile.selectedCarId)
         }
-        prefs.edit().putString("profile_json", j.toString()).apply()
+        val update=prefs.edit().putString("profile_json", j.toString())
+        if(receipt!=null)return update.putBoolean("credited:"+receipt,true).commit()
+        update.apply()
+        return true
     }
 
     fun loadSettings(): GameSettings {

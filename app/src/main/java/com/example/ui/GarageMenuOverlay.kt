@@ -145,6 +145,9 @@ fun GarageMenuOverlay(
                         Text("${persian(effHp.toString())} اسب بخار    •    ${persian(effTop.toString())} کیلومتر بر ساعت",
                             color=Color(0xFFE0E6ED),fontSize=if(small)11.sp else 13.sp,maxLines=1)
                     }
+                    Text("＋ سکه",color=ink,fontWeight=FontWeight.Bold,
+                        modifier=Modifier.padding(horizontal=6.dp).clip(RoundedCornerShape(13.dp)).background(yellow)
+                        .clickable{vm.openSheet(GarageSheet.STORE)}.padding(horizontal=12.dp,vertical=12.dp))
                     if(!small){
                         Text(persian(formatToman(profile.cashToman))+" تومان",color=yellow,
                             fontSize=14.sp,fontWeight=FontWeight.Bold)
@@ -225,7 +228,7 @@ fun GarageMenuOverlay(
 
         // Animated Side Sheet Overlay (keeps live 3D car visible on the other side!)
         AnimatedVisibility(
-            visible = activeSheet != GarageSheet.NONE,
+            visible = activeSheet != GarageSheet.NONE && activeSheet != GarageSheet.STORE,
             enter = fadeIn() + slideInHorizontally(initialOffsetX = { -it }),
             exit = fadeOut() + slideOutHorizontally(targetOffsetX = { -it }),
             modifier = Modifier
@@ -241,9 +244,10 @@ fun GarageMenuOverlay(
                 GarageSheet.SETTINGS -> SettingsSheet(vm, settings)
                 GarageSheet.PROFILE -> ProfileSheet(vm, profile)
                 GarageSheet.ONLINE_INFO -> OnlineInfoSheet(vm)
-                GarageSheet.NONE -> {}
+                GarageSheet.NONE,GarageSheet.STORE -> {}
             }
         }
+        if(activeSheet==GarageSheet.STORE)CoinStore(vm,profile)
     }
 }
 

@@ -132,6 +132,16 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
     private val giftHandler=android.os.Handler(android.os.Looper.getMainLooper())
     private var checking=false
     private var closed=false
+    fun credit(pack:CoinPack,token:String):Boolean{
+        if(pack !in packs || token.isBlank())return false
+        if(prefs.receiptExists(token))return true
+        val current=_profile.value
+        val next=current.copy(cashToman=current.cashToman+pack.amount*1000000L)
+        if(!prefs.saveProfile(next,token))return false
+        _profile.value=next
+        _toastMessage.value=pack.amount.toString()+" سکه به موجودی اضافه شد"
+        return true
+    }
     val milestones=listOf(5,25,100,250)
     fun claimKm(km:Int){
         val p=_profile.value

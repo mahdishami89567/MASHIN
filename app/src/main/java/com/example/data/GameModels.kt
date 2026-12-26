@@ -15,6 +15,7 @@ enum class GarageSheet {
     SETTINGS,
     PROFILE,
     ONLINE_INFO,
+    STORE,
 }
 
 enum class GameMode(val titleFa: String, val descFa: String) {

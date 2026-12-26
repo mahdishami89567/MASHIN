@@ -26,6 +26,11 @@ import com.example.ui.SplashScreen
 import com.example.ui.theme.DandehAkharTheme
 
 class MainActivity : ComponentActivity() {
+    val shop by lazy { MyketShop(this,vm) }
+    override fun onDestroy(){
+        shop.close()
+        super.onDestroy()
+    }
     private val vm: GameEngineViewModel by viewModels()
     private var glSurfaceView: GLSurfaceView? = null
 

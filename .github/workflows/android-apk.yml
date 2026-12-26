@@ -19,6 +19,8 @@ jobs:
       - name: Bake vehicle GLBs
         run: bash tools/cars.sh
       - name: Build release
+        env:
+          MAKOOS_MYKET_PUBLIC_KEY: ${{ vars.MAKOOS_MYKET_PUBLIC_KEY }}
         run: bash gradlew --no-daemon -PunsignedApk :app:assembleRelease
       - uses: actions/upload-artifact@v4
         with:
@@ -95,6 +97,7 @@ jobs:
           name: emulator
           path: |
             garage.png
+            store.png
             launcher.png
             appinfo.png
             pars.png
