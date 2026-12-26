@@ -459,10 +459,10 @@ class GameRenderer(
 
     private fun renderDriving(model: CarModel, cust: CarCustomization, env: SceneLighting, dt: Float, rawDt: Float) {
         val settings = activeSettings
-        val destination=arrival
-        if(destination in -1..0){
+        val travelIndex=arrival
+        if(travelIndex in -1..0){
             arrival=-2
-            if(activeMode==GameMode.FREE_DRIVE)travel(destination)
+            if(activeMode==GameMode.FREE_DRIVE)travel(travelIndex)
         }
         val targetTraffic = if(room.state.value.code.isNotEmpty()) 0 else (settings.graphicsQuality.maxTraffic * settings.trafficDensity).toInt().coerceAtLeast(0)
         traffic.ensureCount(targetTraffic)

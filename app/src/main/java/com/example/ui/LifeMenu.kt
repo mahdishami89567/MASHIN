@@ -108,7 +108,7 @@ fun BoxScope.CityControls(vm:GameEngineViewModel,t:HudTelemetry){
     Row(Modifier.align(Alignment.TopCenter).padding(top=64.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
         if(stop&&!foot)chip("شهر"){open=true}
         if(stop)chip(if(foot)"سوار شدن" else "پیاده شدن"){g.footRequest=true}
-        if(target!=null){
+        if(target!=null && !foot){
             val angle=atan2(target.x-t.playerX,target.z-t.playerZ)-t.playerYawRad
             val arrow=listOf("↑","↖","←","↙","↓","↘","→","↗")[((angle*4/PI).roundToInt()%8+8)%8]
             if(job>=0 && stop && !foot && distance(target)<13)chip(if(loaded)"پایان سفر" else "شروع سفر"){vm.collectTrip()}
