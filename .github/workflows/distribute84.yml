@@ -1,0 +1,32 @@
+name: Publish Makoos 8.4
+on:
+  push:
+    branches: [distribute-v8-4]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51961590453
+          github-token: ${{ github.token }}
+          name: Makoos-unsigned
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv app-release-unsigned.apk Makoos-8.4.apk
+          git apply -p2 releases/8.4.patch
+          echo 'be50cf3ce275aa54fac2837998a19e8c0b687a9e918f534ad0186d6ceddfa589  Makoos-8.4.apk' | sha256sum -c -
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify Makoos-8.4.apk
+          zip -q Makoos-8.4.zip Makoos-8.4.apk
+          unzip -p Makoos-8.4.zip | cmp - Makoos-8.4.apk
+          gh release create v8.4 --target 2156262c6235e8d3b2b1d2ac167f8de8c03f3a3e --title 'معکوس ۸.۴' --notes 'انتخاب تک‌نفره و چندنفره، شخصی‌سازی و تقویت، کاهش قیمت خودروها و اهر کوچک‌تر. SHA256: be50cf3ce275aa54fac2837998a19e8c0b687a9e918f534ad0186d6ceddfa589' Makoos-8.4.apk Makoos-8.4.zip
+          gh release view v8.4 --json assets --jq '.assets[].url'
