@@ -44,6 +44,8 @@ class VehiclePhysics(
     var fuelLevel = 1f    // 0..1
     var engineTempC = 86f
     var health = 1f       // 0..1
+    var engineSwap=0
+    var ecu=0
 
     // Flags / telemetry
     var speedMs = 0f
@@ -153,12 +155,13 @@ class VehiclePhysics(
         steerVisualRad += (targetSteer - steerVisualRad) * (steerRate * dt).coerceAtMost(1f)
 
         // Effective tuned vehicle stats
-        val effHp = tuning.effectiveHp(spec.baseHp)
-        val effTorque = tuning.effectiveTorque(spec.baseTorqueNm)
+        val amp=when(ecu){1->.91f;2->1.08f;else->1f}
+        val effHp = tuning.effectiveHp(when(engineSwap){1->110f;2->180f;else->spec.baseHp})*amp
+        val effTorque = tuning.effectiveTorque(when(engineSwap){1->142f;2->255f;else->spec.baseTorqueNm})*amp
         val effMass = tuning.effectiveWeight(spec.weightKg)
         val effTopSpeedMs = tuning.effectiveTopSpeed(spec.topSpeedKmh) / 3.6f
         val effBrake = tuning.effectiveBrake(spec.brakePower)
-        val surfaceGrip = settings.weather.gripMultiplier
+        val surfaceGrip = settings.weather.gripMultiplier*(if(CityLife.snow(x,z)) .62f else 1f)
         val effGrip = tuning.effectiveGrip(spec.grip) * surfaceGrip * (0.78f + health * 0.22f)
 
         // Throttle & Reverse / Brake logic

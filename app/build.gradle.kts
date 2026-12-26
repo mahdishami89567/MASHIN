@@ -23,8 +23,8 @@ android {
     val iab = "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCeVQ/+5nLxWXh0t6ujhM+9TmDIFqzlEqrsY1k+by25lUkAOkf6PPxUiQuTR0zBrk2Pc30Cn2eWASJ3hWL2p3sOcugI+2LCVARqwVvGVnZCn9GZKXd+wa/DPIaWvkeeHqUIplcrCy+l/ShU5qrAOhj9gC9s+YaAlNmtRuk5sWAPpwIDAQAB"
     require(iab.matches(Regex("[a-zA-Z0-9+/=]*")))
     buildConfigField("String", "MYKET_KEY", 34.toChar().toString() + iab + 34.toChar())
-    versionCode = 18
-    versionName = "8.5"
+    versionCode = 19
+    versionName = "9.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

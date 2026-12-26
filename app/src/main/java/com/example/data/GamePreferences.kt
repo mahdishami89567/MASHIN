@@ -29,6 +29,7 @@ class GamePreferences(context: Context) {
             }
             if (ownedSet.isEmpty()) ownedSet.add("peugeot_405")
             PlayerProfile(
+                lastDaily=j.optLong("lastDaily",-1L),lastSpin=j.optLong("lastSpin",-1L),dailyJobs=j.optInt("dailyJobs"),jobDay=j.optLong("jobDay",-1L),weeklyJobs=j.optInt("weeklyJobs"),jobWeek=j.optLong("jobWeek",-1L),house=j.optBoolean("house"),parked=j.optString("parked",""),jobCount=j.optInt("jobCount"),
                 claimedKm=j.optInt("claimedKm",0),
                 giftTotal = j.optLong("giftTotal",0L),
                 username = j.optString("username", "راننده مهمان"),
@@ -55,6 +56,7 @@ class GamePreferences(context: Context) {
         profile.ownedCarIds.forEach { arr.put(it) }
         val j = JSONObject().apply {
             put("claimedKm",profile.claimedKm)
+            put("lastDaily",profile.lastDaily);put("lastSpin",profile.lastSpin);put("dailyJobs",profile.dailyJobs);put("jobDay",profile.jobDay);put("weeklyJobs",profile.weeklyJobs);put("jobWeek",profile.jobWeek);put("house",profile.house);put("parked",profile.parked);put("jobCount",profile.jobCount)
             put("giftTotal",profile.giftTotal)
             put("username", profile.username)
             put("isGuest", profile.isGuest)
@@ -140,6 +142,7 @@ class GamePreferences(context: Context) {
         return runCatching {
             val j = JSONObject(raw)
             CarCustomization(
+                sticker=j.optString("sticker","").take(14),seat=j.optInt("seat").coerceIn(0,2),wheelStyle=j.optInt("wheelStyle").coerceIn(0,2),swap=j.optInt("swap").coerceIn(0,2),ecu=j.optInt("ecu").coerceIn(0,2),
                 bodyColorRgb = j.optInt("bodyColorRgb", spec.defaultColorRgb),
                 paintFinish = safeEnum(j.optString("paintFinish"), PaintFinish.GLOSS),
                 roofColorRgb = if (j.has("roofColorRgb") && !j.isNull("roofColorRgb")) j.getInt("roofColorRgb") else null,
@@ -189,6 +192,7 @@ class GamePreferences(context: Context) {
             put("rimColorRgb", c.rimColorRgb)
             put("caliperColorRgb", c.caliperColorRgb)
             put("frontBias", c.frontBias.toDouble())
+            put("sticker",c.sticker);put("seat",c.seat);put("wheelStyle",c.wheelStyle);put("swap",c.swap);put("ecu",c.ecu)
             put("rearBias", c.rearBias.toDouble())
             put("cabinGlow", c.cabinGlow)
             put("coolLamp", c.coolLamp)

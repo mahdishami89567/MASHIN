@@ -230,6 +230,7 @@ object CityBuilder {
         }
 
         Routes.build(roads,props)
+        CityLife.build(props,colliders,signs)
         // Outer boulevard, local streets and the north tunnel.
         for(axis in listOf(-500f,-350f,-220f,220f,350f,500f)){
             val width=Streets.width(axis)

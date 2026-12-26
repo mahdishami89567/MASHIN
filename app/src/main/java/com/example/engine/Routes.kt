@@ -10,6 +10,7 @@ object Routes {
     fun passY(x:Float)=((500f-abs(x))/200f).coerceIn(0f,1f)*(14f+6f*cos(x*0.017f))
     fun bridge(z:Float)=7.2f*((88f-abs(z))/63f).coerceIn(0f,1f)
     fun elevation(x:Float,z:Float,previous:Float):Float{
+        if(x< -515f && z in -215f..-185f)return CityLife.deckY(x,z)
         if(abs(x-350f)<8.2f && (previous>0.01f || abs(z)>84f))return bridge(z)
         val slope=(1f-((abs(z-passZ(x))-7f)/13f).coerceIn(0f,1f))
         return passY(x)*slope

@@ -31,6 +31,8 @@ fun OnlineInfoSheet(vm:GameEngineViewModel){
         if(!link.busy && link.message.isNotEmpty())
             OutlinedTextField(host,{host=it},label={Text("نشانی سرور workers.dev")},singleLine=true)
         Text("شهر مشترک  •  تا ۸ نفر",color=Color.White)
+        Text("اتاق عمومی • ورود بدون کد",color=Color.White)
+        Row{for(i in 1..4) TextButton({enter("PUBLIC000"+i)},enabled=!link.busy){Text("شهر "+i)}}
         Button({enter("")},enabled=!link.busy){Text("ساخت اتاق خصوصی")}
         OutlinedTextField(code,{code=it.trim().uppercase().filter{ch->ch in "0123456789ABCDEF"}.take(10)},label={Text("کد دعوت")},singleLine=true)
         Button({enter(code)},enabled=!link.busy&&code.length==10){Text("ورود به اتاق")}

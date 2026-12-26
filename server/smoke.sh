@@ -61,6 +61,7 @@ def open_panel(name,expected,filename):
             return
     raise RuntimeError(filename)
 assert "بازی با دوستان" not in open("screen.xml").read()
+open_panel("شهر","زندگی شهری","life")
 open_panel("شخصی‌سازی","بال عقب","parts")
 open_panel("تقویت","توربو","upgrades")
 open_panel("نمایشگاه","پایداری","picker")
@@ -102,6 +103,19 @@ adb shell pidof ir.makoos.game
 adb exec-out screencap -p > drive.png
 python3 - <<'PY'
 import subprocess,struct,time
+import re,xml.etree.ElementTree as ET
+def press_walk(label):
+    subprocess.run(["adb","shell","uiautomator","dump","/sdcard/foot.xml"],check=True)
+    for v in ET.fromstring(subprocess.check_output(["adb","exec-out","cat","/sdcard/foot.xml"])).iter("node"):
+        if label in v.get("text",""):
+            a,b,c,d=map(int,re.findall(r'\d+',v.get("bounds")))
+            subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)
+            time.sleep(6)
+            return
+    raise AssertionError(label)
+press_walk("پیاده شدن")
+with open("walking.png","wb") as file:subprocess.run(["adb","exec-out","screencap","-p"],stdout=file,check=True)
+press_walk("سوار شدن")
 with open("drive.png","rb") as f:
     width,height=struct.unpack(">II",f.read(24)[16:])
 tap=["adb","shell","input","tap",str(int(width*.075)),str(int(height*.155))]

@@ -82,7 +82,7 @@ class StreetRoom {
         }
         connect=fun(c:String){
             if(gen!=generation)return
-            if(!c.matches(Regex("[A-F0-9]{10}"))){fail("",404);return}
+            if(!c.matches(Regex("(?:[A-F0-9]{10}|PUBLIC000[1-4])"))){fail("",404);return}
             state.value=LinkState(c,"در حال اتصال…",busy=true)
             val request=Request.Builder().url("wss://$host/rooms/$c")
             if(token.isNotBlank())request.header("X-Resume",token)

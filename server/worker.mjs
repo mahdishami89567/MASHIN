@@ -158,7 +158,8 @@ export default {
       return store().fetch("https://internal/manage",{method:"POST",body:JSON.stringify(body)});
     }
     const create=path==="/rooms" && req.method==="POST";
-    if(!create && (!/^\/rooms\/[A-F0-9]{10}$/.test(path) || req.headers.get("Upgrade")?.toLowerCase()!=="websocket")) return bad(404);
+    const plaza=/^\/rooms\/PUBLIC000[1-4]$/.test(path);
+    if(!create && ((!plaza && !/^\/rooms\/[A-F0-9]{10}$/.test(path)) || req.headers.get("Upgrade")?.toLowerCase()!=="websocket")) return bad(404);
     const ip=req.headers.get("CF-Connecting-IP") || "unknown";
     if(!(await env.LIMIT.limit({key:ip})).success) return bad(429);
     const code=create?crypto.randomUUID().slice(0,8).toUpperCase()+crypto.randomUUID().slice(0,2).toUpperCase():path.slice(7);
@@ -168,6 +169,12 @@ export default {
       if(gate.paused)return bad(503);
       const res=await room.fetch("https://room/create",{method:"POST",body:JSON.stringify(gate.policy)});
       return res.ok?Response.json({code},{headers:{"Cache-Control":"no-store"}}):res;
+    }
+    if(plaza){
+      const gate=await (await store().fetch("https://internal/gate")).json();
+      if(gate.paused)return bad(503);
+      const ready=await room.fetch("https://room/public",{method:"POST",body:JSON.stringify(gate.policy)});
+      if(!ready.ok)return ready;
     }
     return room.fetch(req);
   }
@@ -180,7 +187,12 @@ export class Street extends DurableObject {
     if(url.host==="internal")return control(db,req,url.pathname);
     const until=await db.get("until");
     if(req.method==="POST"){
-      if(until) return bad(409);
+      if(until && url.pathname!=="/public") return bad(409);
+      if(until && now<until){
+        const next=await req.json();
+        if(JSON.stringify(await db.get("policy"))!==JSON.stringify(next))await db.put("policy",next);
+        return new Response("ok");
+      }
       await db.put({until:now+7200000,policy:await req.json()});
       await db.setAlarm(now+45000);
       return new Response("ok");

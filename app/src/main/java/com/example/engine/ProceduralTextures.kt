@@ -15,6 +15,26 @@ import android.opengl.GLUtils
 import kotlin.random.Random
 
 class ProceduralTextures(private val assets:android.content.res.AssetManager) {
+    var badge=0
+    private var lastBadge=""
+    fun lettering(label:String){
+        if(label==lastBadge)return
+        lastBadge=label
+        if(badge!=0)GLES20.glDeleteTextures(1,intArrayOf(badge),0)
+        badge=0
+        if(label.isBlank())return
+        val b=Bitmap.createBitmap(512,128,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(b)
+        canvas.drawColor(0xff171c24.toInt())
+        val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+            textAlign=Paint.Align.CENTER;typeface=Typeface.DEFAULT_BOLD;color=Color.WHITE;textSize=80f
+        }
+        pen.textSize*=minOf(1f,465f/pen.measureText(label).coerceAtLeast(1f))
+        canvas.drawText(label,256f,64f-(pen.ascent()+pen.descent())/2,pen)
+        pen.color=0xffffab23.toInt()
+        canvas.drawRect(0f,117f,512f,128f,pen)
+        badge=upload(b,false)
+    }
     private fun photo(name:String)=assets.open("$name.jpg").use { android.graphics.BitmapFactory.decodeStream(it)!! }
     val parsLens=upload(parsOptics(),false)
     private fun parsOptics():Bitmap {
@@ -434,7 +454,7 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
     )
 
     fun dispose() {
-        val all = (listOf(workshop,parsLens,lamps405,skyTex, urbanTex, studioTex, softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, plateTex) + roadSignTex + shopSigns + gauges)
+        val all = (listOf(workshop,parsLens,lamps405,skyTex, urbanTex, studioTex, softShadowTex, roadTex, sidewalkTex, grassTex, buildingDayTexA, buildingDayTexB, buildingNightTexA, buildingNightTexB, garageFloorTex, plateTex,badge) + roadSignTex + shopSigns + gauges)
             .filter { it != 0 }.toIntArray()
         GLES20.glDeleteTextures(all.size, all, 0)
     }

@@ -111,6 +111,7 @@ fun PartMap(vm:GameEngineViewModel,spec:CarSpec,cash:Long){
 
 @Composable
 fun UpgradeBay(vm:GameEngineViewModel,spec:CarSpec,t:TuningLevels,cash:Long){
+    val setup by vm.customization.collectAsState()
     var confirm by remember{mutableStateOf("")}
     val parts=listOf(Triple("engine","موتور",t.engine),Triple("turbo","توربو",t.turbo),
         Triple("nos","نیترو",t.nos),Triple("exhaust","اگزوز",t.exhaust),Triple("brakes","ترمز",t.brakes),
@@ -132,11 +133,22 @@ fun UpgradeBay(vm:GameEngineViewModel,spec:CarSpec,t:TuningLevels,cash:Long){
                             }
                         }
                     }
+                    val custom by vm.customization.collectAsState()
+                    Column(Modifier.fillMaxWidth().background(panel,shape).padding(8.dp)){
+                        Text("تعویض موتور",color=gold)
+                        Row(Modifier.horizontalScroll(rememberScrollState())){
+                            listOf("فابریک","۱۱۰ اسب","۱۸۰ اسب").forEachIndexed{i,v->ToggleChip(v,custom.swap==i){vm.updateCustomization(custom.copy(swap=i))}}
+                        }
+                        Text("تنظیم ECU",color=gold)
+                        Row(Modifier.horizontalScroll(rememberScrollState())){
+                            listOf("عادی","ملایم","اسپرت").forEachIndexed{i,v->ToggleChip(v,custom.ecu==i){vm.updateCustomization(custom.copy(ecu=i))}}
+                        }
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().height(58.dp).background(panel).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 TextButton(onClick={vm.openSheet(GarageSheet.TUNING)}){Text("داینو",color=gold)}
-                Text("${t.effectiveHp(spec.baseHp).toInt()} اسب  •  ${t.effectiveTopSpeed(spec.topSpeedKmh).toInt()} km/h",color=Color.White,fontSize=12.sp)
+                Text("${setup.motorHp(spec,t)} اسب  •  ${t.effectiveTopSpeed(spec.topSpeedKmh).toInt()} km/h",color=Color.White,fontSize=12.sp)
                 Spacer(Modifier.weight(.1f))
                 Text("سرعت",fontSize=12.sp,color=Color.White)
                 Slider(value=t.finalDriveBias,onValueChange={vm.updateFinalDrive(it)},valueRange=.85f..1.15f,modifier=Modifier.weight(1f))

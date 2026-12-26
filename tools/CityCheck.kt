@@ -1,5 +1,7 @@
 import com.example.engine.*
 fun cityCheck() {
+    check(CityLife.deckY(-550f,-200f)==4f && CityLife.deckY(-516f,-200f)==0f)
+    check(CityLife.snow(0f,Routes.passZ(0f)))
     for(v in listOf(2f,20f)){val p=Walker(0f,0f,0f,0);p.step(.016f,0f,-6f,0f,6f,0f,2f,4f,v);check(p.down>0 && p.dead==(v>10));p.step(4f,10f,0f,10f,0f,0f,2f,4f,0f);check((p.down>0)==p.dead)}
     val stock=com.example.data.CarCatalog.cars
     check(stock.size==20 && stock.none{it.id in setOf("super_azar","suv_alborz")})
@@ -8,6 +10,7 @@ fun cityCheck() {
     check(Iran.nearAhar(Iran.towns.last().x,Iran.towns.last().z))
     contactCheck()
     val scene=CityBuilder.buildCity()
+    for(stop in CityLife.places.take(5)+CityLife.pickups+CityLife.drops)check(scene.colliders.none{stop.x in it.minX-1f..it.maxX+1f && stop.z in it.minZ-1f..it.maxZ+1f}){stop.title}
     check(Iran.towns.drop(1).all { t -> Iran.segments.any { it.a==t || it.b==t } })
     check(scene.colliders.none { it.minX<=40f && it.maxX>=40f && it.minZ < -75f && it.maxZ > -103f })
     check(scene.worldHalfSize==9200f)

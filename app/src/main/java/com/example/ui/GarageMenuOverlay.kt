@@ -1,4 +1,5 @@
 package com.example.ui
+import com.example.data.motorHp
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -96,7 +97,7 @@ fun GarageMenuOverlay(
 ) {
     var spinning by remember { mutableStateOf(vm.renderer.garageTurntable) }
     val carSpec = CarCatalog.byId(previewCarId)
-    val effHp = tuning.effectiveHp(carSpec.baseHp).toInt()
+    val effHp = customization.motorHp(carSpec,tuning)
     val effTop = tuning.effectiveTopSpeed(carSpec.topSpeedKmh).toInt()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -121,6 +122,8 @@ fun GarageMenuOverlay(
             if(cars.isNotEmpty())vm.selectOwnedCar(cars[(current+step+cars.size)%cars.size])
         }
         val title=carSpec.nameFa
+        var lifeOpen by androidx.compose.runtime.remember{androidx.compose.runtime.mutableStateOf(false)}
+        if(lifeOpen)LifeMenu(vm,true){lifeOpen=false}
         if(activeSheet==GarageSheet.START){DriveChoice(vm,previewCarId,activeMode,settings);return@Box}
         if(activeSheet==GarageSheet.PARTS){PartMap(vm,carSpec,profile.cashToman);return@Box}
         if(activeSheet==GarageSheet.UPGRADES){UpgradeBay(vm,carSpec,tuning,profile.cashToman);return@Box}
@@ -152,6 +155,7 @@ fun GarageMenuOverlay(
                         Text("${persian(effHp.toString())} اسب بخار    •    ${persian(effTop.toString())} کیلومتر بر ساعت",
                             color=Color(0xFFE0E6ED),fontSize=if(small)11.sp else 13.sp,maxLines=1)
                     }
+                    Text("شهر",color=yellow,modifier=Modifier.background(ink,RoundedCornerShape(10.dp)).clickable{lifeOpen=true}.padding(12.dp))
                     Text("＋ سکه",color=ink,fontWeight=FontWeight.Bold,
                         modifier=Modifier.padding(horizontal=6.dp).clip(RoundedCornerShape(13.dp)).background(yellow)
                         .clickable{vm.openSheet(GarageSheet.STORE)}.padding(horizontal=12.dp,vertical=12.dp))

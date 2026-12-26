@@ -17,6 +17,7 @@ const sockets=[];let payload;
 try{
 const url=String(await mf.ready)+'rooms';
 const host=String(await mf.ready)
+const plaza=new WebSocket(host.replace("http","ws")+"rooms/PUBLIC0001");sockets.push(plaza);assert(JSON.parse((await once(plaza,"message"))[0]).hello);plaza.close();console.log("PASS public join")
 const player=randomUUID(),id=hash(player).slice(0,16).toUpperCase()
 const manage=(data,key=admin)=>fetch(host+'manage',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(data)})
 const balance=async()=> (await (await fetch(host+'wallet',{headers:{Authorization:'Bearer '+player}})).json()).total

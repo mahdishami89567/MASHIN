@@ -183,6 +183,10 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
         Button(onClick={vm.audioPlayer.preview()}){Text("شنیدن صدای موتور")}
         }
         if(vm.partGroup=="درها"){
+        Text("صندلی و روکش",color=AmberGauge)
+        Row{listOf("فابریک","چرم عسلی","اسپرت").forEachIndexed{i,v->ToggleChip(v,cust.seat==i){vm.updateCustomization(cust.copy(seat=i))}}}
+        Text("فرمان",color=AmberGauge)
+        Row{listOf("فابریک","اسپرت","چوبی").forEachIndexed{i,v->ToggleChip(v,cust.wheelStyle==i){vm.updateCustomization(cust.copy(wheelStyle=i))}}}
         Text("باز کردن درها در گاراژ", style = MaterialTheme.typography.labelLarge.copy(color = AmberGauge))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ToggleChip("درها", cust.doorsOpen) { vm.updateCustomization(cust.copy(doorsOpen = !cust.doorsOpen)) }
@@ -192,6 +196,7 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
 
         }
         if(vm.partGroup=="رنگ"){
+        OutlinedTextField(cust.sticker,{vm.updateCustomization(cust.copy(sticker=it.take(14)))},label={Text("نوشتهٔ روی درها")},singleLine=true)
         var mixing by remember{mutableStateOf(false)}
         ToggleChip("ساخت رنگ دلخواه",mixing){mixing=!mixing}
         if(mixing){
@@ -305,7 +310,7 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
         }
         if(vm.partGroup=="صدا"){
         ToggleChip("سر اگزوز دوتایی",cust.twin){vm.updateCustomization(cust.copy(twin=!cust.twin))}
-        ToggleChip("تقویت باس صدای خودرو",cust.bass){vm.updateCustomization(cust.copy(bass=!cust.bass))}
+        ToggleChip("ساب‌ووفر صندوق و تقویت باس",cust.bass){vm.updateCustomization(cust.copy(bass=!cust.bass))}
         }
         if(vm.partGroup=="رینگ"){
         Text("رنگ کالیپر ترمز",color=TextPrimary)
