@@ -16,8 +16,8 @@ android {
     applicationId = "ir.makoos.game"
     minSdk = 24
     targetSdk = 36
-    versionCode = 15
-    versionName = "8.2"
+    versionCode = 16
+    versionName = "8.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

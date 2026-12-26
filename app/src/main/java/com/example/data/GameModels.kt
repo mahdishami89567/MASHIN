@@ -185,6 +185,7 @@ data class CarCustomization(
     val cabinGlow: Boolean = false,
     val coolLamp: Boolean = false,
     val bass: Boolean = false,
+    val soundStyle:Int=0, val soundPitch:Float=1f, val soundGain:Float=1f,
     val twin: Boolean = false,
     val frontRideHeight: Float = 0.0f, // -0.09 (lowered) .. +0.08 (lifted)
     val rearRideHeight: Float = 0.0f,
@@ -208,6 +209,7 @@ data class GameSettings(
     val tcsEnabled: Boolean = true,
     val escEnabled: Boolean = true,
     val driftAssist: Boolean = true,
+    val driftStyle:Boolean=false,
     val steeringSensitivity:Float=1f,
     val trafficDensity: Float = 0.65f,
     val graphicsQuality: GraphicsQuality = GraphicsQuality.MEDIUM,
@@ -226,6 +228,7 @@ data class GameSettings(
 )
 
 data class PlayerProfile(
+    val claimedKm:Int=0,
     val giftTotal:Long=0L,
     val username: String = "راننده مهمان",
     val isGuest: Boolean = true,

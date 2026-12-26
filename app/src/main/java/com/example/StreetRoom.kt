@@ -184,10 +184,16 @@ class StreetRoom {
             }
         })
     }
+    private var parked=false
+    private var sentX=0f
+    private var sentZ=0f
     fun send(x:Float,z:Float,yaw:Float,speed:Float,model:String,color:Int){
         val ws=socket?:return
         val now=SystemClock.elapsedRealtime()
-        if(!state.value.online||now-last<33||ws.queueSize()>512)return
+        val stopped=kotlin.math.abs(speed)<.15f
+        val interval=if(stopped && parked && x==sentX && z==sentZ)280L else if(stopped&&!parked)0L else 33L
+        if(!state.value.online||now-last<interval||ws.queueSize()>512)return
+        parked=stopped;sentX=x;sentZ=z
         if(!x.isFinite()||!z.isFinite()||!yaw.isFinite()||!speed.isFinite())return
         last=now
         val p=JSONArray().put(x.toDouble()).put(z.toDouble()).put(yaw.toDouble()%6.283185307).put(speed.coerceIn(-155f,155f).toDouble()).put(model).put(color and 0xffffff)

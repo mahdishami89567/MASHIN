@@ -19,6 +19,7 @@ class GamePreferences(context: Context) {
             for (i in 0 until ownedArr.length()) ownedSet.add(ownedArr.getString(i))
             if (ownedSet.isEmpty()) ownedSet.add("pride_131")
             PlayerProfile(
+                claimedKm=j.optInt("claimedKm",0),
                 giftTotal = j.optLong("giftTotal",0L),
                 username = j.optString("username", "راننده مهمان"),
                 isGuest = j.optBoolean("isGuest", true),
@@ -41,6 +42,7 @@ class GamePreferences(context: Context) {
         val arr = JSONArray()
         profile.ownedCarIds.forEach { arr.put(it) }
         val j = JSONObject().apply {
+            put("claimedKm",profile.claimedKm)
             put("giftTotal",profile.giftTotal)
             put("username", profile.username)
             put("isGuest", profile.isGuest)
@@ -68,6 +70,7 @@ class GamePreferences(context: Context) {
                 tcsEnabled = j.optBoolean("tcsEnabled", true),
                 escEnabled = j.optBoolean("escEnabled", true),
                 driftAssist = j.optBoolean("driftAssist", true),
+                driftStyle=j.optBoolean("driftStyle"),
                 steeringSensitivity=j.optDouble("steeringSensitivity",1.0).toFloat().coerceIn(.6f,1.6f),
                 trafficDensity = j.optDouble("trafficDensity", 0.65).toFloat(),
                 graphicsQuality = safeEnum(j.optString("graphicsQuality"), GraphicsQuality.MEDIUM),
@@ -95,6 +98,7 @@ class GamePreferences(context: Context) {
             put("tcsEnabled", s.tcsEnabled)
             put("escEnabled", s.escEnabled)
             put("driftAssist", s.driftAssist)
+            put("driftStyle",s.driftStyle)
             put("steeringSensitivity",s.steeringSensitivity.toDouble())
             put("trafficDensity", s.trafficDensity.toDouble())
             put("graphicsQuality", s.graphicsQuality.name)
@@ -136,6 +140,9 @@ class GamePreferences(context: Context) {
                 cabinGlow = j.optBoolean("cabinGlow",false),
                 coolLamp = j.optBoolean("coolLamp",false),
                 bass = j.optBoolean("bass",false),
+                soundStyle=j.optInt("style",0).coerceIn(0,3),
+                soundPitch=j.optDouble("pitch",1.0).toFloat().coerceIn(.7f,1.35f),
+                soundGain=j.optDouble("gain",1.0).toFloat().coerceIn(0f,1.5f),
                 twin = j.optBoolean("twin",false),
                 frontRideHeight = j.optDouble("frontRideHeight", 0.0).toFloat(),
                 rearRideHeight = j.optDouble("rearRideHeight", 0.0).toFloat(),
@@ -171,6 +178,9 @@ class GamePreferences(context: Context) {
             put("cabinGlow", c.cabinGlow)
             put("coolLamp", c.coolLamp)
             put("bass", c.bass)
+            put("style",c.soundStyle)
+            put("pitch",c.soundPitch.toDouble())
+            put("gain",c.soundGain.toDouble())
             put("twin", c.twin)
             put("frontRideHeight", c.frontRideHeight.toDouble())
             put("rearRideHeight", c.rearRideHeight.toDouble())

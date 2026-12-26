@@ -453,6 +453,16 @@ object CarMeshBuilder {
             interior.box(0f,beltY*.72f,faceZ-.019f,.133f,.032f,.005f,.03f,.23f,.27f)
             for(i in -4..4)interior.box(i*.012f,beltY*.72f,faceZ-.023f,.006f,.009f+.012f*kotlin.math.abs(sin(i*1.8f)),.004f,.45f,.94f,.87f)
         }
+        // Center vents, hazard switch and stitched passenger fascia
+        for(side in listOf(-1f,1f)){
+            val x=.078f*side
+            interior.box(x,beltY*.963f,faceZ-.008f,.117f,.062f,.019f,.035f,.04f,.05f)
+            for(j in -2..2)interior.box(x,beltY*.963f+j*.011f,faceZ-.019f,.11f,.003f,.006f,.33f,.34f,.36f)
+            interior.box(x,beltY*.963f,faceZ-.024f,.023f,.009f,.009f,.57f,.59f,.61f)
+        }
+        interior.box(0f,beltY*.96f,faceZ-.012f,.026f,.036f,.019f,.77f,.055f,.025f)
+        for(j in 0..36)interior.box(-hw*.38f+(j-18)*.012f,beltY*.914f,faceZ-.009f,.007f,.002f,.003f,.61f,.59f,.54f)
+        interior.cylinderY(0f,beltY*.69f,beltY*.8f,dashZ-.30f,.069f,.021f,18,.065f,.069f,.076f)
         // Center console & gear shifter
         interior.box(0f, beltY * 0.56f, dashZ - 0.36f, 0.24f, 0.26f, 0.72f, 0.10f, 0.11f, 0.13f)
         interior.cylinderY(0f, beltY * 0.68f, beltY * 0.88f, dashZ - 0.30f, 0.014f, 0.014f, 8, 0.65f, 0.68f, 0.72f)

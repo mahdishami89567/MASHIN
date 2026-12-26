@@ -296,7 +296,7 @@ class VehiclePhysics(
             isRwd && throttle > 0.6f && abs(rawSteer) > 0.35f && speedKmh > 25f -> 0.56f
             else -> 1.0f
         }
-        val lateralGrip = effGrip * (if (settings.escEnabled) 1.15f else 0.92f) * driftFactor
+        val lateralGrip = effGrip * (if (settings.escEnabled) 1.15f else 0.92f) * driftFactor * (if(settings.driftStyle && throttle>.45f && speedMs>6f) .64f else 1f)
         val targetYawRate = if (speedMs > 0.4f) {
             val baseTurn = kotlin.math.tan(steerVisualRad) * (forwardSpeedMs / spec.wheelBase)
             // Handbrake / RWD tail kick

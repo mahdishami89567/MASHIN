@@ -7,7 +7,13 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 
-class EngineAudioPlayer {
+class EngineAudioPlayer(private val assets:android.content.res.AssetManager) {
+    @Volatile var style=1
+    @Volatile var pitch=1f
+    @Volatile var gain=1f
+    @Volatile private var previewUntil=0L
+    fun preview(){previewUntil=android.os.SystemClock.elapsedRealtime()+2600}
+
     @Volatile var boostBass=false
     private var low=0f
     private var audioTrack: AudioTrack? = null
@@ -59,6 +65,11 @@ class EngineAudioPlayer {
 
         thread = Thread({
             val chunk = ShortArray(512)
+            val loops=listOf("idle","street","r8").map{name->
+                val bytes=assets.open("engines/$name.pcm").use{it.readBytes()}
+                ShortArray(bytes.size/2).also{java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it)}
+            }
+            var cursor=0.0
             var phase1 = 0.0
             var phase2 = 0.0
             var phaseTurbo = 0.0
@@ -69,10 +80,14 @@ class EngineAudioPlayer {
 
             while (running) {
                 val isDrv = activeDriving
-                val eVol = if (isDrv) engineVol else 0f
+                val left=previewUntil-android.os.SystemClock.elapsedRealtime()
+                val preview=!isDrv && left>0
+                val wave=loops[style.coerceIn(0,2)]
+                val eVol = gain*(if(isDrv)engineVol else if(preview).62f*minOf(1f,left/150f,(2600-left)/80f) else 0f)
                 val sVol = if (isDrv) sfxVol else 0f
-                val rpmVal = rpm.coerceIn(700f, maxRpm)
-                val thr = throttle.coerceIn(0f, 1f)
+                val rpmVal = if(preview) 900f+3600f*sin(PI*left/2600).toFloat() else rpm.coerceIn(700f, maxRpm)
+                val rate=pitch*(.78+rpmVal/4350.0)
+                val thr = if(preview).55f else throttle.coerceIn(0f, 1f)
                 val baseFreq = 42.0 + (rpmVal / 1000.0) * 32.0
                 val drft = drifting
                 val horn = hornOn
@@ -88,7 +103,11 @@ class EngineAudioPlayer {
                         if (phase2 > twoPi) phase2 -= twoPi
                         val osc = (sin(phase1) * 0.60 + sin(phase2) * 0.28 + sin(phase1 * 3.0) * 0.14).toFloat()
                         val amp = (0.12f + thr * 0.20f) * eVol
-                        sample += osc * amp
+                        val ix=cursor.toInt()
+                        val a=wave[ix].toFloat()
+                        val b=wave[(ix+1)%wave.size].toFloat()
+                        sample += (a+(b-a)*(cursor-ix).toFloat())/32768f*(.65f+.76f*thr)*eVol + osc*amp*.21f
+                        cursor=(cursor+rate)%wave.size
 
                         if (tb > 0.05f) {
                             phaseTurbo += twoPi * (1100.0 + tb * 1800.0) / sampleRate

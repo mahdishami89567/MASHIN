@@ -17,6 +17,7 @@ import com.example.data.TuningLevels
 import com.example.data.WeatherType
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.min
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.abs
@@ -140,6 +141,9 @@ class GameRenderer(
         unlitShader = UnlitShaderProgram()
 
         onLoadProgress(0.42f, "تولید بافت‌های آسفالت، ساختمان و تابلوها...")
+        rigs=List(4){humanMeshes(it)}
+        Ahar.load(assets.open("ahar.txt"))
+        sections.clear()
         textures = ProceduralTextures(assets)
         skyMesh=MeshBuilder().apply{box(0f,0f,0f,30f,30f,30f)}.buildGpuMesh()
 
@@ -208,6 +212,10 @@ class GameRenderer(
 
         // Update Iranian license plate texture when changed
         val cust = activeCustomization
+        audioPlayer.style=when(cust.soundStyle){0->if(spec.id.contains("bmw")||spec.id.contains("benz")||spec.id.startsWith("r8"))2 else 1;else->cust.soundStyle-1}
+        audioPlayer.pitch=cust.soundPitch*(1f+(spec.id.hashCode()%9)*.009f)
+        audioPlayer.gain=cust.soundGain
+        audioPlayer.boostBass=cust.bass
         val plateKey = "${cust.plateLeft}|${cust.plateLetter}|${cust.plateMid}|${cust.plateCity}"
         if (plateDirty || plateKey != lastPlateKey) {
             textures.updatePlateTexture(cust.plateLeft, cust.plateLetter, cust.plateMid, cust.plateCity)
@@ -218,7 +226,7 @@ class GameRenderer(
         // Process UI requests
         if (pendingReset) {
             pendingReset = false
-            physics.resetToRoad(-3f, -68f, 0f)
+            travel(if(Ahar.inside(physics.z))lastArrival else -1)
             camShake = 0f
         }
         if (pendingRepair) {
@@ -264,8 +272,34 @@ class GameRenderer(
         }
     }
 
+    private val sections=LinkedHashMap<Ahar.Tile,List<GpuMesh>>(32,.75f,true)
+    @Volatile var arrival=-2
+    private var lastArrival=0
+    private fun travel(index:Int){
+        if(index<0)physics.resetToRoad(-3f,-68f,0f)
+        else{
+            val p=Ahar.starts[index]
+            lastArrival=index
+            val offset=if(room.state.value.online)room.slot*5.5f else 0f
+            physics.resetToRoad(p.x+sin(p.yaw)*offset,p.z+cos(p.yaw)*offset,p.yaw)
+            showBanner("اهر • "+p.name)
+        }
+        camX=physics.x-6f*sin(physics.yawRad);camZ=physics.z-6f*cos(physics.yawRad)
+        camLookX=physics.x;camLookZ=physics.z
+    }
     @Volatile var exitGarage=false
+    private var rigs=emptyList<List<GpuMesh>>()
+    private val people=mutableListOf<Walker>()
     private fun startModeInternal() {
+        people.clear()
+        for(i in 0..11)people.add(Walker(if(i%2==0)13.8f else -13.8f,i*12f-80f,if(i%2==0)0f else 3.14159f,i%4))
+        for((i,p) in Ahar.starts.withIndex()){
+            val road=Ahar.roads.minByOrNull{(it.x-p.x)*(it.x-p.x)+(it.z-p.z)*(it.z-p.z)}?:continue
+            for(j in -2..2){
+                val off=(road.w/2+.5f)*if(j%2==0)1f else -1f
+                people.add(Walker(p.x+cos(p.yaw)*off+j*6*sin(p.yaw),p.z-sin(p.yaw)*off+j*6*cos(p.yaw),p.yaw,(i+j+4)%4,8f))
+            }
+        }
         if(room.state.value.online) physics.resetToRoad(-6f+4f*(room.slot%4),-68f-8f*(room.slot/4),0f)
         else if(exitGarage && activeMode==GameMode.FREE_DRIVE) physics.resetToRoad(40f,-93f,PI.toFloat())
         else physics.resetToRoad(-3f, -68f, 0f)
@@ -333,7 +367,13 @@ class GameRenderer(
 
     private fun renderDriving(model: CarModel, cust: CarCustomization, env: SceneLighting, dt: Float, rawDt: Float) {
         val settings = activeSettings
-        val targetTraffic = if(room.state.value.code.isNotEmpty()) 0 else (settings.graphicsQuality.maxTraffic * settings.trafficDensity).toInt().coerceAtLeast(0)
+        val destination=arrival
+        if(destination in -1 until Ahar.starts.size){
+            arrival=-2
+            if(activeMode==GameMode.FREE_DRIVE)travel(destination)
+        }
+        val ahar=Ahar.inside(physics.z)
+        val targetTraffic = if(ahar || room.state.value.code.isNotEmpty()) 0 else (settings.graphicsQuality.maxTraffic * settings.trafficDensity).toInt().coerceAtLeast(0)
         traffic.ensureCount(targetTraffic)
         val now=SystemClock.elapsedRealtime()
         val nearby=room.peers.values.mapNotNull { peer->
@@ -341,8 +381,10 @@ class GameRenderer(
             if(age>1200L || abs(peer.x-physics.x)>settings.graphicsQuality.drawDistance ||
                 abs(peer.z-physics.z)>settings.graphicsQuality.drawDistance)return@mapNotNull null
             val spec=CarCatalog.byId(peer.model)
-            val h=peer.yaw
+            val delta=peer.yaw-peer.oldYaw
             val lead=(age+peer.lag).coerceIn(0L,210L)*.001f
+            val turn=(atan2(sin(delta),cos(delta))*1000f/peer.gap).coerceIn(-2f,2f)
+            val h=peer.yaw+if(abs(peer.speed)<.35f)0f else turn*lead
             val step=if(abs(peer.speed)<.35f)0f else lead*peer.speed
             val car=TrafficCar(peer.x+sin(h)*step,peer.z+cos(h)*step,h,peer.speed,0f,
                 peer.color,spec.length,spec.width,false,abs(sin(h))>.7f,1f,0f,wheelTravel=peer.travel+step)
@@ -351,8 +393,11 @@ class GameRenderer(
         physics.obstacles=traffic.cars
         physics.opponents=nearby.map{it.second}
 
+        if(dt<=0f || modeFinished)room.send(physics.x,physics.z,physics.yawRad,0f,model.spec.id,cust.bodyColorRgb)
         if (dt > 0f && !modeFinished) {
-            physics.step(dt, controlInput, settings, city.colliders, city.roundabout, city.worldHalfSize)
+            val ax=physics.x;val az=physics.z;val speed=physics.forwardSpeedMs
+            physics.step(dt, controlInput, settings, if(ahar)Ahar.near(physics.x,physics.z) else city.colliders, city.roundabout, city.worldHalfSize)
+            for(p in people)p.step(dt,ax,az,physics.x,physics.z,physics.yawRad,model.spec.width,model.spec.length,speed)
             traffic.step(dt, physics, settings)
             room.send(physics.x,physics.z,physics.yawRad,physics.forwardSpeedMs,model.spec.id,cust.bodyColorRgb)
 
@@ -450,6 +495,29 @@ class GameRenderer(
         // Draw Iranian city environment
         Matrix.setIdentityM(modelMatrix, 0)
         drawLitMesh(city.groundGrassMesh, modelMatrix, 1f, 1f, 1f, false, textures.grassTex, 0.04f, 4f, 0f, 0f, 0f, 0f, 1f)
+        if(ahar){
+            val night=settings.timeOfDay==TimeOfDay.NIGHT
+            val view=settings.graphicsQuality.drawDistance
+            for(t in Ahar.tiles(camX,camZ,view+120f)){
+                val m=sections.getOrPut(t){t.generate()}
+                drawLitMesh(m[0],modelMatrix,1f,1f,1f,false,textures.roadTex,.18f+wetness*.4f,14f,0f,0f,0f,0f,1f)
+                drawLitMesh(m[1],modelMatrix,1f,1f,1f,true,0,.1f,6f,0f,0f,0f,0f,1f)
+                for(i in 2..3){
+                    val tex=if(i==2){if(night)textures.buildingNightTexA else textures.buildingDayTexA}
+                        else if(night)textures.buildingNightTexB else textures.buildingDayTexB
+                    drawLitMesh(m[i],modelMatrix,1f,1f,1f,false,tex,.12f,10f,0f,if(night).25f else 0f,if(night).19f else 0f,if(night).13f else 0f,1f)
+                }
+            }
+            while(sections.size>36)sections.remove(sections.keys.first())?.forEach{it.dispose()}
+            for((i,place) in Ahar.signs.withIndex()){
+                if(abs(camX-place.x)>140 || abs(camZ-place.z)>140)continue
+                Matrix.setIdentityM(modelMatrix,0)
+                Matrix.translateM(modelMatrix,0,place.x,5.6f,place.z)
+                Matrix.rotateM(modelMatrix,0,atan2(camX-place.x,camZ-place.z)*57.29578f,0f,1f,0f)
+                Matrix.scaleM(modelMatrix,0,6.6f,1.8f,1f)
+                drawLitMesh(city.signQuadMesh,modelMatrix,1f,1f,1f,false,textures.roadSignTex[Streets.guides.size+i],.08f,-1f,0f,.45f,.45f,.45f,1f)
+            }
+        }else{
         drawLitMesh(city.roadsMesh, modelMatrix, 1f, 1f, 1f, false, textures.roadTex, 0.18f + wetness * 0.45f, 14f, 0f, 0f, 0f, 0f, 1f)
         drawLitMesh(city.markingsMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.15f, 8f, 0f, 0f, 0f, 0f, 1f)
         drawLitMesh(city.sidewalksMesh, modelMatrix, 1f, 1f, 1f, false, textures.sidewalkTex, 0.08f, 6f, 0f, 0f, 0f, 0f, 1f)
@@ -504,6 +572,7 @@ class GameRenderer(
             drawLitMesh(city.signQuadMesh, modelMatrix, 1f, 1f, 1f, false, tex, 0.08f, -1f, 0f, sigGlow, sigGlow, sigGlow, 1f)
         }
 
+        }
         // Active Time-Trial Checkpoint Arch
         if (activeMode == GameMode.TIME_TRIAL && !modeFinished && checkpointIdx < city.checkpoints.size) {
             val cp = city.checkpoints[checkpointIdx]
@@ -517,24 +586,24 @@ class GameRenderer(
             val remote=carModels.getOrPut(id){fleet.load(CarCatalog.byId(id))}
             drawSimpleTrafficCar(remote,vehicle,effectiveHeadlights)
         }
-        // Pedestrians walk along the two sidewalks, outside the driving lanes.
-        if(settings.graphicsQuality.shadowsEnabled)for(i in 0 until 12){
-            val x=if(i%2==0)13.8f else -13.8f
-            val z=(i*21f+animTimeSec*1.25f)%134f-82f
-            if(abs(z-physics.z)>74f || abs(x-physics.x)>68f)continue
-            fun part(dx:Float,y:Float,dz:Float,w:Float,h:Float,d:Float,r:Float,g:Float,b:Float,angle:Float=0f){
+        for(p in people){
+            if(abs(p.x-physics.x)>62 || abs(p.z-physics.z)>62 || (p.dead && p.down>8))continue
+            val rig=rigs[p.variant]
+            val fall=min(1f,p.down*3.4f)*(if(p.dead)1f else minOf(1f,(3f-p.down)*3f))
+            fun limb(k:Int,x:Float,y:Float,angle:Float){
                 Matrix.setIdentityM(modelMatrix,0)
-                Matrix.translateM(modelMatrix,0,x+dx,y,z+dz)
+                Matrix.translateM(modelMatrix,0,p.x,.03f+fall*.15f,p.z)
+                Matrix.rotateM(modelMatrix,0,p.yaw*57.29578f,0f,1f,0f)
+                Matrix.rotateM(modelMatrix,0,fall*90f,1f,0f,0f)
+                Matrix.translateM(modelMatrix,0,x,y,0f)
                 Matrix.rotateM(modelMatrix,0,angle,1f,0f,0f)
-                Matrix.scaleM(modelMatrix,0,w/0.44f,h/0.45f,d/0.44f)
-                drawLitMesh(signal,modelMatrix,r,g,b,false,0,0f,4f,0f,0f,0f,0f,1f)
+                drawLitMesh(rig[k],modelMatrix,1f,1f,1f,true,0,.06f,6f,0f,.09f,.09f,.09f,1f)
             }
-            part(0f,1.32f,0f,0.39f,0.63f,0.24f,0.15f+i%4*0.16f,0.25f,0.32f)
-            part(0f,1.78f,0f,0.21f,0.26f,0.22f,0.6f,0.41f,0.32f)
+            limb(0,0f,0f,0f)
+            val stride=sin(p.phase*5f)*(1f-fall)
             for(side in listOf(-1f,1f)){
-                val swing=sin(6f*animTimeSec+i)*side
-                part(side*0.105f,0.61f,swing*0.13f,0.145f,0.84f,0.14f,0.09f,0.12f,0.17f,-18f*swing)
-                part(side*0.24f,1.26f,-swing*0.11f,0.1f,0.61f,0.12f,0.17f,0.19f,0.22f,19f*swing)
+                limb(1,.102f*side,.93f,side*stride*21)
+                limb(2,.217f*side,1.395f,-side*stride*22)
             }
         }
         // Draw AI Traffic cars

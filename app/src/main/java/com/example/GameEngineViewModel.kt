@@ -48,7 +48,7 @@ data class ModeResultState(
 
 class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEventListener {
     private val prefs = GamePreferences(app)
-    val audioPlayer = EngineAudioPlayer()
+    val audioPlayer = EngineAudioPlayer(app.assets)
 
     private val _screen = MutableStateFlow(AppScreen.SPLASH)
     val screen: StateFlow<AppScreen> = _screen.asStateFlow()
@@ -132,15 +132,26 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
     private val giftHandler=android.os.Handler(android.os.Looper.getMainLooper())
     private var checking=false
     private var closed=false
+    val milestones=listOf(5,25,100,250)
+    fun claimKm(km:Int){
+        val p=_profile.value
+        if(km !in milestones || km<=p.claimedKm || p.totalDistanceKm<km)return
+        val earned=milestones.filter{it>p.claimedKm && it<=km}.sum()
+        val next=p.copy(claimedKm=km,cashToman=p.cashToman+earned*1000000L)
+        prefs.saveProfile(next)
+        _profile.value=next
+        _toastMessage.value="پاداش مسافت • $earned سکه"
+    }
     fun checkGifts(manual:Boolean=true){
         if(checking || closed)return
         checking=true
         val request=okhttp3.Request.Builder().url("https://nabzekhiaban-rooms.sititehran73.workers.dev/wallet")
             .header("Authorization","Bearer "+prefs.giftKey).build()
         walletClient.newCall(request).enqueue(object:okhttp3.Callback{
-            fun finish(total:Long)=giftHandler.post {
+            fun finish(total:Long,notice:String="")=giftHandler.post {
                 checking=false
                 if(closed)return@post
+                if(notice.isNotBlank())_toastMessage.value=notice.take(120)
                 val old=_profile.value
                 if(total in 0L..1000000L && total>old.giftTotal){
                     val delta=total-old.giftTotal
@@ -152,7 +163,8 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
             }
             override fun onFailure(call:okhttp3.Call,e:java.io.IOException){finish(-1L)}
             override fun onResponse(call:okhttp3.Call,response:okhttp3.Response){
-                finish(runCatching{response.use{org.json.JSONObject(it.body!!.string()).getLong("total")}}.getOrDefault(-1L))
+                val wallet=runCatching{response.use{org.json.JSONObject(it.body!!.string())}}.getOrNull()
+                finish(wallet?.optLong("total",-1L)?:-1L,wallet?.optString("notice").orEmpty())
             }
         })
     }

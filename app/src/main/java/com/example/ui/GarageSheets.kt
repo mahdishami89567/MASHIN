@@ -1,4 +1,5 @@
 package com.example.ui
+import androidx.compose.runtime.collectAsState
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -110,6 +111,15 @@ fun GarageSideSheetFrame(
 @Composable
 fun ModesSheet(vm: GameEngineViewModel, activeMode: GameMode) {
     GarageSideSheetFrame("انتخاب حالت بازی", onClose = { vm.openSheet(GarageSheet.NONE) }) {
+        val drift=vm.settings.collectAsState().value.driftStyle
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Button(onClick={vm.renderer.arrival=0;vm.startDriving(GameMode.FREE_DRIVE)}){Text("تک‌نفره • اهر")}
+            Button(onClick={vm.openSheet(GarageSheet.ONLINE_INFO)}){Text("چندنفره")}
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            ToggleChip("طبیعی",!drift){vm.updateSettings{it.copy(driftStyle=false)}}
+            ToggleChip("دریفت",drift){vm.updateSettings{it.copy(driftStyle=true)}}
+        }
         GameMode.entries.forEach { mode ->
             val selected = mode == activeMode
             Surface(
@@ -261,8 +271,21 @@ fun ShowroomSheet(vm: GameEngineViewModel, profile: PlayerProfile, previewCarId:
 
 @Composable
 fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
-    GarageSideSheetFrame("اسپرت‌سازی ظاهری", onClose = { vm.openSheet(GarageSheet.NONE) }) {
-        // Panel open/close preview toggles
+    GarageSideSheetFrame("شخصی‌سازی خودرو", onClose = { vm.openSheet(GarageSheet.NONE) }) {
+        Text("صدای موتور",color=AmberGauge)
+        listOf("خودکار","دور آرام","مگان","آئودی R8").chunked(2).forEachIndexed{i,pair->
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                pair.forEachIndexed{j,name->
+                    val n=i*2+j
+                    ToggleChip(name,cust.soundStyle==n){vm.updateCustomization(cust.copy(soundStyle=n));vm.audioPlayer.preview()}
+                }
+            }
+        }
+        Text("زیر و بم • "+(cust.soundPitch*100).toInt()+"٪",color=Color.White)
+        Slider(value=cust.soundPitch,valueRange=.7f..1.35f,onValueChange={vm.updateCustomization(cust.copy(soundPitch=it))},onValueChangeFinished={vm.audioPlayer.preview()})
+        Text("بلندی • "+(cust.soundGain*100).toInt()+"٪",color=Color.White)
+        Slider(value=cust.soundGain,valueRange=0f..1.5f,onValueChange={vm.updateCustomization(cust.copy(soundGain=it))},onValueChangeFinished={vm.audioPlayer.preview()})
+        Button(onClick={vm.audioPlayer.preview()}){Text("شنیدن صدای موتور")}
         Text("باز کردن درها در گاراژ", style = MaterialTheme.typography.labelLarge.copy(color = AmberGauge))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ToggleChip("درها", cust.doorsOpen) { vm.updateCustomization(cust.copy(doorsOpen = !cust.doorsOpen)) }
@@ -468,6 +491,17 @@ fun ProfileSheet(vm: GameEngineViewModel, profile: PlayerProfile) {
         }
         Button(onClick={vm.checkGifts()},modifier=Modifier.fillMaxWidth()){Text("دریافت هدیه • "+profile.giftTotal+" سکه دریافت شده")}
         Text("هر سکه یک میلیون تومان به موجودی بازی اضافه می‌کند",color=TextSecondary)
+        Text("پاداش مسافت • "+profile.totalDistanceKm.toInt()+" کیلومتر",color=AmberGauge)
+        vm.milestones.chunked(2).forEach{pair->
+            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                pair.forEach{km->
+                    val taken=profile.claimedKm>=km
+                    OutlinedButton(modifier=Modifier.weight(1f),enabled=!taken && profile.totalDistanceKm>=km,onClick={vm.claimKm(km)}){
+                        Text("$km کیلومتر\n"+if(taken)"دریافت شد" else "$km سکه")
+                    }
+                }
+            }
+        }
         Text("رکوردهای شخصی", style = MaterialTheme.typography.titleMedium.copy(color = AmberGauge, fontWeight = FontWeight.Bold))
         StatRow("سطح بازیکن", "${profile.level} (تجربه ${profile.xp}/۵۰۰)")
         StatRow("موجودی", "${formatToman(profile.cashToman)} تومان")

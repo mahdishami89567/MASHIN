@@ -36,3 +36,12 @@ Drift coupe exterior: (FREE) 1972 Datsun 240k GT by Karol Miklas (https://sketch
 https://sketchfab.com/3d-models/free-1972-datsun-240k-gt-b2303a552b444e5b8637fdf5169b41cb
 Original and adapted mesh licensed CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
 Modified for mobile: reduced geometry, articulated panels, scaling, recoloring, replacement wheels, cabin and lighting. Adaptation available in tools/shells/drift_coupe_rwd.zip in https://github.com/mahdishami89567/MASHIN
+
+Ahar map database © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/ . Adapted database (rescaled roads, named sites, approximated and synthetic structures) available under ODbL 1.0 at https://github.com/mahdishami89567/MASHIN/blob/main/app/src/main/assets/ahar.txt . Generator tools/ahar.py.
+
+Engine loops (excerpted, resampled, normalized and crossfaded)
+engine_idle_loop_2.wav — RichieMcMullen, CC0 https://freesound.org/people/RichieMcMullen/sounds/386792/
+Car Engine from behind (Megane Renault) — erwil, CC0 https://freesound.org/people/erwil/sounds/545829/
+Audi R8 Idling Reving Backfire.wav — Jonas_Jocys, CC BY 4.0 https://freesound.org/people/Jonas_Jocys/sounds/457733/
+https://creativecommons.org/licenses/by/4.0/ • https://creativecommons.org/publicdomain/zero/1.0/
