@@ -498,12 +498,13 @@ class GameRenderer(
 
         // Draw Iranian city environment
         Matrix.setIdentityM(modelMatrix, 0)
-        drawLitMesh(city.groundGrassMesh, modelMatrix, 1f, 1f, 1f, false, textures.grassTex, 0.04f, 4f, 0f, 0f, 0f, 0f, 1f)
+        if(!ahar)drawLitMesh(city.groundGrassMesh, modelMatrix, 1f, 1f, 1f, false, textures.grassTex, 0.04f, 4f, 0f, 0f, 0f, 0f, 1f)
         if(ahar){
             val night=settings.timeOfDay==TimeOfDay.NIGHT
             val view=settings.graphicsQuality.drawDistance
             for(t in Ahar.tiles(camX,camZ,view+120f)){
                 val m=sections.getOrPut(t){t.generate()}
+                drawLitMesh(m[4],modelMatrix,1f,1f,1f,true,textures.sidewalkTex,.04f,4f,0f,0f,0f,0f,1f)
                 drawLitMesh(m[0],modelMatrix,1f,1f,1f,false,textures.roadTex,.18f+wetness*.4f,14f,0f,0f,0f,0f,1f)
                 drawLitMesh(m[1],modelMatrix,1f,1f,1f,true,0,.1f,6f,0f,0f,0f,0f,1f)
                 for(i in 2..3){

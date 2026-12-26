@@ -1,5 +1,8 @@
 package com.example
 
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+
 import android.app.Application
 import android.content.Context
 import android.hardware.Sensor
@@ -132,7 +135,20 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
     private val giftHandler=android.os.Handler(android.os.Looper.getMainLooper())
     private var checking=false
     private var closed=false
-    fun credit(pack:CoinPack,token:String):Boolean{
+    fun verifyPurchase(pack:CoinPack,token:String,payload:String,done:(Boolean)->Unit){
+        val data=org.json.JSONObject().put("sku",pack.sku).put("token",token).put("payload",payload)
+        val request=okhttp3.Request.Builder().url("https://nabzekhiaban-rooms.sititehran73.workers.dev/myket")
+            .header("Authorization","Bearer "+prefs.giftKey)
+            .post(data.toString().toRequestBody("application/json".toMediaType())).build()
+        walletClient.newCall(request).enqueue(object:okhttp3.Callback{
+            override fun onFailure(call:okhttp3.Call,e:java.io.IOException){giftHandler.post{if(!closed)done(false)}}
+            override fun onResponse(call:okhttp3.Call,response:okhttp3.Response){
+                val valid=runCatching{response.use{it.isSuccessful && org.json.JSONObject(it.body!!.string()).optInt("coins")==pack.amount}}.getOrDefault(false)
+                giftHandler.post{if(!closed)done(valid && credit(pack,token))}
+            }
+        })
+    }
+    private fun credit(pack:CoinPack,token:String):Boolean{
         if(pack !in packs || token.isBlank())return false
         if(prefs.receiptExists(token))return true
         val current=_profile.value

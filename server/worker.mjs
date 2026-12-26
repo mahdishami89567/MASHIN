@@ -21,7 +21,7 @@ button{cursor:pointer;background:#ffba46;color:#131a22;font-weight:bold}button.a
 <label>پیام هنگام ورود به بازی<input maxlength=100 id=notice></label><button>ذخیره تنظیمات</button></form></section>
 <section><h2>هدیه به راننده</h2><p>شناسه را از پروفایل بازی بگیر. هر سکه معادل یک میلیون تومان در بازی است.</p>
 <form id=gift><label>شناسه ۱۶ رقمی بازیکن<input id=driver required maxlength=16 pattern="[0-9a-fA-F]{16}"></label><label>تعداد سکه<input type=number min=1 max=10000 step=1 required id=qty></label><button id=send>ارسال سکه</button></form></section>
-<section><header><h2>آخرین پرداخت‌ها</h2><button id=refresh class=alt>به‌روزرسانی</button></header><input id=filter placeholder="جست‌وجوی شناسه"><p id=stats></p><button id=csv>خروجی CSV</button><div id=history></div></section></div></main>
+<section><h2>۵۰ خرید تأییدشدهٔ اخیر مایکت</h2><div id=sales></div></section><section><header><h2>آخرین هدیه‌ها</h2><button id=refresh class=alt>به‌روزرسانی</button></header><input id=filter placeholder="جست‌وجوی شناسه"><p id=stats></p><button id=csv>خروجی CSV</button><div id=history></div></section></div></main>
 <script nonce="${nonce}">
 const el=id=>document.getElementById(id);
 let token='',paused=false,op=null;
@@ -34,6 +34,12 @@ async function call(body={}){
  el('toggle').textContent=paused?'فعال‌سازی':'توقف ساخت اتاق';
  for(const k of ['chat','voice'])el(k).checked=d.policy[k];
  for(const k of ['notice','cap'])el(k).value=d.policy[k];
+ el('sales').replaceChildren();
+ for(const sale of d.sales){
+    const row=document.createElement('article');
+    row.textContent=sale.id+' • '+sale.amount+' سکه • '+new Date(sale.at).toLocaleString('fa-IR');
+    el('sales').append(row)
+ }
  entries=d.history;render();
  el('msg').textContent=body.action==='gift'?'پرداخت ثبت شد':body.action==='policy'?'تنظیمات ذخیره شد':'';
 }
@@ -71,6 +77,32 @@ el('gift').onsubmit=async e=>{
 };
 </script></html>`,{headers:{"Content-Type":"text/html;charset=UTF-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
 }
+const coinPacks=new Map([80,160,240,320,640,1000,2000].map(n=>["makoos_coins_"+n,n]));
+async function verifyPurchase(db,req,env){
+ const {id,sku,token,payload}=await req.json();
+ const coins=coinPacks.get(sku);
+ if(!coins || typeof token!=="string" || !token.trim() || token.length>2048 ||
+    typeof payload!=="string" || !payload.startsWith(id+"-") || !/^[0-9A-F]{16}-[0-9a-f-]{36}$/.test(payload))return bad(400);
+ const key="purchase:"+await hex(token);
+ const prior=await db.get(key);
+ if(prior)return prior.id===id && prior.sku===sku && prior.payload===payload?json({coins}):bad(409);
+ if(!env.MYKET_ACCESS)return bad(503);
+ const verified=await fetch("https://developer.myket.ir/api/partners/applications/ir.makoos.game/purchases/products/"+sku+"/verify",{
+   method:"POST",redirect:"manual",headers:{"X-Access-Token":env.MYKET_ACCESS,"Content-Type":"application/json"},
+   body:JSON.stringify({tokenId:token}),signal:AbortSignal.timeout(8500)
+ }).then(r=>r.ok?r.json():null).catch(()=>null);
+ if(!verified)return bad(502);
+ if(verified.purchaseState!==0 || verified.consumptionState!==0 || verified.developerPayload!==payload)return bad(403);
+ const ok=await db.transaction(async tx=>{
+    const old=await tx.get(key);
+    if(old)return old.id===id && old.sku===sku && old.payload===payload;
+    const sale={id,amount:coins,at:Date.now()};
+    const sales=[sale,...(await tx.get("sales")||[])].slice(0,50);
+    await tx.put({[key]:{id,sku,payload},sales});
+    return true;
+ });
+ return ok?json({coins}):bad(409)
+}
 async function control(db,req,path){
  const policy=await db.get("policy")||{cap:8,chat:true,voice:true,notice:""};
  if(path==="/gate")return json({policy,paused:!!await db.get("paused")});
@@ -97,7 +129,7 @@ async function control(db,req,path){
    });
    if(!success)return bad(409);
  }
- return json({policy:await db.get("policy")||policy,paused:!!await db.get("paused"),history:await db.get("history")||[]});
+ return json({sales:await db.get("sales")||[],policy:await db.get("policy")||policy,paused:!!await db.get("paused"),history:await db.get("history")||[]});
 }
 
 export default {
@@ -106,12 +138,18 @@ export default {
     if(path==="/health") return Response.json({version:2});
     if(path==="/admin")return panel();
     const store=()=>env.ROOM.get(env.ROOM.idFromName("management-v1"));
-    if(path==="/manage"||path==="/wallet"){
+    if(path==="/manage"||path==="/wallet"||path==="/myket"){
       const ip=req.headers.get("CF-Connecting-IP")||"local";
       if(!(await env.LIMIT.limit({key:path+ip})).success)return bad(429);
       const auth=req.headers.get("Authorization")||"";
       if(!auth.startsWith("Bearer ")||auth.length>100)return bad(403);
       const digest=await hex(auth.slice(7));
+      if(path==="/myket"){
+        if(req.method!=="POST"||!/^[a-f0-9-]{36}$/.test(auth.slice(7)))return bad(403);
+        if(Number(req.headers.get("content-length")||9999)>4096)return bad(400);
+        const {sku,token,payload}=await req.json().catch(()=>null)||{};
+        return store().fetch("https://internal/myket",{method:"POST",body:JSON.stringify({id:digest.slice(0,16).toUpperCase(),sku,token,payload})});
+      }
       if(path==="/wallet" && req.method==="GET" && /^[a-f0-9-]{36}$/.test(auth.slice(7)))return store().fetch("https://internal/balance/"+digest.slice(0,16).toUpperCase());
       if(path!=="/manage"||req.method!=="POST"||digest!==env.ADMIN_HASH)return bad(403);
       if(!req.headers.get("Content-Type")?.startsWith("application/json")||Number(req.headers.get("content-length")||9999)>512)return bad(400);
@@ -138,6 +176,7 @@ export class Street extends DurableObject {
   async fetch(req){
     const db=this.ctx.storage, now=Date.now();
     const url=new URL(req.url);
+    if(url.host==="internal" && url.pathname==="/myket")return verifyPurchase(db,req,this.env);
     if(url.host==="internal")return control(db,req,url.pathname);
     const until=await db.get("until");
     if(req.method==="POST"){

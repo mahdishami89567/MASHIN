@@ -19,7 +19,7 @@ android {
     manifestPlaceholders["marketApplicationId"] = "ir.mservices.market"
     manifestPlaceholders["marketBindAddress"] = "ir.mservices.market.InAppBillingService.BIND"
     manifestPlaceholders["marketPermission"] = "ir.mservices.market.BILLING"
-    val iab = providers.environmentVariable("MAKOOS_MYKET_PUBLIC_KEY").orElse("").get().trim()
+    val iab = "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCeVQ/+5nLxWXh0t6ujhM+9TmDIFqzlEqrsY1k+by25lUkAOkf6PPxUiQuTR0zBrk2Pc30Cn2eWASJ3hWL2p3sOcugI+2LCVARqwVvGVnZCn9GZKXd+wa/DPIaWvkeeHqUIplcrCy+l/ShU5qrAOhj9gC9s+YaAlNmtRuk5sWAPpwIDAQAB"
     require(iab.matches(Regex("[a-zA-Z0-9+/=]*")))
     buildConfigField("String", "MYKET_KEY", 34.toChar().toString() + iab + 34.toChar())
     versionCode = 16

@@ -13,6 +13,8 @@ object Ahar {
         val names=mutableListOf<Place>()
         fun generate():List<GpuMesh>{
             val surface=MeshBuilder();val paint=MeshBuilder()
+            val walks=MeshBuilder()
+            walks.planeY(x*400f+200f,-.15f,z*400f+200f,400f,400f,.53f,.52f,.49f,80f,80f)
             val buildings=MeshBuilder();val shops=MeshBuilder()
             for(r in roads){
                 val dx=r.u-r.x;val dz=r.v-r.z
@@ -20,9 +22,16 @@ object Ahar {
                 val u=dx/len;val v=dz/len
                 fun band(m:MeshBuilder,from:Float,to:Float,w:Float,y:Float){
                     val x=r.x;val z=r.z
-                    m.quad(x+u*from-v*w,y,z+v*from+u*w,x+u*to-v*w,y,z+v*to+u*w,
+                    m.quadDoubleSided(x+u*from-v*w,y,z+v*from+u*w,x+u*to-v*w,y,z+v*to+u*w,
                         x+u*to+v*w,y,z+v*to-u*w,x+u*from+v*w,y,z+v*from-u*w,
                         1f,1f,1f,0f,0f,(to-from)/12f,1f)
+                }
+                band(walks,-2f,len+2f,r.w*.5f+2.35f,-.012f)
+                if(r.w>=8 && len>26){
+                    val lx=r.x+dx*.5f-v*(r.w/2+1.6f)
+                    val lz=r.z+dz*.5f+u*(r.w/2+1.6f)
+                    paint.box(lx,3.4f,lz,.125f,6.8f,.125f,.23f,.25f,.28f)
+                    paint.box(lx,6.82f,lz,.73f,.16f,.48f,.94f,.87f,.68f)
                 }
                 band(surface,-1.7f,len+1.7f,r.w*.5f,.014f+r.w*.002f)
                 if(r.w>=8)for(i in 2 until len.toInt() step 11)band(paint,i.toFloat(),min(i+4f,len),.09f,.055f)
@@ -32,7 +41,7 @@ object Ahar {
                 m.box(h.x,h.h/2,h.z,h.w,h.h,h.d,1f,1f,1f,h.w/15f,h.h/9f)
                 paint.box(h.x,h.h,h.z,h.w+.42f,.31f,h.d+.42f,.52f,.49f,.45f)
             }
-            return listOf(surface,paint,buildings,shops).map{it.buildGpuMesh()}
+            return listOf(surface,paint,buildings,shops,walks).map{it.buildGpuMesh()}
         }
     }
     val roads=mutableListOf<Street>()

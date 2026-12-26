@@ -1,4 +1,4 @@
-import {Miniflare} from 'miniflare';
+import {Miniflare,Response} from 'miniflare';
 import WebSocket from 'ws';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
@@ -6,8 +6,14 @@ import {createHash,randomUUID} from 'node:crypto';
 import fs from 'node:fs';
 const hash=s=>createHash('sha256').update(s).digest('hex')
 const admin=randomUUID()
-const mf=new Miniflare({modules:true,bindings:{ADMIN_HASH:hash(admin)},script:fs.readFileSync('./worker.mjs','utf8'),compatibilityDate:'2025-09-01',durableObjects:{ROOM:{className:'Street',useSQLite:true}},ratelimits:{LIMIT:{namespace_id:'97342',simple:{limit:30,period:60}}}});
-const sockets=[];
+const mf=new Miniflare({modules:true,bindings:{ADMIN_HASH:hash(admin),MYKET_ACCESS:"test"},
+outboundService:async req=>{
+ const {tokenId}=await req.json()
+ assert.equal(req.headers.get("X-Access-Token"),"test")
+ assert.equal(req.url,"https://developer.myket.ir/api/partners/applications/ir.makoos.game/purchases/products/makoos_coins_80/verify")
+ return Response.json({purchaseState:tokenId==="invalid"?1:0,consumptionState:tokenId==="used"?1:0,developerPayload:payload})
+},script:fs.readFileSync('./worker.mjs','utf8'),compatibilityDate:'2025-09-01',durableObjects:{ROOM:{className:'Street',useSQLite:true}},ratelimits:{LIMIT:{namespace_id:'97342',simple:{limit:30,period:60}}}});
+const sockets=[];let payload;
 try{
 const url=String(await mf.ready)+'rooms';
 const host=String(await mf.ready)
@@ -16,6 +22,17 @@ const manage=(data,key=admin)=>fetch(host+'manage',{method:'POST',headers:{'Cont
 const balance=async()=> (await (await fetch(host+'wallet',{headers:{Authorization:'Bearer '+player}})).json()).total
 assert.equal((await manage({},player)).status,403)
 assert.equal(await balance(),0)
+payload=id+"-"+randomUUID()
+const verify=(token,sku="makoos_coins_80",key=player)=>fetch(host+"myket",{method:"POST",headers:{Authorization:"Bearer "+key},body:JSON.stringify({token,sku,payload})})
+assert.equal((await verify("invalid")).status,403)
+assert.equal((await verify("used")).status,403)
+assert.equal((await verify("test","fake")).status,400)
+const result=await Promise.all([verify("valid"),verify("valid")])
+for(const res of result)assert.equal((await res.json()).coins,80)
+assert.equal((await verify("valid","makoos_coins_2000")).status,409)
+assert.equal((await verify("valid","makoos_coins_80",randomUUID())).status,400)
+assert.equal((await (await manage({})).json()).sales.length,1)
+console.log("PASS mock Myket verification, replay, account binding, rejected payments")
 const gift={action:'gift',id,amount:38,op:randomUUID()}
 assert.equal((await manage({...gift,amount:-1})).status,400)
 await Promise.all([manage(gift),manage(gift),manage({...gift,op:randomUUID()})])

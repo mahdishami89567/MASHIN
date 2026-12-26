@@ -3,6 +3,7 @@ fun cityCheck() {
     for(v in listOf(2f,20f)){val p=Walker(0f,0f,0f,0);p.step(.016f,0f,-6f,0f,6f,0f,2f,4f,v);check(p.down>0 && p.dead==(v>10));p.step(4f,10f,0f,10f,0f,0f,2f,4f,0f);check((p.down>0)==p.dead)}
     Ahar.load(java.io.File("app/src/main/assets/ahar.txt").inputStream())
     check(Ahar.roads.size>7000 && Ahar.starts.size==8)
+    for(p in Ahar.starts){val meshes=Ahar.tiles(p.x,p.z,120f).map{it.generate()};check(meshes.any{tile->tile[0].data.asList().chunked(11).any{v->kotlin.math.hypot(v[0]-p.x,v[2]-p.z)<60f && v[4]>.9f}})}
     val flow=AharTraffic();val ai=mutableListOf<TrafficCar>()
     for(p in Ahar.starts){ai.clear();repeat(140){flow.update(ai,p.x,p.z,10,.05f)};check(ai.size in 1..10 && ai.any{it.wheelTravel>2} && ai.all{it.x.isFinite()&&it.z.isFinite()})}
     for(p in Ahar.starts)check(Ahar.near(p.x,p.z).none{it.minX<p.x+2 && it.maxX>p.x-2 && it.minZ<p.z+2 && it.maxZ>p.z-2})

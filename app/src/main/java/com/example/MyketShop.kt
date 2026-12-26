@@ -52,7 +52,7 @@ class MyketShop(private val activity:Activity,private val vm:GameEngineViewModel
     fun buy(pack:CoinPack){
         val h=helper?:return
         if(busy || pack.sku !in prices || pack !in packs)return
-        val nonce=pending.getString("pending:"+pack.sku,null)?:UUID.randomUUID().toString()
+        val nonce=pending.getString("pending:"+pack.sku,null)?: (vm.giftId+"-"+UUID.randomUUID().toString())
         if(!pending.edit().putString("pending:"+pack.sku,nonce).commit())return finish("فضای ذخیره‌سازی کافی نیست")
         busy=true;message="در انتظار پاسخ مایکت…"
         runCatching{
@@ -73,7 +73,14 @@ class MyketShop(private val activity:Activity,private val vm:GameEngineViewModel
         if(p.packageName!=activity.packageName || p.purchaseState!=0 || p.signature.isNullOrBlank() ||
             p.token.isNullOrBlank() || p.developerPayload.isNullOrBlank() || p.developerPayload!=pending.getString(key,null))
             return finish("رسید تأیید نشد • خرید را تکرار نکن")
-        if(!vm.credit(pack,p.token))return finish("خطای ذخیره • بررسی مجدد را بزن")
+        message="در حال تأیید رسید…"
+        vm.verifyPurchase(pack,p.token,p.developerPayload){ok->
+            if(helper!==h)return@verifyPurchase
+            if(!ok)return@verifyPurchase finish("تأیید کامل نشد • خرید را تکرار نکن و بررسی مجدد را بزن")
+            consume(h,p,key,orders)
+        }
+    }
+    private fun consume(h:IabHelper,p:Purchase,key:String,orders:List<Purchase>){
         runCatching{
             h.consumeAsync(p){_,r->
                 if(helper===h){

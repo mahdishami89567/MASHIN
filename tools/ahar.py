@@ -41,12 +41,16 @@ for x,z,name in markers:emit('P',x,z,name,12)
 for name in ['خیابان امام خمینی','بلوار ستارخان','کمربندی اهر','فردوسی','خیابان کلانتری','بلوار دادگستری','بلوار جمهوری اسلامی','رسالت']:
  length,a,b,w=names[name];emit('S',(a[0]+b[0])/2,(a[1]+b[1])/2,math.atan2(b[0]-a[0],b[1]-a[1]),name)
 tree=STRtree(streets)
-blocks=[]
+blocks=[];bins={}
 def place(x,z,w,d):
  if abs(x)>4500 or not 2260<z<8450:return
  rect=box(x-w/2-1,z-d/2-1,x+w/2+1,z+d/2+1)
  if any(rect.distance(streets[i])<rad[i]+1 for i in tree.query(rect.buffer(8))):return
- if any(abs(x-X)<(w+W)*.5+1 and abs(z-Z)<(d+D)*.5+1 for X,Z,W,D in blocks):return
+ key=int(x//40),int(z//40)
+ for i in range(key[0]-1,key[0]+2):
+  for j in range(key[1]-1,key[1]+2):
+   if any(abs(x-X)<(w+W)*.5+1 and abs(z-Z)<(d+D)*.5+1 for X,Z,W,D in bins.get((i,j),[])):return
+ bins.setdefault(key,[]).append((x,z,w,d))
  blocks.append((x,z,w,d));emit('B',x,z,w,d,rng.choice([5,7,9,10,12,16,19]))
 for x,z,X,Z in sites:place((x+X)/2,(z+Z)/2,min(32,(X-x)*.78),min(32,(Z-z)*.78))
 measured=len(blocks)
@@ -59,5 +63,14 @@ for i in idx:
  for sign in [1,-1]:
   k=(rad[i]+14)*sign/line.length
   place((a[0]+b[0])/2+(b[1]-a[1])*k,(a[1]+b[1])/2-(b[0]-a[0])*k,rng.randint(10,18),rng.randint(10,18))
+for i in idx:
+ line=streets[i]
+ if line.length<10 or line.distance(box(-1400,4300,1150,6600))>300:continue
+ a,b=line.coords
+ for sign in [1,-1]:
+  k=(rad[i]+10.6)*sign/line.length
+  for j in range(6,int(line.length),14):
+   pt=line.interpolate(j)
+   place(pt.x+(b[1]-a[1])*k,pt.y-(b[0]-a[0])*k,rng.randint(8,12),rng.randint(8,12))
 open('app/src/main/assets/ahar.txt','w').write('\n'.join(out)+'\n')
 print(len(streets),len(names),len(markers),measured,len(blocks))
