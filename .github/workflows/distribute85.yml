@@ -1,0 +1,32 @@
+name: Publish Makoos 8.5
+on:
+  push:
+    branches: [distribute-v8-5]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51965426984
+          github-token: ${{ github.token }}
+          name: Makoos-unsigned
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv app-release-unsigned.apk Makoos-8.5.apk
+          git apply -p2 releases/8.5.patch
+          echo '4aa44d143cdabbfbaa95b3e9637ea36b616f6996e30d47e721c15dfece736739  Makoos-8.5.apk' | sha256sum -c -
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify Makoos-8.5.apk
+          zip -q Makoos-8.5.zip Makoos-8.5.apk
+          unzip -p Makoos-8.5.zip | cmp - Makoos-8.5.apk
+          gh release create v8.5 --target 79326c73a92390b73a5a24023ddb88405619fc95 --title 'معکوس ۸.۵' --notes 'بازطراحی شش خودرو و حذف دکمه تکراری بازی با دوستان از گاراژ. SHA256: 4aa44d143cdabbfbaa95b3e9637ea36b616f6996e30d47e721c15dfece736739' Makoos-8.5.apk Makoos-8.5.zip
+          gh release view v8.5 --json assets --jq '.assets[].url'
