@@ -116,7 +116,7 @@ class ProceduralTextures(private val assets:android.content.res.AssetManager) {
             upload(createPersianSignBitmap("درمانگاه شبانه‌روزی", Color.parseColor("#F2F4F2"), Color.parseColor("#196F5C")), false),
             upload(createPersianSignBitmap("ایستگاه اتوبوس", Color.parseColor("#245180"), Color.WHITE), false),
         )
-        roadSignTex = (Streets.guides+Ahar.signs.map{Streets.Guide(it.name,"",type=1)}).map { upload(guideBitmap(it),false) }
+        roadSignTex = Streets.guides.map { upload(guideBitmap(it),false) }
         updatePlateTexture("۱۱", "ب", "۳۴۵", "۱۱")
     }
 

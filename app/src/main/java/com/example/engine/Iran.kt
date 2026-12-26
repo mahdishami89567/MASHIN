@@ -17,7 +17,8 @@ object Iran {
         Town("ارومیه",3490f,1240f),Town("اردبیل",1700f,1740f),Town("زنجان",1570f,665f),
         Town("سنندج",2420f,-260f),Town("ایلام",2730f,-1410f),Town("خرم‌آباد",1670f,-1510f),
         Town("اراک",925f,-1100f),Town("شهرکرد",292f,-2280f),Town("یاسوج",435f,-3420f),
-        Town("بیرجند",-4290f,-1910f),Town("بجنورد",-3250f,1190f),Town("گرگان",-1650f,773f))
+        Town("بیرجند",-4290f,-1910f),Town("بجنورد",-3250f,1190f),Town("گرگان",-1650f,773f),Town("اهر",2350f,1890f))
+    fun nearAhar(x:Float,z:Float)=hypot(x-2350f,z-1890f)<195f
     private fun pt(x:Int,z:Int)=Town("",x.toFloat(),z.toFloat())
     val segments=buildList<Segment>{
         fun link(a:Town,b:Town,bend:Float=0f){
@@ -53,7 +54,7 @@ object Iran {
         route(6,13)
         route(17,10)
         route(4,20,23,15,24,14)
-        route(3,21,4,22,2)
+        route(3,21,32,4,22,2)
         route(22,23,16,26,7)
         route(16,25,14)
         route(25,26,8,27,28,9)

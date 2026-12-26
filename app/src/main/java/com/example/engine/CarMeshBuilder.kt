@@ -636,6 +636,56 @@ object CarMeshBuilder {
                 for(z in listOf(-.59f,-.076f))trim.box(x,roofY+.01f,hl*z,.055f,.1f,.12f,.08f,.1f,.12f)
             }
         }
+        // Vehicle-specific nose and tail details, in local metres.
+        when(spec.id){
+            "nissan_blue"->{
+                for(k in -8..8)trim.box(k*.084f,beltY+.057f,-hl*.55f,.029f,.024f,hl*.71f,.25f,.28f,.31f)
+                for(side in listOf(-1f,1f)){
+                    for(j in 0..3)trim.box(side*hw*.9f,beltY+.225f,-hl*(.21f+.21f*j),.034f,.245f,.04f,.62f,.64f,.66f)
+                    trim.box(side*.46f,beltY+.25f,-hl*.162f,.036f,.53f,.036f,.22f,.25f,.29f)
+                    for(i in 0..1){
+                        val x=side*(.507f+.167f*i)
+                        trim.cylinderZ(x,lightY+.022f,hl-.114f,hl+.029f,.084f,28,.72f,.75f,.77f)
+                        headlights.cylinderZ(x,lightY+.022f,hl+.029f,hl+.038f,.068f,28,.81f,.85f,.87f)
+                    }
+                }
+                for(j in 1..3)trim.box(0f,beltY+.28f+j*.093f,-hl*.16f,hw*1.8f,.026f,.028f,.27f,.28f,.31f)
+            }
+            "shahin"->{
+                for(j in -3..3){
+                    val half=.33f-.015f*abs(j)
+                    for(k in -8..8){
+                        val x=(k+(j and 1)*.5f)*half/9f
+                        trim.box(x,beltY*.563f+j*.026f,hl+.053f,.026f,.014f,.009f,.038f,.045f,.058f)
+                    }
+                }
+                for(side in listOf(-1f,1f))for(j in 0..13)
+                    trim.box(side*(.14f+j*.026f),beltY*.405f+j*.0055f,hl+.058f,.031f,.013f,.009f,.75f,.76f,.77f)
+            }
+            "tara_v4"->{
+                for(j in -12..12)taillights.box(j*.039f,beltY*.69f,-hl*1.013f,.028f,.021f,.01f,.88f,.045f,.035f)
+                for(side in listOf(-1f,1f))for(j in 0..11)
+                    headlights.box(side*(.323f+j*.03f),lightY+.042f+j*.004f,hl+.027f-.0005f*j*j,.031f,.012f,.015f,.9f,.95f,1f)
+            }
+            "quick"->{
+                for(side in listOf(-1f,1f)){
+                    trim.box(side*hw*.992f,.121f,0f,.033f,.133f,wb-.72f,.065f,.07f,.079f)
+                    for(axle in listOf(-1f,1f))for(j in 0..28){
+                        val a=j*PI.toFloat()/28
+                        val y=wr-spec.clearance+(wr+.058f)*sin(a)
+                        val z=axle*wb/2+(wr+.058f)*cos(a)
+                        trim.box(side*hw*.987f,y,z,.043f,.048f,.048f,.072f,.077f,.084f)
+                    }
+                }
+            }
+            "tiba"->{
+                for(k in -5..5)trim.box(k*.039f,beltY*.55f,hl+.038f,.008f,.106f-.002f*k*k,.016f,.46f,.47f,.48f)
+                for(side in listOf(-1f,1f)){
+                    trim.box(side*hw*.986f,beltY*.46f,0f,.028f,.041f,wb*.66f,.105f,.118f,.125f)
+                    for(j in 0..8)taillights.box(side*(hw*.674f+.013f*j),lightY+.028f+.014f*j,-hl*.998f+.0011f*j*j,.126f-.008f*j,.021f,.027f,.62f,.04f,.038f)
+                }
+            }
+        }
         // Brake lights (center + outer high glow)
         brakeLights.box(hw * 0.69f, lightY + 0.02f, -hl * 0.99f, W * 0.22f, beltY * 0.14f, 0.06f, 1f, 0.06f, 0.06f)
         brakeLights.box(-hw * 0.69f, lightY + 0.02f, -hl * 0.99f, W * 0.22f, beltY * 0.14f, 0.06f, 1f, 0.06f, 0.06f)

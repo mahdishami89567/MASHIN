@@ -15,7 +15,7 @@ enum class GarageSheet {
     SETTINGS,
     PROFILE,
     ONLINE_INFO,
-    STORE,
+    STORE, START, PARTS, UPGRADES,
 }
 
 enum class GameMode(val titleFa: String, val descFa: String) {
@@ -149,6 +149,19 @@ data class TuningLevels(
     val nos: Int = 0,          // 0..4
     val finalDriveBias: Float = 1.0f, // 0.85 (top speed) .. 1.15 (accel)
 ) {
+    fun costOf(part:String):Long{
+        val (base,lvl)=when(part){
+            "engine"->3 to engine
+            "turbo"->4 to turbo
+            "exhaust"->2 to exhaust
+            "brakes"->1 to brakes
+            "tires"->2 to tires
+            "weight"->2 to weightReduction
+            "nos"->3 to nos
+            else->return 0
+        }
+        return if(lvl in 0..3)(base+lvl)*1_000_000L else 0L
+    }
     fun effectiveHp(base: Float): Float =
         base * (1f + engine * 0.12f + turbo * 0.18f + exhaust * 0.05f)
 

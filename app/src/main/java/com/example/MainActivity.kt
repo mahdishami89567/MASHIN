@@ -68,7 +68,11 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = screen != AppScreen.SPLASH) {
                     when (screen) {
                         AppScreen.GARAGE -> {
-                            if (garageSheet != GarageSheet.NONE) vm.openSheet(GarageSheet.NONE)
+                            if (garageSheet != GarageSheet.NONE) vm.openSheet(when(garageSheet){
+                                    GarageSheet.CUSTOMIZE->GarageSheet.PARTS
+                                    GarageSheet.TUNING->GarageSheet.UPGRADES
+                                    else->GarageSheet.NONE
+                                })
                             else finish()
                         }
                         AppScreen.DRIVING -> {

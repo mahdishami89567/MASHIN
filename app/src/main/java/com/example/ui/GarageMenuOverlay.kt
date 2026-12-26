@@ -121,6 +121,9 @@ fun GarageMenuOverlay(
             if(cars.isNotEmpty())vm.selectOwnedCar(cars[(current+step+cars.size)%cars.size])
         }
         val title=carSpec.nameFa
+        if(activeSheet==GarageSheet.START){DriveChoice(vm,previewCarId,activeMode,settings);return@Box}
+        if(activeSheet==GarageSheet.PARTS){PartMap(vm,carSpec,profile.cashToman);return@Box}
+        if(activeSheet==GarageSheet.UPGRADES){UpgradeBay(vm,carSpec,tuning,profile.cashToman);return@Box}
         if(activeSheet==GarageSheet.SHOWROOM){
             ShowroomSheet(vm,profile,previewCarId,tuning)
             return@Box
@@ -153,7 +156,7 @@ fun GarageMenuOverlay(
                         modifier=Modifier.padding(horizontal=6.dp).clip(RoundedCornerShape(13.dp)).background(yellow)
                         .clickable{vm.openSheet(GarageSheet.STORE)}.padding(horizontal=12.dp,vertical=12.dp))
                     if(!small){
-                        Text(persian(formatToman(profile.cashToman))+" تومان",color=yellow,
+                        Text(coins(profile.cashToman),color=yellow,
                             fontSize=14.sp,fontWeight=FontWeight.Bold)
                         Spacer(Modifier.width(18.dp))
                     }
@@ -164,7 +167,7 @@ fun GarageMenuOverlay(
                         Spacer(Modifier.width(6.dp))
                         Column {
                             if(!small)Text(profile.username.take(14),color=Color.White,fontSize=13.sp,maxLines=1)
-                            Text(if(small)persian(formatToman(profile.cashToman))+" تومان" else
+                            Text(if(small)coins(profile.cashToman) else
                                 "سطح ${persian(profile.level.toString())}",color=if(small)yellow else Color.LightGray,fontSize=12.sp)
                         }
                     }
@@ -201,8 +204,8 @@ fun GarageMenuOverlay(
                                 }
                             }
                             action("نمایشگاه",Icons.Default.DirectionsCar,GarageSheet.SHOWROOM)
-                            action("رنگ و بدنه",Icons.Default.Palette,GarageSheet.CUSTOMIZE)
-                            action("تیونینگ",Icons.Default.Build,GarageSheet.TUNING)
+                            action("شخصی‌سازی",Icons.Default.Palette,GarageSheet.PARTS)
+                            action("تقویت",Icons.Default.Build,GarageSheet.UPGRADES)
 
                             action("حالت بازی",Icons.Default.SportsScore,GarageSheet.MODES)
                         }
@@ -217,7 +220,7 @@ fun GarageMenuOverlay(
                         Spacer(Modifier.width(6.dp))
                         Row(Modifier.width(if(small)136.dp else 182.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(15.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFFA31D),yellow)))
-                            .testTag("start_driving_button").clickable{vm.startDriving(activeMode)},
+                            .testTag("start_driving_button").clickable{vm.openSheet(GarageSheet.START)},
                             horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
                             Icon(Icons.Default.PlayArrow,null,tint=ink,modifier=Modifier.size(29.dp))
                             Column(horizontalAlignment=Alignment.CenterHorizontally){
@@ -248,7 +251,7 @@ fun GarageMenuOverlay(
                 GarageSheet.SETTINGS -> SettingsSheet(vm, settings)
                 GarageSheet.PROFILE -> ProfileSheet(vm, profile)
                 GarageSheet.ONLINE_INFO -> OnlineInfoSheet(vm)
-                GarageSheet.NONE,GarageSheet.STORE -> {}
+                GarageSheet.NONE,GarageSheet.START,GarageSheet.PARTS,GarageSheet.UPGRADES,GarageSheet.STORE -> {}
             }
         }
 

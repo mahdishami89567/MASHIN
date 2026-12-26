@@ -29,10 +29,11 @@ fun CoinStore(vm:GameEngineViewModel,profile:PlayerProfile,shop:com.example.Myke
         Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()){
             Text("فروشگاه سکه",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            Text(digits(profile.cashToman)+" تومان",color=gold,fontSize=14.sp)
+            Text("موجودی • "+coins(profile.cashToman),color=gold,fontSize=14.sp)
             TextButton(onClick={vm.openSheet(GarageSheet.NONE)}){Text("بازگشت",color=Color.White)}
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            val available=CarCatalog.cars.filter{it.id !in profile.ownedCarIds}
             repeat(2){row->
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     repeat(4){col->
@@ -52,7 +53,11 @@ fun CoinStore(vm:GameEngineViewModel,profile:PlayerProfile,shop:com.example.Myke
                             }
                             Text(if(pack==null)"رانندگی کن" else digits(pack.amount.toLong())+" سکه",
                                 color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold,lineHeight=18.sp)
-                            Text(if(pack==null)"دیدن جایزه‌ها" else price?:"غیرفعال",color=if(price==null&&pack!=null)Color.LightGray else accent,
+                            if(pack!=null){
+                                val count=available.count{it.priceToman<=profile.cashToman+pack.amount*1_000_000L}
+                                Text(if(count>0)"انتخاب از "+digits(count.toLong())+" خودرو" else "برای ارتقای خودرو",color=Color.LightGray,fontSize=10.sp,lineHeight=13.sp,maxLines=1)
+                            }
+                            Text(if(pack==null)"دیدن جایزه‌ها" else price?:if(shop.busy)"در حال اتصال…" else "اتصال به مایکت",color=if(price==null&&pack!=null)Color.LightGray else accent,
                                 fontSize=12.sp,lineHeight=16.sp,maxLines=1)
                         }
                     }
@@ -62,7 +67,7 @@ fun CoinStore(vm:GameEngineViewModel,profile:PlayerProfile,shop:com.example.Myke
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
                 Text(shop.message,color=gold,fontSize=12.sp,lineHeight=16.sp)
-                Text("هر سکه برابر یک میلیون تومان در بازی است",color=Color.LightGray,fontSize=11.sp,lineHeight=15.sp)
+                Text("تعداد انتخاب‌ها با احتساب موجودی فعلی شماست",color=Color.LightGray,fontSize=11.sp,lineHeight=15.sp)
             }
             TextButton(enabled=!shop.busy,onClick={shop.refresh()}){Text("بررسی مجدد",color=Color.White)}
         }

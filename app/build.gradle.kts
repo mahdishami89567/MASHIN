@@ -11,6 +11,7 @@ plugins {
 android {
   namespace = "com.example"
   compileSdk = 36
+  androidResources { ignoreAssetsPattern = "ahar.txt" }
 
   defaultConfig {
     applicationId = "ir.makoos.game"
@@ -22,8 +23,8 @@ android {
     val iab = "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCeVQ/+5nLxWXh0t6ujhM+9TmDIFqzlEqrsY1k+by25lUkAOkf6PPxUiQuTR0zBrk2Pc30Cn2eWASJ3hWL2p3sOcugI+2LCVARqwVvGVnZCn9GZKXd+wa/DPIaWvkeeHqUIplcrCy+l/ShU5qrAOhj9gC9s+YaAlNmtRuk5sWAPpwIDAQAB"
     require(iab.matches(Regex("[a-zA-Z0-9+/=]*")))
     buildConfigField("String", "MYKET_KEY", 34.toChar().toString() + iab + 34.toChar())
-    versionCode = 16
-    versionName = "8.3"
+    versionCode = 17
+    versionName = "8.4"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

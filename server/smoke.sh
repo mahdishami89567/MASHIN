@@ -42,6 +42,8 @@ def open_panel(name,expected,filename):
             time.sleep(5)
             return
     raise RuntimeError(filename)
+open_panel("شخصی‌سازی","بال عقب","parts")
+open_panel("تقویت","توربو","upgrades")
 open_panel("نمایشگاه","پایداری","picker")
 open_panel("＋ سکه","فروشگاه سکه","store")
 for v in ET.parse("screen.xml").iter("node"):
@@ -64,6 +66,17 @@ for v in ET.parse("screen.xml").iter("node"):
         subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
         break
 else: raise RuntimeError("Start control not found")
+time.sleep(7)
+subprocess.run(["adb","shell","uiautomator","dump","/sdcard/start.xml"],check=True)
+labels=subprocess.check_output(["adb","exec-out","cat","/sdcard/start.xml"]).decode()
+with open("start.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
+assert "چند نفره" in labels and "دریفت" in labels
+for v in ET.fromstring(labels).iter("node"):
+    if "یک نفره" in v.get("text",""):
+        x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
+        subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
+        break
+else: raise RuntimeError("Single player missing")
 PY
 sleep 22
 adb shell pidof ir.makoos.game

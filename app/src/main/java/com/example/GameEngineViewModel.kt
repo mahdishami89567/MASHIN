@@ -230,11 +230,13 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
         sensorManager.unregisterListener(this)
     }
 
+    var partGroup="رنگ"
     fun openSheet(sheet: GarageSheet) {
         if (_garageSheet.value == GarageSheet.ONLINE_INFO && sheet != GarageSheet.ONLINE_INFO) renderer.room.leave()
         if(_garageSheet.value==GarageSheet.SHOWROOM && sheet!=GarageSheet.SHOWROOM && _profile.value.selectedCarId!=_previewCarId.value)
             previewCar(_profile.value.selectedCarId)
-        renderer.choosingCar=sheet==GarageSheet.SHOWROOM
+        renderer.choosingCar=sheet==GarageSheet.SHOWROOM || sheet==GarageSheet.UPGRADES
+        renderer.workshopMode=when(sheet){GarageSheet.PARTS->1;GarageSheet.CUSTOMIZE->2;else->0}
         _garageSheet.value = sheet
         // Close doors automatically when leaving customize sheet
         if (sheet != GarageSheet.CUSTOMIZE) {
@@ -257,6 +259,7 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
         _customization.value = prefs.loadCustomization(targetId)
         _tuning.value = prefs.loadTuning(targetId)
         _activeMode.value = mode
+        renderer.workshopMode=0
         renderer.choosingCar=false
         _garageSheet.value = GarageSheet.NONE
         _isPaused.value = false
@@ -426,13 +429,15 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
         }
     }
 
-    fun upgradeTuningPart(part: String, cost: Long): Boolean {
+    fun upgradeTuningPart(part: String, expected: Long): Boolean {
         val carId = _previewCarId.value
         if (carId !in _profile.value.ownedCarIds) {
             _toastMessage.value = "ابتدا خودرو را خریداری کنید"
             return false
         }
         val t = _tuning.value
+        val cost=t.costOf(part)
+        if(cost<=0 || cost!=expected)return false
         val next = when (part) {
             "engine" -> if (t.engine < 4) t.copy(engine = t.engine + 1) else return false
             "turbo" -> if (t.turbo < 4) t.copy(turbo = t.turbo + 1) else return false

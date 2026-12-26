@@ -63,7 +63,7 @@ fun TuningSheet(vm: GameEngineViewModel, spec: CarSpec, tuning: TuningLevels, ca
     val z100 = tuning.effectiveZeroToHundred(spec.zeroToHundredSec)
     val top = tuning.effectiveTopSpeed(spec.topSpeedKmh).toInt()
 
-    GarageSideSheetFrame("تیونینگ موتور و داینو", onClose = { vm.openSheet(GarageSheet.NONE) }) {
+    GarageSideSheetFrame("تیونینگ موتور و داینو", onClose = { vm.openSheet(GarageSheet.UPGRADES) }) {
         // Real-time Dyno Power & Torque Graph
         Surface(
             shape = RoundedCornerShape(14.dp),
@@ -116,59 +116,7 @@ fun TuningSheet(vm: GameEngineViewModel, spec: CarSpec, tuning: TuningLevels, ca
             MiniStat("وزن", "${tuning.effectiveWeight(spec.weightKg).toInt()} kg", EmeraldOk)
         }
 
-        // Upgrade items
-        val parts = listOf(
-            Triple("engine", "تقویت موتور و پیستون", Pair(tuning.engine, 9_000_000L)),
-            Triple("turbo", "توربوشارژر و اینترکولر", Pair(tuning.turbo, 14_000_000L)),
-            Triple("exhaust", "هدرز و سیستم اگزوز", Pair(tuning.exhaust, 6_500_000L)),
-            Triple("brakes", "سیستم ترمز مسابقه‌ای", Pair(tuning.brakes, 5_500_000L)),
-            Triple("tires", "لاستیک سمی‌اسلیک و چسبندگی", Pair(tuning.tires, 7_000_000L)),
-            Triple("weight", "کاهش وزن شاسی", Pair(tuning.weightReduction, 8_000_000L)),
-            Triple("nos", "کیت نیتروژن NOS", Pair(tuning.nos, 11_000_000L)),
-        )
-        parts.forEach { (key, title, lvlCost) ->
-            val level = lvlCost.first
-            val nextCost = lvlCost.second * (level + 1)
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = ElevatedGunmetal.copy(alpha = 0.72f),
-                border = BorderStroke(1.dp, GlassBorder),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(title, style = MaterialTheme.typography.titleMedium.copy(color = TextPrimary))
-                        Spacer(Modifier.height(4.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            for (i in 0..3) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(24.dp)
-                                        .height(6.dp)
-                                        .background(if (i < level) AmberGauge else Color.White.copy(alpha = 0.14f), RoundedCornerShape(3.dp)),
-                                )
-                            }
-                        }
-                    }
-                    Button(
-                        onClick = { vm.upgradeTuningPart(key, nextCost) },
-                        enabled = level < 4 && cashToman >= nextCost,
-                        colors = ButtonDefaults.buttonColors(containerColor = CrimsonRedline),
-                        modifier = Modifier.height(48.dp),
-                    ) {
-                        Text(
-                            text = if (level >= 4) "حداکثر" else "${formatToman(nextCost / 1_000_000L)}م",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        )
-                    }
-                }
-            }
-        }
-
+        Button(onClick={vm.openSheet(GarageSheet.UPGRADES)}){Text("بازگشت به تقویت")}
         // Final drive gear ratio bias
         Text("ضریب دیفرانسیل (سرعت ← شتاب)", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
         Slider(

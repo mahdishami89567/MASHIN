@@ -165,7 +165,8 @@ fun ModesSheet(vm: GameEngineViewModel, activeMode: GameMode) {
 
 @Composable
 fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
-    GarageSideSheetFrame("شخصی‌سازی خودرو", onClose = { vm.openSheet(GarageSheet.NONE) }) {
+    GarageSideSheetFrame(vm.partGroup, onClose = { vm.openSheet(GarageSheet.PARTS) }) {
+        if(vm.partGroup=="صدا"){
         Text("صدای موتور",color=AmberGauge)
         listOf("خودکار","دور آرام","مگان","آئودی R8").chunked(2).forEachIndexed{i,pair->
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -180,6 +181,8 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
         Text("بلندی • "+(cust.soundGain*100).toInt()+"٪",color=Color.White)
         Slider(value=cust.soundGain,valueRange=0f..1.5f,onValueChange={vm.updateCustomization(cust.copy(soundGain=it))},onValueChangeFinished={vm.audioPlayer.preview()})
         Button(onClick={vm.audioPlayer.preview()}){Text("شنیدن صدای موتور")}
+        }
+        if(vm.partGroup=="درها"){
         Text("باز کردن درها در گاراژ", style = MaterialTheme.typography.labelLarge.copy(color = AmberGauge))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ToggleChip("درها", cust.doorsOpen) { vm.updateCustomization(cust.copy(doorsOpen = !cust.doorsOpen)) }
@@ -187,6 +190,8 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
             ToggleChip("صندوق", cust.trunkOpen) { vm.updateCustomization(cust.copy(trunkOpen = !cust.trunkOpen)) }
         }
 
+        }
+        if(vm.partGroup=="رنگ"){
         var mixing by remember{mutableStateOf(false)}
         ToggleChip("ساخت رنگ دلخواه",mixing){mixing=!mixing}
         if(mixing){
@@ -236,6 +241,8 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
             ColorSwatch(0xC62828, cust.roofColorRgb == 0xC62828) { vm.updateCustomization(cust.copy(roofColorRgb = 0xC62828)) }
         }
 
+        }
+        if(vm.partGroup=="شیشه"){
         // Window Tint
         Text("شیشه دودی: ${(cust.windowTint * 100).toInt()}%", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
         Slider(
@@ -245,6 +252,8 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
             colors = SliderDefaults.colors(thumbColor = CrimsonRedline, activeTrackColor = CrimsonRedline),
         )
 
+        }
+        if(vm.partGroup=="بال عقب"){
         // Spoiler
         Text("بال عقب", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -253,6 +262,8 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
             }
         }
 
+        }
+        if(vm.partGroup=="رینگ"){
         // Rims & Rim/Caliper color
         Text("مدل رینگ", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
         Row(
@@ -270,6 +281,8 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
             }
         }
 
+        }
+        if(vm.partGroup=="ارتفاع"){
         // Stance: Front/Rear ride height & Camber
         Text("پنوماتیک چهار چرخ",color=AmberGauge)
         for(front in listOf(true,false))for(left in listOf(true,false)){
@@ -285,10 +298,16 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
             })
         }
         ToggleChip("ارتفاع کارخانه",false){vm.updateCustomization(cust.copy(frontRideHeight=0f,rearRideHeight=0f,frontBias=0f,rearBias=0f))}
+        }
+        if(vm.partGroup=="چراغ"){
         ToggleChip("نور داخل کابین با رنگ نئون",cust.cabinGlow){vm.updateCustomization(cust.copy(cabinGlow=!cust.cabinGlow))}
         ToggleChip("چراغ یخی",cust.coolLamp){vm.updateCustomization(cust.copy(coolLamp=!cust.coolLamp))}
+        }
+        if(vm.partGroup=="صدا"){
         ToggleChip("سر اگزوز دوتایی",cust.twin){vm.updateCustomization(cust.copy(twin=!cust.twin))}
         ToggleChip("تقویت باس صدای خودرو",cust.bass){vm.updateCustomization(cust.copy(bass=!cust.bass))}
+        }
+        if(vm.partGroup=="رینگ"){
         Text("رنگ کالیپر ترمز",color=TextPrimary)
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             CarCatalog.paintPresets.forEach{rgb->ColorSwatch(rgb,cust.caliperColorRgb==rgb){vm.updateCustomization(cust.copy(caliperColorRgb=rgb))}}
@@ -300,6 +319,8 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
         Text("فاصله چرخ از بدنه  "+(cust.wheelOffset*1000).toInt()+" میلی‌متر",color=TextPrimary)
         Slider(value=cust.wheelOffset,valueRange=-.03f.. .06f,onValueChange={vm.updateCustomization(cust.copy(wheelOffset=it))})
         ToggleChip("بازنشانی ابعاد چرخ",false){vm.updateCustomization(cust.copy(wheelOffset=0f,tyreWidth=1f,rimScale=1f,camberDeg=0f))}
+        }
+        if(vm.partGroup=="ارتفاع"){
         Text("کمبر چرخ‌ها: ${cust.camberDeg.toInt()}°", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
         Slider(
             value = cust.camberDeg,
@@ -307,6 +328,8 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
             valueRange = 0f..9f,
         )
 
+        }
+        if(vm.partGroup=="چراغ"){
         // Underglow Neon
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -324,6 +347,8 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
             }
         }
 
+        }
+        if(vm.partGroup=="پلاک"){
         // Virtual Iranian License Plate Editor
         Text("پلاک مجازی ایرانی", style = MaterialTheme.typography.labelLarge.copy(color = AmberGauge))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -356,6 +381,7 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
             CarCatalog.plateLetters.forEach { l ->
                 ToggleChip(l, cust.plateLetter == l) { vm.updateCustomization(cust.copy(plateLetter = l)) }
             }
+        }
         }
     }
 }

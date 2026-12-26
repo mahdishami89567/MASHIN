@@ -15,10 +15,13 @@ class GamePreferences(context: Context) {
         return runCatching {
             val j = JSONObject(raw)
             val ownedArr = j.optJSONArray("ownedCarIds") ?: JSONArray().put("peugeot_405")
+            var refund=0L
             val ownedSet = mutableSetOf<String>()
             for (i in 0 until ownedArr.length()) {
                 val id=ownedArr.getString(i)
                 when(id){
+                    "suv_alborz"->refund+=1_150_000_000L
+                    "super_azar"->refund+=1_850_000_000L
                     "pride_131"->ownedSet.add("peugeot_405")
                     "pride_111"->ownedSet.add("peugeot_206")
                     else->if(CarCatalog.cars.any{it.id==id})ownedSet.add(id)
@@ -30,7 +33,7 @@ class GamePreferences(context: Context) {
                 giftTotal = j.optLong("giftTotal",0L),
                 username = j.optString("username", "راننده مهمان"),
                 isGuest = j.optBoolean("isGuest", true),
-                cashToman = j.optLong("cashToman", 180_000_000L),
+                cashToman = j.optLong("cashToman", 180_000_000L)+refund,
                 level = j.optInt("level", 1),
                 xp = j.optInt("xp", 0),
                 totalDistanceKm = j.optDouble("totalDistanceKm", 0.0).toFloat(),

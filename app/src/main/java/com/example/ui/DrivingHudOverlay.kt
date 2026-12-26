@@ -1,5 +1,4 @@
 package com.example.ui
-import com.example.engine.Ahar
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 
@@ -161,7 +160,7 @@ fun DrivingHudOverlay(
             ) {
                 // Minimap + FPS
                 Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    CityMinimap(telemetry, minimapBuildings){ country=!Ahar.inside(telemetry.playerZ) && (kotlin.math.abs(telemetry.playerX)>750f || kotlin.math.abs(telemetry.playerZ)>580f); overview=true }
+                    CityMinimap(telemetry, minimapBuildings){ country=!Iran.nearAhar(telemetry.playerX,telemetry.playerZ) && (kotlin.math.abs(telemetry.playerX)>750f || kotlin.math.abs(telemetry.playerZ)>580f); overview=true }
                 }
 
                 // Center Mode Telemetry / Status Banner
@@ -549,14 +548,10 @@ fun DrivingHudOverlay(
                     Text(if(country)"نقشه اطراف" else "نقشه ایران")
                 }
                 if(activeMode==GameMode.FREE_DRIVE){
-                    val here=Ahar.inside(telemetry.playerZ)
+                    val here=Iran.nearAhar(telemetry.playerX,telemetry.playerZ)
                     Column(Modifier.align(Alignment.CenterStart).padding(10.dp).width(158.dp).fillMaxHeight(.60f).verticalScroll(rememberScrollState())){
                         Button(onClick={vm.renderer.arrival=if(here)-1 else 0;overview=false}){Text(if(here)"بازگشت به تهران" else "سفر به اهر")}
-                        if(here)Ahar.starts.forEachIndexed{i,p->
-                            Button(onClick={vm.renderer.arrival=i;overview=false}){Text(p.name)}
-                        }
                     }
-                    if(here) Text("© OpenStreetMap contributors • ODbL",color=Color.White,modifier=Modifier.align(Alignment.BottomCenter))
                 }
                 if(!country && kotlin.math.abs(telemetry.playerX)<750 && kotlin.math.abs(telemetry.playerZ)<650)Text("گاراژ کنار پمپ بنزین • از سمت جنوب وارد شوید",color=Color.White,
                     fontSize=12.sp,modifier=Modifier.align(Alignment.BottomCenter).background(Color(0xE5101922)).padding(6.dp))
@@ -705,14 +700,7 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
                     maxOf(start.y,end.y)<-10 || minOf(start.y,end.y)>size.height+10)continue
                 drawLine(if(country)AmberGauge else Color(0xffc7ba9c),start,end,if(country)1.4.dp.toPx() else 18*scale)
             }
-            val here=Ahar.inside(telemetry.playerZ)
-            val tiles=if(here&&!country)Ahar.tiles(telemetry.playerX,telemetry.playerZ,worldSpan*.55f+110f) else emptyList()
-            if(!country && here){
-                for(t in tiles){
-                    for(b in t.homes)drawRect(Color(0xff485c66),Offset(cx-(b.x+b.w/2)*scale,cy-(b.z+b.d/2)*scale),androidx.compose.ui.geometry.Size(b.w*scale,b.d*scale))
-                    for(r in t.roads)drawLine(if(r.w>=10)AmberGauge else Color(0xffbbd0db),Offset(cx-r.x*scale,cy-r.z*scale),Offset(cx-r.u*scale,cy-r.v*scale),maxOf(1f,r.w*scale))
-                }
-            }else if(!country){
+            if(!country){
             // Roads overlay (flip X so +X left maps naturally? Keep standard top-down)
             val roadColor = Color(0xFFB1BEC8)
             for(axis in CityBuilder.axes){
@@ -767,22 +755,11 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
                 drawContext.canvas.nativeCanvas.drawText(title,left,v-(ink.ascent()+ink.descent())/2,ink)
             }
             if(country){
-                label(2350f,2120f,"اهر",0xff00684d.toInt())
                 for((i,t) in Iran.towns.withIndex()){
                     drawCircle(AmberGauge,2.dp.toPx(),Offset(cx-t.x*scale,cy-t.z*scale))
                     val off=when(i){0->-180f;1->240f;2->-270f;3->360f;16->-430f;else->260f}
                     val dx=when(i){1->-90f;2->450f;else->0f}
                     label(t.x+dx,t.z+off,t.name,0xff142732.toInt())
-                }
-            }else if(here){
-                if(overview){
-                    val shown=mutableListOf<Ahar.Place>()
-                    for(t in tiles)for(p in t.names){
-                        if(kotlin.math.abs(p.x-telemetry.playerX)>365 || kotlin.math.abs(p.z-telemetry.playerZ)>400 ||
-                            shown.any{it.name==p.name || (kotlin.math.abs(it.x-p.x)<190 && kotlin.math.abs(it.z-p.z)<64)})continue
-                        shown.add(p)
-                        label(p.x,p.z,p.name,0xff00684d.toInt())
-                    }
                 }
             }else{
             if(overview){
@@ -812,8 +789,8 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
             }
 
             // Player directional triangle
-            val px = cx - (if(country&&here)2350f else telemetry.playerX) * scale
-            val py = cy - (if(country&&here)1890f else telemetry.playerZ) * scale
+            val px = cx - telemetry.playerX * scale
+            val py = cy - telemetry.playerZ * scale
             val yawDeg = Math.toDegrees(telemetry.playerYawRad.toDouble()).toFloat()
             rotate(degrees = -yawDeg, pivot = Offset(px, py)) {
                 val path = Path().apply {

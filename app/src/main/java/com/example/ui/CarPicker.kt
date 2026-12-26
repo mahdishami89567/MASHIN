@@ -49,7 +49,7 @@ fun ShowroomSheet(vm:GameEngineViewModel,profile:PlayerProfile,previewCarId:Stri
                 Text(car.nameFa,Modifier.weight(1f),fontSize=if(compact)16.sp else 20.sp,
                     textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.Bold,color=Color.White,maxLines=1)
                 TextButton(onClick={mine=!mine}){Text(if(mine)"همه" else "مال من",color=if(mine)amber else Color.White)}
-                Text(formatToman(profile.cashToman)+"  ＋",color=amber,fontSize=13.sp,fontWeight=FontWeight.Bold,
+                Text(coins(profile.cashToman)+"  ＋",color=amber,fontSize=13.sp,fontWeight=FontWeight.Bold,
                     modifier=Modifier.clickable{vm.openSheet(GarageSheet.STORE)}.padding(vertical=10.dp))
             }
             Column(Modifier.align(Alignment.CenterStart).padding(start=12.dp,bottom=bar-top)
@@ -79,10 +79,10 @@ fun ShowroomSheet(vm:GameEngineViewModel,profile:PlayerProfile,previewCarId:Stri
                     colors=ButtonDefaults.buttonColors(containerColor=ink)){
                     Text(if(owned)"فروش" else "تست رانندگی",color=Color.White)
                 }
-                Button(onClick={if(owned){vm.selectOwnedCar(previewCarId);close()}else vm.buyCar(previewCarId)},
+                Button(onClick={if(owned){vm.selectOwnedCar(previewCarId);close()}else if(profile.cashToman<car.priceToman)vm.openSheet(GarageSheet.STORE) else vm.buyCar(previewCarId)},
                     modifier=Modifier.widthIn(min=148.dp),shape=RoundedCornerShape(10.dp),
                     colors=ButtonDefaults.buttonColors(containerColor=amber)){
-                    Text(if(owned)"انتخاب" else "خرید • "+formatToman(car.priceToman)+" تومان",color=Color.Black,fontWeight=FontWeight.Bold)
+                    Text(if(owned)"انتخاب" else if(profile.cashToman<car.priceToman)"کسری • "+coins(car.priceToman-profile.cashToman) else "خرید • "+coins(car.priceToman),color=Color.Black,fontWeight=FontWeight.Bold)
                 }
             }
             val cardWidth=(maxWidth/6).coerceIn(106.dp,177.dp)
@@ -106,7 +106,7 @@ fun ShowroomSheet(vm:GameEngineViewModel,profile:PlayerProfile,previewCarId:Stri
     if(search)AlertDialog(onDismissRequest={search=false},title={Text("جستجوی خودرو")},text={
         OutlinedTextField(value=query,onValueChange={query=it.take(28)},singleLine=true,label={Text("نام یا مدل")})
     },confirmButton={TextButton(onClick={search=false}){Text("نمایش")}},dismissButton={TextButton(onClick={query="";search=false}){Text("پاک کردن")}})
-    if(sale)AlertDialog(onDismissRequest={sale=false},title={Text("فروش "+car.nameFa+"؟")},text={Text(formatToman((car.priceToman*.72).toLong())+" تومان")},
+    if(sale)AlertDialog(onDismissRequest={sale=false},title={Text("فروش "+car.nameFa+"؟")},text={Text(coins((car.priceToman*.72).toLong()))},
         confirmButton={TextButton(onClick={sale=false;vm.sellCar(previewCarId)}){Text("فروش")}},
         dismissButton={TextButton(onClick={sale=false}){Text("انصراف")}})
 }
