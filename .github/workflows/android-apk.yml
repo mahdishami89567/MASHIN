@@ -99,6 +99,8 @@ jobs:
             appinfo.png
             pars.png
             map.png
+            ahar.png
+            ahar-map.png
             hatch.png
             drive.png
             moving.png

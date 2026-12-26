@@ -289,6 +289,8 @@ class GameRenderer(
     }
     @Volatile var exitGarage=false
     private var rigs=emptyList<List<GpuMesh>>()
+    private val aharTraffic=AharTraffic()
+    private var wasAhar=false
     private val people=mutableListOf<Walker>()
     private fun startModeInternal() {
         people.clear()
@@ -373,8 +375,10 @@ class GameRenderer(
             if(activeMode==GameMode.FREE_DRIVE)travel(destination)
         }
         val ahar=Ahar.inside(physics.z)
-        val targetTraffic = if(ahar || room.state.value.code.isNotEmpty()) 0 else (settings.graphicsQuality.maxTraffic * settings.trafficDensity).toInt().coerceAtLeast(0)
-        traffic.ensureCount(targetTraffic)
+        val targetTraffic = if(room.state.value.code.isNotEmpty()) 0 else (settings.graphicsQuality.maxTraffic * settings.trafficDensity).toInt().coerceAtLeast(0)
+        if(ahar!=wasAhar){traffic.cars.clear();wasAhar=ahar}
+        if(ahar)aharTraffic.update(traffic.cars,physics.x,physics.z,targetTraffic,dt)
+        else traffic.ensureCount(targetTraffic)
         val now=SystemClock.elapsedRealtime()
         val nearby=room.peers.values.mapNotNull { peer->
             val age=now-peer.time
@@ -398,7 +402,7 @@ class GameRenderer(
             val ax=physics.x;val az=physics.z;val speed=physics.forwardSpeedMs
             physics.step(dt, controlInput, settings, if(ahar)Ahar.near(physics.x,physics.z) else city.colliders, city.roundabout, city.worldHalfSize)
             for(p in people)p.step(dt,ax,az,physics.x,physics.z,physics.yawRad,model.spec.width,model.spec.length,speed)
-            traffic.step(dt, physics, settings)
+            if(!ahar)traffic.step(dt, physics, settings)
             room.send(physics.x,physics.z,physics.yawRad,physics.forwardSpeedMs,model.spec.id,cust.bodyColorRgb)
 
             if (physics.crashedThisFrame) {

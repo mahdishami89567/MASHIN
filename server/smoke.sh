@@ -61,7 +61,24 @@ for i in range(5):
     if "بستن" in labels: break
 with open("map.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
 assert "بستن" in labels, "Map overlay missing"
-subprocess.run(["adb","shell","input","tap",str(width//2),str(height//2)],check=True)
+import re,xml.etree.ElementTree as ET
+def press(label):
+    for v in ET.fromstring(labels).iter('node'):
+        if label in v.get("text",""):
+            x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
+            subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
+            return
+    raise AssertionError(label)
+press("سفر به اهر")
+time.sleep(10)
+with open("ahar.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
+subprocess.run(tap,check=True)
+time.sleep(6)
+subprocess.run(["adb","shell","uiautomator","dump","/sdcard/ahar.xml"],check=True)
+labels=subprocess.check_output(["adb","exec-out","cat","/sdcard/ahar.xml"]).decode()
+with open("ahar-map.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
+press("بازگشت به تهران")
+time.sleep(6)
 time.sleep(2)
 x,y=str(int(width*0.936)),str(int(height*0.785))
 subprocess.run(["adb","shell","input","swipe",x,y,x,y,"3000"],check=True)

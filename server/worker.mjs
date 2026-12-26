@@ -15,9 +15,13 @@ button{cursor:pointer;background:#ffba46;color:#131a22;font-weight:bold}button.a
 </style><main><header><h1>معکوس <small> / مدیریت بازی</small></h1><button id=out class=alt hidden>خروج</button></header><output role=status id=msg></output>
 <section id=login><form id=auth><label>کلید مدیریت<input id=key type=password required autocomplete=off></label><button>ورود به پنل</button></form></section>
 <div id=desk hidden><section><header><h2>اتاق‌های آنلاین</h2><b id=mode></b><button class=alt id=toggle></button></header><small>اتاق‌های فعال تا زمان خروج بازیکنان باز می‌مانند.</small></section>
+<section><h2>تنظیمات اتاق‌های جدید</h2>
+<form id=policy><label>ظرفیت<input id=cap required type=number min=2 max=8></label>
+<label><input id=chat type=checkbox>گفت‌وگوی متنی</label><label><input id=voice type=checkbox>صدای گروهی</label>
+<label>پیام هنگام ورود به بازی<input maxlength=100 id=notice></label><button>ذخیره تنظیمات</button></form></section>
 <section><h2>هدیه به راننده</h2><p>شناسه را از پروفایل بازی بگیر. هر سکه معادل یک میلیون تومان در بازی است.</p>
 <form id=gift><label>شناسه ۱۶ رقمی بازیکن<input id=driver required maxlength=16 pattern="[0-9a-fA-F]{16}"></label><label>تعداد سکه<input type=number min=1 max=10000 step=1 required id=qty></label><button id=send>ارسال سکه</button></form></section>
-<section><header><h2>آخرین پرداخت‌ها</h2><button id=refresh class=alt>به‌روزرسانی</button></header><div id=history></div></section></div></main>
+<section><header><h2>آخرین پرداخت‌ها</h2><button id=refresh class=alt>به‌روزرسانی</button></header><input id=filter placeholder="جست‌وجوی شناسه"><p id=stats></p><button id=csv>خروجی CSV</button><div id=history></div></section></div></main>
 <script nonce="${nonce}">
 const el=id=>document.getElementById(id);
 let token='',paused=false,op=null;
@@ -28,6 +32,15 @@ async function call(body={}){
  el('desk').hidden=el('out').hidden=false;el('login').hidden=true;
  el('mode').textContent=paused?'ساخت اتاق متوقف است':'ساخت اتاق فعال است';
  el('toggle').textContent=paused?'فعال‌سازی':'توقف ساخت اتاق';
+ for(const k of ['chat','voice'])el(k).checked=d.policy[k];
+ for(const k of ['notice','cap'])el(k).value=d.policy[k];
+ entries=d.history;render();
+ el('msg').textContent=body.action==='gift'?'پرداخت ثبت شد':body.action==='policy'?'تنظیمات ذخیره شد':'';
+}
+let entries=[];
+function render(){
+ const d={history:entries.filter(v=>v.id.includes(el('filter').value.trim().toUpperCase()))};
+ el('stats').textContent='از ۵۰ پرداخت اخیر • '+d.history.length+' پرداخت • '+d.history.reduce((s,v)=>s+v.amount,0)+' سکه';
  el('history').replaceChildren();
  for(const item of d.history){
  const row=document.createElement('article');
@@ -35,8 +48,15 @@ async function call(body={}){
  const part=document.createElement(tag);part.textContent=v;row.append(part)}
  el('history').append(row)}
  if(!d.history.length)el('history').textContent='هنوز پرداختی ثبت نشده';
- el('msg').textContent=body.action==='gift'?'پرداخت ثبت شد':'';
+
 }
+el('filter').oninput=render;
+el('csv').onclick=()=>{
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([['driver,coins,date',...entries.map(x=>[x.id,x.amount,new Date(x.at).toISOString()].join(','))].join('\\n')],{type:'text/csv'}));
+ link.download='gifts.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+};
+el('policy').onsubmit=e=>{e.preventDefault();call({action:'policy',cap:Number(el('cap').value),notice:el('notice').value,chat:el('chat').checked,voice:el('voice').checked}).catch(fail)};
 function fail(e){el('msg').textContent=e.message}
 el('auth').onsubmit=e=>{e.preventDefault();token=el('key').value.trim();el('key').value='';call().catch(fail)};
 el('out').onclick=()=>location.reload();
@@ -52,10 +72,15 @@ el('gift').onsubmit=async e=>{
 </script></html>`,{headers:{"Content-Type":"text/html;charset=UTF-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
 }
 async function control(db,req,path){
- if(path==="/gate")return json({paused:!!await db.get("paused")});
- if(path.startsWith("/balance/"))return json({total:await db.get("gift:"+path.slice(9))||0});
+ const policy=await db.get("policy")||{cap:8,chat:true,voice:true,notice:""};
+ if(path==="/gate")return json({policy,paused:!!await db.get("paused")});
+ if(path.startsWith("/balance/"))return json({notice:policy.notice,total:await db.get("gift:"+path.slice(9))||0});
  const p=await req.json();
- if(p.action==="rooms"){
+ if(p.action==="policy"){
+   const {cap,chat,voice,notice}=p;
+   if(!Number.isInteger(cap)||cap<2||cap>8||typeof chat!=="boolean"||typeof voice!=="boolean"||typeof notice!=="string"||notice.length>100)return bad(400);
+   await db.put("policy",{cap,chat,voice,notice:notice.trim()});
+ }else if(p.action==="rooms"){
    if(typeof p.paused!=="boolean")return bad(400);
    await db.put("paused",p.paused);
  }else if(p.action==="gift"){
@@ -72,7 +97,7 @@ async function control(db,req,path){
    });
    if(!success)return bad(409);
  }
- return json({paused:!!await db.get("paused"),history:await db.get("history")||[]});
+ return json({policy:await db.get("policy")||policy,paused:!!await db.get("paused"),history:await db.get("history")||[]});
 }
 
 export default {
@@ -101,8 +126,9 @@ export default {
     const code=create?crypto.randomUUID().slice(0,8).toUpperCase()+crypto.randomUUID().slice(0,2).toUpperCase():path.slice(7);
     const room=env.ROOM.get(env.ROOM.idFromName(code));
     if(create){
-      if((await (await store().fetch("https://internal/gate")).json()).paused)return bad(503);
-      const res=await room.fetch("https://room/create",{method:"POST"});
+      const gate=await (await store().fetch("https://internal/gate")).json();
+      if(gate.paused)return bad(503);
+      const res=await room.fetch("https://room/create",{method:"POST",body:JSON.stringify(gate.policy)});
       return res.ok?Response.json({code},{headers:{"Cache-Control":"no-store"}}):res;
     }
     return room.fetch(req);
@@ -116,7 +142,7 @@ export class Street extends DurableObject {
     const until=await db.get("until");
     if(req.method==="POST"){
       if(until) return bad(409);
-      await db.put("until",now+7200000);
+      await db.put({until:now+7200000,policy:await req.json()});
       await db.setAlarm(now+45000);
       return new Response("ok");
     }
@@ -125,7 +151,8 @@ export class Street extends DurableObject {
     const key=req.headers.get("X-Resume");
     const old=key && peers.find(s=>s.deserializeAttachment().resume===key);
     if(old){peers.splice(peers.indexOf(old),1);old.close(1000,"replaced")}
-    if(peers.length>=8) return bad(409);
+    const policy=await db.get("policy")||{cap:8,chat:true,voice:true};
+    if(peers.length>=policy.cap) return bad(409);
     const [client,socket]=Object.values(new WebSocketPair());
     const id=crypto.randomUUID();
     const used=new Set(peers.map(p=>p.deserializeAttachment().slot));
@@ -133,7 +160,7 @@ export class Street extends DurableObject {
     while(used.has(slot))slot++;
     this.ctx.acceptWebSocket(socket);
     const resume=crypto.randomUUID();
-    socket.serializeAttachment({id,slot,last:now,epoch:now,count:0,frame:null,resume});
+    socket.serializeAttachment({id,slot,last:now,epoch:now,count:0,frame:null,resume,voice:policy.voice,chat:policy.chat});
     socket.send(JSON.stringify({hello:id,slot,resume}));
     for(const peer of peers){
       const a=peer.deserializeAttachment();
@@ -204,7 +231,7 @@ export class Street extends DurableObject {
     if(now-a.epoch>=1000){a.epoch=now;a.count=0}
     if(raw instanceof ArrayBuffer){
       if(!a.v5 || raw.byteLength!==3200 || ++a.count>48)return ws.close(1008,"voice");
-      if(now-(a.voiceAt||0)<100)return;
+      if(a.voice===false || now-(a.voiceAt||0)<100)return;
       a.voiceAt=now;ws.serializeAttachment(a);
       for(const peer of this.ctx.getWebSockets())if(peer!==ws && peer.readyState===1 && peer.deserializeAttachment().v5)try{peer.send(raw)}catch{};
       return;
@@ -219,7 +246,7 @@ export class Street extends DurableObject {
     if(typeof p?.op==="string")return this.command(ws,a,p,now);
     if(typeof p?.chat==="string"){
       const chat=p.chat.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,"").trim();
-      if(!chat || chat.length>96 || now-(a.chatAt||0)<1000)return;
+      if(a.chat===false || !chat || chat.length>96 || now-(a.chatAt||0)<1000)return;
       a.last=a.chatAt=now;
       ws.serializeAttachment(a);
       const msg={slot:a.slot,chat};
@@ -236,7 +263,8 @@ export class Street extends DurableObject {
     if(!Array.isArray(p)||p.length!==6)return ws.close(1008,"shape");
     const [x,z,yaw,speed,car,color]=p;
     if(![x,z,yaw,speed].every(Number.isFinite)||Math.abs(x)>9400||Math.abs(z)>9400||Math.abs(yaw)>6.29||Math.abs(speed)>160||!cars.has(car)||!Number.isInteger(color)||color<0||color>16777215)return ws.close(1008,"range");
-    if(now-(a.moved||0)<26){ws.serializeAttachment(a);return}
+    const stopping=Math.abs(speed)<.15 && Math.abs(a.frame?.p[3]||0)>=.15;
+    if(!stopping && now-(a.moved||0)<26){ws.serializeAttachment(a);return}
     a.moved=now;
     const changed=a.v5 && this.score(a,p,now);
     a.last=now;a.frame={id:a.id,p,at};ws.serializeAttachment(a);

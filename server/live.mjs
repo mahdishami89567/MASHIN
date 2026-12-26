@@ -32,6 +32,11 @@ const frame=[8100,-6900,1.3,25,"gallardo",0x334455]
 const far=read(a)
 b.send(JSON.stringify(frame))
 assert.deepEqual((await far).p,frame)
+const stopping=read(a)
+const mark=performance.now()
+b.send(JSON.stringify([8100,-6900,1.3,0,"gallardo",0x334455]))
+assert.equal((await stopping).p[3],0)
+console.log("PASS stop relay ms:", Math.round(performance.now()-mark))
 const pong=read(b)
 b.send(JSON.stringify({ping:1}))
 const pulse=await pong

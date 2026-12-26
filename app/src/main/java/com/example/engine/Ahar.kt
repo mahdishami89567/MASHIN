@@ -81,3 +81,51 @@ object Ahar {
         }
     }
 }
+
+// AI follows directed lane offsets along connected OSM ways, without crossing gaps.
+class AharTraffic {
+    private val next by lazy { Ahar.roads.filter{it.w>=7 && hypot(it.u-it.x,it.v-it.z)>1}.groupBy{Pair(it.x,it.z)} }
+    private val routes=mutableMapOf<TrafficCar,Ahar.Street>()
+    private var scan=0f
+    private var counter=0
+    private val colors=intArrayOf(0xECEFF1,0x90A4AE,0x37474F,0xF9A825,0xB71C1C)
+    fun update(cars:MutableList<TrafficCar>,x:Float,z:Float,limit:Int,dt:Float){
+        cars.removeAll{it !in routes || hypot(it.x-x,it.z-z)>275}
+        while(cars.size>limit)cars.removeAt(cars.lastIndex)
+        routes.keys.retainAll(cars)
+        scan-=dt
+        if(scan<=0 && cars.size<limit){
+            scan=.65f
+            val roads=Ahar.tiles(x,z,330f).flatMap{it.roads}.filter{
+                it.w>=7 && hypot(it.x-x,it.z-z) in 49f..180f && hypot(it.x-it.u,it.z-it.v)>14f
+            }.sortedBy{hypot(it.x-x,it.z-z)}
+            for(r in roads){
+                if(cars.size>=limit)break
+                if(cars.any{hypot(it.x-r.x,it.z-r.z)<27})continue
+                val h=atan2(r.u-r.x,r.v-r.z)
+                val c=TrafficCar(r.x-1.6f*cos(h),r.z+1.6f*sin(h),h,5f,7f+counter%5,colors[counter++%colors.size],4.4f,1.8f,false,false,1f,0f)
+                routes[c]=r;cars.add(c)
+            }
+        }
+        for(c in cars){
+            val r=routes[c]?:continue
+            val angle=atan2(r.u-r.x,r.v-r.z)
+            val u=r.u-1.6f*cos(angle)-c.x;val v=r.v+1.6f*sin(angle)-c.z
+            if(hypot(u,v)<.75f){
+                val road=next[r.u to r.v]?.maxByOrNull{cos(atan2(it.u-it.x,it.v-it.z)-angle)}
+                if(road!=null)routes[c]=road else if(hypot(c.x-x,c.z-z)>70)routes.remove(c) else c.speed=0f
+                continue
+            }
+            val yaw=atan2(u,v)
+            val a=sin(yaw);val b=cos(yaw)
+            fun ahead(px:Float,pz:Float):Boolean{
+                val dx=px-c.x;val dz=pz-c.z
+                return dx*a+dz*b in .1f..8f && abs(dx*b-dz*a)<2.05f
+            }
+            if(ahead(x,z)||cars.any{it!==c && ahead(it.x,it.z)}){c.speed=0f;continue}
+            c.yawRad=yaw;c.speed=min(c.targetSpeed,c.speed+dt*2.7f)
+            val step=min(hypot(u,v),dt*c.speed)
+            c.x+=a*step;c.z+=b*step;c.wheelTravel+=step
+        }
+    }
+}
