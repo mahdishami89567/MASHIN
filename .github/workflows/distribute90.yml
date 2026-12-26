@@ -1,0 +1,32 @@
+name: Publish Makoos 9.0
+on:
+  push:
+    branches: [distribute-v9-0]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51976408214
+          github-token: ${{ github.token }}
+          name: Makoos-unsigned
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv app-release-unsigned.apk Makoos-9.0.apk
+          git apply -p2 releases/9.0.patch
+          echo '9480f856ad99966dfa0d5e1e1c7fb937c58df6493c83b2c03cf3513eae69b354  Makoos-9.0.apk' | sha256sum -c -
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify Makoos-9.0.apk
+          zip -q Makoos-9.0.zip Makoos-9.0.apk
+          unzip -p Makoos-9.0.zip | cmp - Makoos-9.0.apk
+          gh release create v9.0 --target 1c38fe66154c58aab5affee52294dc4a6a0eab4b --title 'معکوس ۹.۰' --notes 'زندگی شهری، شغل، پیاده‌روی، اتاق‌های عمومی و تنظیمات خودرو. SHA256: 9480f856ad99966dfa0d5e1e1c7fb937c58df6493c83b2c03cf3513eae69b354' Makoos-9.0.apk Makoos-9.0.zip
+          gh release view v9.0 --json assets --jq '.assets[].url'
