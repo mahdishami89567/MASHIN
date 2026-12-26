@@ -1,0 +1,32 @@
+name: Publish Makoos 8.3
+on:
+  push:
+    branches: [distribute-v8-3]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51931584532
+          github-token: ${{ github.token }}
+          name: Makoos-unsigned
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv app-release-unsigned.apk Makoos-8.3.apk
+          git apply -p2 releases/8.3.patch
+          echo '9f469166495a142a31a23725cf6d442c50262599bb3c25bc4c790c677641ac10  Makoos-8.3.apk' | sha256sum -c -
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify Makoos-8.3.apk
+          zip -q Makoos-8.3.zip Makoos-8.3.apk
+          unzip -p Makoos-8.3.zip | cmp - Makoos-8.3.apk
+          gh release create v8.3 --target e8c3e7255ad44b4e103ae802d7c6a7b1f76f9145 --title 'معکوس ۸.۳' --notes 'شهر اهر، نمایشگاه ۲۲ خودرو، صدای موتور و نمای کابین. خرید مایکت در این نسخه با تراکنش واقعی آزمایش نشده است. SHA256: 9f469166495a142a31a23725cf6d442c50262599bb3c25bc4c790c677641ac10' Makoos-8.3.apk Makoos-8.3.zip
+          gh release view v8.3 --json assets --jq '.assets[].url'
