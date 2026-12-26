@@ -1,0 +1,32 @@
+name: Publish Makoos 8.2
+on:
+  push:
+    branches: [distribute-v8-2]
+    paths: ['releases/8.2.patch']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51900461898
+          github-token: ${{ github.token }}
+          name: Makoos-unsigned
+      - name: Verify Android signature and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv app-release-unsigned.apk Makoos-8.2.apk
+          git apply -p2 releases/8.2.patch
+          echo '59ec27d104a0ee4cfdc52b3d24cde21edade4438daeada1cc61ec788305c77b7  Makoos-8.2.apk' | sha256sum -c -
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Makoos-8.2.apk
+          zip -q Makoos-8.2.zip Makoos-8.2.apk
+          unzip -p Makoos-8.2.zip | cmp - Makoos-8.2.apk
+          gh release create v8.2 --target 513cf6b7ae3bebd5e02e29ab200a5ded36a82e7a --title 'معکوس ۸.۲' --notes 'برخورد خودروها، نقشه ۳۲ شهر، لودینگ و شخصی‌سازی جدید، کوپه دریفت و بهبود همگام‌سازی' Makoos-8.2.apk Makoos-8.2.zip
+          gh release view v8.2 --json assets --jq '.assets[].url'
