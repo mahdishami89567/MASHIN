@@ -78,7 +78,7 @@ class TrafficSystem {
             x = x, z = z, yawRad = yaw,
             speed = targetSpd, targetSpeed = targetSpd,
             colorRgb = col,
-            length = if (col == 0x1565C0) 4.6f else 4.1f,
+            length = if (col == 0x1565C0) 4.9f else if(col==0x90A4AE || col==0x37474F)4.52f else 4.3f,
             width = 1.75f,
             isTaxi = isTaxi,
             axisX = axisX, dirSign = dirSign,
@@ -158,14 +158,8 @@ class TrafficSystem {
             }
 
             // Collision with player car
-            val hitDist = 2.65f
-            if (dist < hitDist && dist > 0.01f) {
-                val nx = dx / dist
-                val nz = dz / dist
-                player.x = c.x + nx * hitDist
-                player.z = c.z + nz * hitDist
-                player.resolveImpact(nx, nz, settings)
-                c.speed = 0f
+            if(player.hitCar(c,settings)){
+                c.speed=0f
             } else if (dist < 5.2f && pSpeed > 11f && c.nearMissCooldown <= 0f && !player.crashedThisFrame) {
                 nearMissEventsThisFrame++
                 c.nearMissCooldown = 2.8f

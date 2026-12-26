@@ -99,6 +99,10 @@ class VehiclePhysics(
         shiftCooldown = 0.25f
     }
 
+    // Contacts use the same car poses as the renderer, sampled at the 120 Hz physics rate.
+    var obstacles:List<TrafficCar> = emptyList()
+    var opponents:List<TrafficCar> = emptyList()
+
     fun step(
         frameDt: Float,
         input: ControlInput,
@@ -382,28 +386,66 @@ class VehiclePhysics(
             resolveImpact(nx, nz, settings)
         }
 
-        // Building / obstacle AABB collisions
-        for (box in colliders) {
-            val closestX = x.coerceIn(box.minX, box.maxX)
-            val closestZ = z.coerceIn(box.minZ, box.maxZ)
-            val diffX = x - closestX
-            val diffZ = z - closestZ
-            val distSq = diffX * diffX + diffZ * diffZ
-            val rad = carRadius * 0.62f
-            if (distSq < rad * rad) {
-                val dist = sqrt(distSq)
-                val nx: Float; val nz: Float
-                if (dist > 0.0001f) {
-                    nx = diffX / dist; nz = diffZ / dist
-                    x = closestX + nx * rad
-                    z = closestZ + nz * rad
-                } else {
-                    nx = 0f; nz = 1f
-                    z = box.maxZ + rad
+        for(c in obstacles)if(hitCar(c,settings))c.speed=0f
+        for(c in opponents)hitCar(c,settings)
+        for(box in colliders){
+            if(x<box.minX-3 || x>box.maxX+3 || z<box.minZ-3 || z>box.maxZ+3)continue
+            separate((box.minX+box.maxX)/2,(box.minZ+box.maxZ)/2,0f,
+                box.maxX-box.minX,box.maxZ-box.minZ,settings)
+        }
+        // Solid rock outcrops along the mountain pass, including the offset shoulders.
+        if(z in 490f..610f && abs(x)<525f){
+            for(i in -500 until 500 step 20){
+                val dx=x-i
+                if(abs(dx)>20)continue
+                val dz=z-Routes.passZ(i.toFloat())-27f
+                val distance=sqrt(dx*dx+dz*dz)
+                val limit=16f+spec.width*.5f
+                if(distance<limit){
+                    val nx=if(distance<.001f)0f else dx/distance
+                    val nz=if(distance<.001f)-1f else dz/distance
+                    x+=nx*(limit-distance);z+=nz*(limit-distance)
+                    resolveImpact(nx,nz,settings)
                 }
-                resolveImpact(nx, nz, settings)
             }
         }
+        val radius=sqrt(x*x+z*z)
+        if(radius>worldHalfSize+100f){
+            val nx=x/radius;val nz=z/radius
+            x=nx*(worldHalfSize+100f);z=nz*(worldHalfSize+100f)
+            resolveImpact(-nx,-nz,settings)
+        }
+    }
+
+    fun hitCar(c:TrafficCar,settings:GameSettings):Boolean {
+        if(abs(c.x-x)>6 || abs(c.z-z)>6)return false
+        if(abs(y-Routes.elevation(c.x,c.z,if(c.axisX)0f else 1f))>2.2f)return false
+        return separate(c.x,c.z,c.yawRad,c.width,c.length,settings)
+    }
+
+    // Minimum translation along the four separating axes of the two oriented bodies.
+    private fun separate(cx:Float,cz:Float,heading:Float,w:Float,l:Float,settings:GameSettings):Boolean{
+        val ax=sin(yawRad);val az=cos(yawRad)
+        val bx=sin(heading);val bz=cos(heading)
+        var depth=Float.MAX_VALUE
+        var nx=0f;var nz=0f
+        for(i in 0..3){
+            val u=when(i){0->ax;1->az;2->bx;else->bz}
+            val v=when(i){0->az;1->-ax;2->bz;else->-bx}
+            val d=(x-cx)*u+(z-cz)*v
+            val overlap=.5f*(spec.length*abs(ax*u+az*v)+spec.width*abs(az*u-ax*v)+
+                l*abs(bx*u+bz*v)+w*abs(bz*u-bx*v))-abs(d)
+            if(overlap<=0f)return false
+            if(overlap<depth){
+                depth=overlap
+                val side=if(d<0f)-1f else 1f
+                nx=u*side;nz=v*side
+            }
+        }
+        x+=nx*(depth+.002f);z+=nz*(depth+.002f)
+        resolveImpact(nx,nz,settings)
+        forwardSpeedMs=vx*ax+vz*az
+        return true
     }
 
     fun resolveImpact(nx: Float, nz: Float, settings: GameSettings) {

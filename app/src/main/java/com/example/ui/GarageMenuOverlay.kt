@@ -53,7 +53,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,6 +93,7 @@ fun GarageMenuOverlay(
     tuning: TuningLevels,
     activeSheet: GarageSheet,
 ) {
+    var spinning by remember { mutableStateOf(vm.renderer.garageTurntable) }
     val carSpec = CarCatalog.byId(previewCarId)
     val effHp = tuning.effectiveHp(carSpec.baseHp).toInt()
     val effTop = tuning.effectiveTopSpeed(carSpec.topSpeedKmh).toInt()
@@ -104,6 +105,7 @@ fun GarageMenuOverlay(
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
+                        spinning=false;vm.renderer.garageTurntable=false
                         vm.orbitGarage(pan.x, pan.y)
                         if (zoom != 1f) vm.zoomGarage(zoom)
                     }
@@ -158,6 +160,9 @@ fun GarageMenuOverlay(
                             Text(if(small)persian(formatToman(profile.cashToman))+" تومان" else
                                 "سطح ${persian(profile.level.toString())}",color=if(small)yellow else Color.LightGray,fontSize=12.sp)
                         }
+                    }
+                    IconButton(onClick={spinning=!spinning;vm.renderer.garageTurntable=spinning}){
+                        Text("۳۶۰°",color=if(spinning)yellow else Color.White,fontWeight=FontWeight.Bold)
                     }
                     IconButton(onClick={vm.openSheet(GarageSheet.SETTINGS)}){
                         Icon(Icons.Default.Settings,"تنظیمات",tint=Color.White)

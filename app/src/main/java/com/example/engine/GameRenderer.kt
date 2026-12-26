@@ -41,11 +41,12 @@ class GameRenderer(
     private lateinit var textures: ProceduralTextures
     private lateinit var city: CityScene
     private lateinit var particles: ParticleSystem
+    @Volatile var garageTurntable=false
     private val traffic = TrafficSystem()
     val room = com.example.StreetRoom()
     private lateinit var needle:GpuMesh
     private lateinit var signal:GpuMesh
-    private val carModels = mutableMapOf<String, CarModel>()
+    private val carModels = LinkedHashMap<String,CarModel>(16,.75f,true)
     private lateinit var trafficSedanModel: CarModel
     private lateinit var trafficPickupModel: CarModel
 
@@ -191,6 +192,17 @@ class GameRenderer(
         val loan=room.table.value.firstOrNull{it.slot==room.slot}?.driven
         val spec = if(!isGarageMode && !loan.isNullOrBlank()) CarCatalog.byId(loan) else activeCarSpec
         val playerModel = carModels.getOrPut(spec.id) { fleet.load(spec) }
+        // Release old GPU buffers when browsing the entire showroom.
+        if(carModels.size>11){
+            val it=carModels.entries.iterator()
+            while(it.hasNext() && carModels.size>11){
+                val cached=it.next().value
+                if(cached!==trafficSedanModel && cached!==playerModel){
+                    it.remove()
+                    cached.dispose()
+                }
+            }
+        }
         physics.spec = spec
         physics.tuning = activeTuning
 
@@ -282,7 +294,7 @@ class GameRenderer(
     }
 
     private fun renderGarage(model: CarModel, cust: CarCustomization, env: SceneLighting, dt: Float) {
-        // Preserve the angle selected by the player while comparing cars.
+        if(garageTurntable)garageOrbitYawDeg=(garageOrbitYawDeg+dt*13f)%360f
         val yawRad = Math.toRadians(garageOrbitYawDeg.toDouble()).toFloat()
         val pitchRad = Math.toRadians(garageOrbitPitchDeg.coerceIn(6f, 52f).toDouble()).toFloat()
         val dist = (garageZoomDist * (1.98f/aspectRatio).coerceIn(1f,1.2f)).coerceIn(3.6f,7.6f)
@@ -323,10 +335,26 @@ class GameRenderer(
         val settings = activeSettings
         val targetTraffic = if(room.state.value.code.isNotEmpty()) 0 else (settings.graphicsQuality.maxTraffic * settings.trafficDensity).toInt().coerceAtLeast(0)
         traffic.ensureCount(targetTraffic)
+        val now=SystemClock.elapsedRealtime()
+        val nearby=room.peers.values.mapNotNull { peer->
+            val age=now-peer.time
+            if(age>1200L || abs(peer.x-physics.x)>settings.graphicsQuality.drawDistance ||
+                abs(peer.z-physics.z)>settings.graphicsQuality.drawDistance)return@mapNotNull null
+            val spec=CarCatalog.byId(peer.model)
+            val h=peer.yaw
+            val lead=(age+peer.lag).coerceIn(0L,210L)*.001f
+            val step=if(abs(peer.speed)<.35f)0f else lead*peer.speed
+            val car=TrafficCar(peer.x+sin(h)*step,peer.z+cos(h)*step,h,peer.speed,0f,
+                peer.color,spec.length,spec.width,false,abs(sin(h))>.7f,1f,0f,wheelTravel=peer.travel+step)
+            peer.model to car
+        }
+        physics.obstacles=traffic.cars
+        physics.opponents=nearby.map{it.second}
 
         if (dt > 0f && !modeFinished) {
             physics.step(dt, controlInput, settings, city.colliders, city.roundabout, city.worldHalfSize)
             traffic.step(dt, physics, settings)
+            room.send(physics.x,physics.z,physics.yawRad,physics.forwardSpeedMs,model.spec.id,cust.bodyColorRgb)
 
             if (physics.crashedThisFrame) {
                 camShake = (camShake + physics.crashIntensity * 0.42f).coerceAtMost(0.55f)
@@ -485,18 +513,8 @@ class GameRenderer(
             drawLitMesh(city.checkpointArchMesh, modelMatrix, 0f, 0.92f, 1f, false, 0, 0.4f, 12f, 0f, 0f, 0.72f, 0.85f, 0.82f)
         }
 
-        room.send(physics.x,physics.z,physics.yawRad,physics.forwardSpeedMs,model.spec.id,cust.bodyColorRgb)
-        for(peer in room.peers.values){
-            val age=android.os.SystemClock.elapsedRealtime()-peer.time
-            if(age>2500L || abs(peer.x-camX)>settings.graphicsQuality.drawDistance || abs(peer.z-camZ)>settings.graphicsQuality.drawDistance)continue
-            // Position at sample time plus bounded dead reckoning. Never coast after a stop.
-            val elapsed=(age+peer.lag).coerceIn(0L,170L)*.001f
-            val step=if(abs(peer.speed)<.35f)0f else elapsed*peer.speed
-            val heading=peer.yaw
-            val remote=carModels.getOrPut(peer.model){fleet.load(CarCatalog.byId(peer.model))}
-            val vehicle=TrafficCar(peer.x+sin(heading)*step,peer.z+cos(heading)*step,
-                heading,peer.speed,0f,peer.color,remote.spec.length,remote.spec.width,false,abs(sin(heading))>.7f,1f,0f,
-                wheelTravel=peer.travel+step)
+        for((id,vehicle) in nearby){
+            val remote=carModels.getOrPut(id){fleet.load(CarCatalog.byId(id))}
             drawSimpleTrafficCar(remote,vehicle,effectiveHeadlights)
         }
         // Pedestrians walk along the two sidewalks, outside the driving lanes.
@@ -929,7 +947,7 @@ class GameRenderer(
 
         GLES20.glUniform1f(litShader.uDent,0f)
         // 4 Independent Rotating Wheels (with steering pivot on front + camber!)
-        val halfTrack = spec.width * 0.5f - spec.wheelWidth * 0.44f
+        val halfTrack = spec.width * 0.5f - spec.wheelWidth * 0.44f + cust.wheelOffset
         val halfWb = spec.wheelBase * 0.5f
         val wheelY = spec.wheelRadius
         val rimMesh = model.rimMeshFor(cust.rimStyle)
@@ -949,11 +967,13 @@ class GameRenderer(
             // Negative camber tilts top of wheel inward toward car center
             val camberAngle = if (wx > 0f) -cust.camberDeg else cust.camberDeg
             Matrix.rotateM(wheelMatrix, 0, camberAngle, 0f, 0f, 1f)
+            Matrix.scaleM(wheelMatrix,0,cust.tyreWidth,1f,1f)
             // Brake caliper stays non-spinning
             drawLitMesh(model.caliperMesh, wheelMatrix, calCol[0], calCol[1], calCol[2], false, 0, 0.4f, 24f, 0.3f, 0f, 0f, 0f, 1f)
             // Tire + Rim rotate around X axle
             Matrix.rotateM(wheelMatrix, 0, wheelSpinDeg, 1f, 0f, 0f)
             drawLitMesh(model.tireMesh, wheelMatrix, 1f, 1f, 1f, true, 0, 0.08f, 6f, 0f, 0f, 0f, 0f, 1f)
+            Matrix.scaleM(wheelMatrix,0,1.01f,cust.rimScale,cust.rimScale)
             drawLitMesh(rimMesh, wheelMatrix, rimCol[0], rimCol[1], rimCol[2], true, 0, 0.85f, 64f, 0.72f, 0f, 0f, 0f, 1f)
         }
 

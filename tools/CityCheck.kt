@@ -1,5 +1,6 @@
 import com.example.engine.*
 fun cityCheck() {
+    contactCheck()
     val scene=CityBuilder.buildCity()
     check(Iran.towns.drop(1).all { t -> Iran.segments.any { it.a==t || it.b==t } })
     check(scene.colliders.none { it.minX<=40f && it.maxX>=40f && it.minZ < -75f && it.maxZ > -103f })
@@ -13,4 +14,32 @@ fun cityCheck() {
     check(scene.signs.all { it.x in -9200f..9200f && it.z in -9200f..9200f })
     println("City: "+scene.signs.size+" signs, "+Districts.signals.size+" signal heads, "+
         scene.minimapBuildings.size+" map footprints, "+scene.markingsMesh.data.size/33+" painted triangles")
+}
+
+fun contactCheck(){
+    val settings=com.example.data.GameSettings()
+    for(spec in com.example.data.CarCatalog.cars){
+        val p=VehiclePhysics(spec,com.example.data.TuningLevels())
+        val car=TrafficCar(0f,-40f,0f,0f,0f,0,4.4f,1.8f,false,false,1f,0f)
+        fun advance()=p.step(.05f,com.example.data.ControlInput(),settings,emptyList(),CylinderCollider(0f,0f,10f),9200f)
+        p.opponents=listOf(car)
+        p.resetToRoad(0f,-46f,0f);p.vz=88f
+        advance()
+        check(p.z<=car.z-(spec.length+car.length)*.5f+.01f && p.crashedThisFrame)
+        p.resetToRoad(0f,-46f,0f);p.vz=88f
+        p.opponents=emptyList();p.obstacles=listOf(car);car.yawRad=1.5707964f
+        advance()
+        check(p.z<=car.z-(spec.length+car.width)*.5f+.01f && p.crashedThisFrame)
+        p.resetToRoad(0f,-40f,0f)
+        check(p.hitCar(car,settings))
+        check(!p.hitCar(car,settings))
+        p.obstacles=emptyList()
+        p.resetToRoad(0f,Routes.passZ(0f)+9f,0f);p.vz=80f
+        advance()
+        check(p.z<Routes.passZ(0f)+12f)
+        p.resetToRoad(350f,0f,0f);p.y=7.2f
+        car.x=350f;car.z=0f;car.axisX=true
+        check(!p.hitCar(car,settings))
+    }
+    println("PASS head-on, crossing, coincident body, mountain and bridge contacts for every vehicle")
 }

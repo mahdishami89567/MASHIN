@@ -139,6 +139,9 @@ class GamePreferences(context: Context) {
                 twin = j.optBoolean("twin",false),
                 frontRideHeight = j.optDouble("frontRideHeight", 0.0).toFloat(),
                 rearRideHeight = j.optDouble("rearRideHeight", 0.0).toFloat(),
+                wheelOffset=j.optDouble("wheelOffset",0.0).toFloat().coerceIn(-.03f,.06f),
+                tyreWidth=j.optDouble("tyreWidth",1.0).toFloat().coerceIn(.9f,1.2f),
+                rimScale=j.optDouble("rimScale",1.0).toFloat().coerceIn(1f,1.14f),
                 camberDeg = j.optDouble("camberDeg", 0.0).toFloat(),
                 plateLeft = j.optString("plateLeft", "۱۱"),
                 plateLetter = j.optString("plateLetter", "ب"),
@@ -171,6 +174,9 @@ class GamePreferences(context: Context) {
             put("twin", c.twin)
             put("frontRideHeight", c.frontRideHeight.toDouble())
             put("rearRideHeight", c.rearRideHeight.toDouble())
+            put("wheelOffset",c.wheelOffset.toDouble())
+            put("tyreWidth",c.tyreWidth.toDouble())
+            put("rimScale",c.rimScale.toDouble())
             put("camberDeg", c.camberDeg.toDouble())
             put("plateLeft", c.plateLeft)
             put("plateLetter", c.plateLetter)

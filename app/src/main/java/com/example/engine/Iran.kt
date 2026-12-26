@@ -13,7 +13,11 @@ object Iran {
         Town("شیراز",-625f,-4100f),Town("یزد",-1620f,-2560f),Town("کرمان",-3140f,-3670f),
         Town("بندرعباس",-2730f,-5780f),Town("زاهدان",-5170f,-4210f),
         Town("اهواز",1470f,-2970f),Town("کرمانشاه",2380f,-940f),Town("همدان",1570f,-605f),
-        Town("سمنان",-1100f,-160f),Town("چابهار",-5090f,-7060f),Town("بوشهر",280f,-4560f))
+        Town("سمنان",-1100f,-160f),Town("چابهار",-5090f,-7060f),Town("بوشهر",280f,-4560f),
+        Town("ارومیه",3490f,1240f),Town("اردبیل",1700f,1740f),Town("زنجان",1570f,665f),
+        Town("سنندج",2420f,-260f),Town("ایلام",2730f,-1410f),Town("خرم‌آباد",1670f,-1510f),
+        Town("اراک",925f,-1100f),Town("شهرکرد",292f,-2280f),Town("یاسوج",435f,-3420f),
+        Town("بیرجند",-4290f,-1910f),Town("بجنورد",-3250f,1190f),Town("گرگان",-1650f,773f))
     private fun pt(x:Int,z:Int)=Town("",x.toFloat(),z.toFloat())
     val segments=buildList<Segment>{
         fun link(a:Town,b:Town,bend:Float=0f){
@@ -48,6 +52,20 @@ object Iran {
         route(16,7,8,9,11,10,8,14)
         route(6,13)
         route(17,10)
+        route(4,20,23,15,24,14)
+        route(3,21,4,22,2)
+        route(22,23,16,26,7)
+        route(16,25,14)
+        route(25,26,8,27,28,9)
+        route(5,31,30,6,29,11)
+        route(29,10)
+        // Each provincial centre has a local ring and two traversable streets.
+        for(t in towns.drop(1)){
+            val ring=List(8){j->Town("",t.x+56*cos(PI*j/4).toFloat(),t.z+56*sin(PI*j/4).toFloat())}
+            for(j in ring.indices)link(ring[j],ring[(j+1)%8])
+            link(ring[0],ring[4])
+            link(ring[2],ring[6])
+        }
         for(s in listOf(-1,1)){
             link(pt(s*500,-220),pt(s*720,-220))
             link(pt(s*720,-220),pt(s*720,350))

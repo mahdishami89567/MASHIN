@@ -25,7 +25,7 @@ class StreetRoom {
     @Volatile var peers=emptyMap<String,Peer>()
         private set
     @Volatile private var socket:WebSocket?=null
-    private var generation=0
+    @Volatile private var generation=0
     private var pending:Call?=null
     @Volatile private var clockOffset=0L
     private var last=0L
@@ -47,7 +47,7 @@ class StreetRoom {
         pending?.cancel()
         socket?.close(1000,"leave")
         socket=null
-        peers=emptyMap()
+        synchronized(this@StreetRoom){peers=emptyMap()}
         state.value=LinkState()
     }
     fun join(code:String,ready:()->Unit){
@@ -68,7 +68,7 @@ class StreetRoom {
             socket=null
             previous?.cancel()
             radio.stop()
-            peers=emptyMap()
+            synchronized(this@StreetRoom){peers=emptyMap()}
             table.value=emptyList()
             if(started && status !in listOf(404,1008) && retries<24){
                 val delay=if(status==429)15000L else minOf(8000L,500L shl minOf(4,retries))
@@ -89,7 +89,7 @@ class StreetRoom {
             clockOffset=0L
             var best=Long.MAX_VALUE
             var pingAt=0L
-            val latest=java.util.concurrent.ConcurrentHashMap<String,JSONObject>()
+
             val attempt=http.newWebSocket(request.build(),object:WebSocketListener(){
                 override fun onMessage(ws:WebSocket,bytes:okio.ByteString){
                     if(ws===socket && bytes.size==3200)radio.receive(bytes.toByteArray())
@@ -98,16 +98,39 @@ class StreetRoom {
                     if(text.length>2048)return
                     val obj=runCatching{JSONObject(text)}.getOrNull()?:return
                     val received=SystemClock.elapsedRealtime()
-                    if(obj.has("p")){
-                        val id=obj.optString("id")
-                        if(latest.put(id,obj)!=null)return
+                    // Publish a single immutable pose map from the socket reader. Slow UI frames
+                    // must not accumulate a backlog of movement messages on the main looper.
+                    if(obj.has("p") || obj.has("left")){
+                        synchronized(this@StreetRoom){
+                            if(gen!=generation || ws!==socket)return
+                            val count=peers.size
+                            if(obj.has("left"))peers=peers-obj.optString("left")
+                            else runCatching {
+                            val frame=obj
+                            val p=frame.getJSONArray("p")
+                            val id=obj.getString("id")
+                            val x=p.getDouble(0).toFloat();val z=p.getDouble(1).toFloat()
+                            val yaw=p.getDouble(2).toFloat();val speed=p.getDouble(3).toFloat()
+                            val now=SystemClock.elapsedRealtime()
+                            val delay=if(clockOffset!=0L && frame.has("at"))now+clockOffset-frame.getLong("at") else now-received
+                            if(delay>450L)return@runCatching
+                            val prev=peers[id]?.takeIf{now-it.time<700 && kotlin.math.hypot(x-it.x,z-it.z)<55f}
+                            val gap=(now-(prev?.time?:now)).coerceIn(26L,220L)
+                            val travel=(prev?.travel?:0f)+speed*gap*.001f
+                            if(id in peers||peers.size<7)peers=peers+(id to Peer(x,z,yaw,speed,CarCatalog.byId(p.getString(4)).id,p.getInt(5),now,prev?.x?:x,prev?.z?:z,prev?.yaw?:yaw,travel,gap,delay.coerceIn(0L,210L)))
+                            }
+                            if(count!=peers.size)main.post{
+                                if(ws===socket)state.value=state.value.copy(count=peers.size+1)
+                            }
+                        }
+                        return
                     }
                     main.post {
                         if(gen!=generation || ws!==socket)return@post
                         if(obj.has("pong")){
                             val rtt=received-pingAt
                             if(rtt in 0L..5000L && obj.has("at")){
-                                if(rtt<=best){
+                                if(rtt<=best || kotlin.math.abs(obj.getLong("at")-received+rtt/2-clockOffset)>500L){
                                     best=rtt+5
                                     clockOffset=obj.getLong("at")-received+rtt/2
                                 }
@@ -139,20 +162,6 @@ class StreetRoom {
                                 main.postDelayed({heartbeat()},4000)
                             }
                             heartbeat()
-                        }else if(obj.has("left"))peers=peers-obj.optString("left")
-                        else runCatching {
-                            val frame=latest.remove(obj.optString("id"))?:return@runCatching
-                            val p=frame.getJSONArray("p")
-                            val id=obj.getString("id")
-                            val x=p.getDouble(0).toFloat();val z=p.getDouble(1).toFloat()
-                            val yaw=p.getDouble(2).toFloat();val speed=p.getDouble(3).toFloat()
-                            val now=SystemClock.elapsedRealtime()
-                            val delay=if(clockOffset!=0L && frame.has("at"))now+clockOffset-frame.getLong("at") else now-received
-                            if(delay>700L)return@runCatching
-                            val prev=peers[id]?.takeIf{now-it.time<700 && kotlin.math.hypot(x-it.x,z-it.z)<55f}
-                            val gap=(now-(prev?.time?:now)).coerceIn(48L,220L)
-                            val travel=(prev?.travel?:0f)+speed*gap*.001f
-                            if(id in peers||peers.size<7)peers=peers+(id to Peer(x,z,yaw,speed,CarCatalog.byId(p.getString(4)).id,p.getInt(5),now,prev?.x?:x,prev?.z?:z,prev?.yaw?:yaw,travel,gap,delay.coerceIn(0L,180L)))
                         }
                         if(state.value.count!=1+peers.size)state.value=state.value.copy(count=1+peers.size)
                     }
@@ -178,7 +187,7 @@ class StreetRoom {
     fun send(x:Float,z:Float,yaw:Float,speed:Float,model:String,color:Int){
         val ws=socket?:return
         val now=SystemClock.elapsedRealtime()
-        if(!state.value.online||now-last<48||ws.queueSize()>3200)return
+        if(!state.value.online||now-last<33||ws.queueSize()>512)return
         if(!x.isFinite()||!z.isFinite()||!yaw.isFinite()||!speed.isFinite())return
         last=now
         val p=JSONArray().put(x.toDouble()).put(z.toDouble()).put(yaw.toDouble()%6.283185307).put(speed.coerceIn(-155f,155f).toDouble()).put(model).put(color and 0xffffff)

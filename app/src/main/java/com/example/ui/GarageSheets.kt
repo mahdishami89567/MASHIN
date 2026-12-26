@@ -160,9 +160,55 @@ fun ShowroomSheet(vm: GameEngineViewModel, profile: PlayerProfile, previewCarId:
     val selected = profile.selectedCarId == previewCarId
 
     GarageSideSheetFrame("گاراژ و نمایشگاه", onClose = { vm.openSheet(GarageSheet.NONE) }) {
-        // Horizontal quick car selector list
-        Text("لیست خودروها (${CarCatalog.cars.size} مدل)", style = MaterialTheme.typography.labelMedium.copy(color = TextSecondary))
-        CarCatalog.cars.forEach { car ->
+        var query by remember{mutableStateOf("")}
+        var ownedOnly by remember{mutableStateOf(false)}
+        Text(previewSpec.nameFa,color=AmberGauge,fontWeight=FontWeight.Bold)
+        // Actions
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (owned) {
+                Button(
+                    onClick = { vm.selectOwnedCar(previewCarId) },
+                    enabled = !selected,
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldOk, contentColor = Color.Black),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Text(if (selected) "انتخاب شده" else "انتخاب خودرو", fontWeight = FontWeight.Bold)
+                }
+                if (profile.ownedCarIds.size > 1) {
+                    OutlinedButton(
+                        onClick = { vm.sellCar(previewCarId) },
+                        modifier = Modifier.height(48.dp),
+                    ) {
+                        Text("فروش", color = CrimsonRedline)
+                    }
+                }
+            } else {
+                Button(
+                    onClick = { vm.buyCar(previewCarId) },
+                    colors = ButtonDefaults.buttonColors(containerColor = AmberGauge, contentColor = Color.Black),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Text("خرید (${formatToman(previewSpec.priceToman)})", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = { vm.startDriving(GameMode.FREE_DRIVE, testDriveCarId = previewCarId) },
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    Text("تست")
+                }
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            ToggleChip("همه خودروها",!ownedOnly){ownedOnly=false}
+            ToggleChip("ماشین‌های من",ownedOnly){ownedOnly=true}
+        }
+        OutlinedTextField(value=query,onValueChange={query=it.take(28)},singleLine=true,
+            label={Text("جستجوی خودرو")},modifier=Modifier.fillMaxWidth())
+        fun clean(q:String)=q.map{it.digitToIntOrNull()?.digitToChar()?:it}.joinToString("").trim()
+        val results=CarCatalog.cars.filter{(!ownedOnly || it.id in profile.ownedCarIds) &&
+            clean(it.nameFa+" "+it.categoryFa+" "+it.id).contains(clean(query),true)}
+        if(results.isEmpty())Text("خودرویی پیدا نشد",color=TextSecondary)
+        results.forEach { car ->
             val isOwned = car.id in profile.ownedCarIds
             val isPrev = car.id == previewCarId
             Surface(
@@ -209,41 +255,7 @@ fun ShowroomSheet(vm: GameEngineViewModel, profile: PlayerProfile, previewCarId:
         SpecProgressBar("شتاب ۰ تا ۱۰۰", "${previewSpec.zeroToHundredSec} ثانیه", (1f - previewSpec.zeroToHundredSec / 18f).coerceIn(0.1f, 1f), AmberGauge)
         SpecProgressBar("چسبندگی و هندلینگ", previewSpec.drivetrain.labelFa, (previewSpec.grip / 1.45f).coerceIn(0.1f, 1f), EmeraldOk)
 
-        // Actions
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (owned) {
-                Button(
-                    onClick = { vm.selectOwnedCar(previewCarId) },
-                    enabled = !selected,
-                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldOk, contentColor = Color.Black),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Text(if (selected) "انتخاب شده" else "انتخاب خودرو", fontWeight = FontWeight.Bold)
-                }
-                if (profile.ownedCarIds.size > 1) {
-                    OutlinedButton(
-                        onClick = { vm.sellCar(previewCarId) },
-                        modifier = Modifier.height(48.dp),
-                    ) {
-                        Text("فروش", color = CrimsonRedline)
-                    }
-                }
-            } else {
-                Button(
-                    onClick = { vm.buyCar(previewCarId) },
-                    colors = ButtonDefaults.buttonColors(containerColor = AmberGauge, contentColor = Color.Black),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Text("خرید (${formatToman(previewSpec.priceToman)})", fontWeight = FontWeight.Bold)
-                }
-                OutlinedButton(
-                    onClick = { vm.startDriving(GameMode.FREE_DRIVE, testDriveCarId = previewCarId) },
-                    modifier = Modifier.height(48.dp),
-                ) {
-                    Text("تست")
-                }
-            }
-        }
+
     }
 }
 
@@ -258,6 +270,17 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
             ToggleChip("صندوق", cust.trunkOpen) { vm.updateCustomization(cust.copy(trunkOpen = !cust.trunkOpen)) }
         }
 
+        var mixing by remember{mutableStateOf(false)}
+        ToggleChip("ساخت رنگ دلخواه",mixing){mixing=!mixing}
+        if(mixing){
+            for((shift,title) in listOf(16 to "قرمز",8 to "سبز",0 to "آبی")){
+                val component=(cust.bodyColorRgb shr shift) and 255
+                Text("$title  $component",color=TextPrimary)
+                Slider(value=component.toFloat(),valueRange=0f..255f,onValueChange={value->
+                    vm.updateCustomization(cust.copy(bodyColorRgb=(cust.bodyColorRgb and (255 shl shift).inv()) or (value.toInt() shl shift)))
+                })
+            }
+        }
         // Body Paint Presets
         Text("رنگ بدنه", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
         Row(
@@ -349,6 +372,17 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
         ToggleChip("چراغ یخی",cust.coolLamp){vm.updateCustomization(cust.copy(coolLamp=!cust.coolLamp))}
         ToggleChip("سر اگزوز دوتایی",cust.twin){vm.updateCustomization(cust.copy(twin=!cust.twin))}
         ToggleChip("تقویت باس صدای خودرو",cust.bass){vm.updateCustomization(cust.copy(bass=!cust.bass))}
+        Text("رنگ کالیپر ترمز",color=TextPrimary)
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            CarCatalog.paintPresets.forEach{rgb->ColorSwatch(rgb,cust.caliperColorRgb==rgb){vm.updateCustomization(cust.copy(caliperColorRgb=rgb))}}
+        }
+        Text("پهنای لاستیک  "+(cust.tyreWidth*100).toInt()+"٪",color=TextPrimary)
+        Slider(value=cust.tyreWidth,valueRange=.9f..1.2f,onValueChange={vm.updateCustomization(cust.copy(tyreWidth=it))})
+        Text("قطر رینگ  "+(cust.rimScale*100).toInt()+"٪",color=TextPrimary)
+        Slider(value=cust.rimScale,valueRange=1f..1.14f,onValueChange={vm.updateCustomization(cust.copy(rimScale=it))})
+        Text("فاصله چرخ از بدنه  "+(cust.wheelOffset*1000).toInt()+" میلی‌متر",color=TextPrimary)
+        Slider(value=cust.wheelOffset,valueRange=-.03f.. .06f,onValueChange={vm.updateCustomization(cust.copy(wheelOffset=it))})
+        ToggleChip("بازنشانی ابعاد چرخ",false){vm.updateCustomization(cust.copy(wheelOffset=0f,tyreWidth=1f,rimScale=1f,camberDeg=0f))}
         Text("کمبر چرخ‌ها: ${cust.camberDeg.toInt()}°", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
         Slider(
             value = cust.camberDeg,

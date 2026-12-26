@@ -541,9 +541,9 @@ fun DrivingHudOverlay(
                 Box(Modifier.fillMaxHeight().aspectRatio(1f)){StreetMap(telemetry,minimapBuildings,true,country)}
                 Text("بستن  ×",color=Color.White,modifier=Modifier.align(Alignment.TopEnd).padding(18.dp))
                 Button(onClick={country=!country},modifier=Modifier.align(Alignment.TopStart).padding(12.dp)){
-                    Text(if(country)"نقشه تهران" else "نقشه ایران")
+                    Text(if(country)"نقشه اطراف" else "نقشه ایران")
                 }
-                if(!country)Text("گاراژ کنار پمپ بنزین • از سمت جنوب وارد شوید",color=Color.White,
+                if(!country && kotlin.math.abs(telemetry.playerX)<750 && kotlin.math.abs(telemetry.playerZ)<650)Text("گاراژ کنار پمپ بنزین • از سمت جنوب وارد شوید",color=Color.White,
                     fontSize=12.sp,modifier=Modifier.align(Alignment.BottomCenter).background(Color(0xE5101922)).padding(6.dp))
             }
         }
@@ -667,10 +667,11 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
         typeface=android.graphics.Typeface.DEFAULT_BOLD
     }}
     Canvas(modifier=Modifier.fillMaxSize().padding(4.dp)) {
-            val worldSpan = if(country)12200f else if(overview)1550f else 320f
+            val central=overview && kotlin.math.abs(telemetry.playerX)<750 && kotlin.math.abs(telemetry.playerZ)<650
+            val worldSpan = if(country)12200f else if(central)1550f else if(overview)900f else 320f
             val scale = size.width / worldSpan
-            val cx=center.x+if(country)-1000f*scale else if(overview)0f else telemetry.playerX*scale
-            val cy=center.y+if(country)-2400f*scale else if(overview)0f else telemetry.playerZ*scale
+            val cx=center.x+if(country)-1000f*scale else if(central)0f else telemetry.playerX*scale
+            val cy=center.y+if(country)-2400f*scale else if(central)0f else telemetry.playerZ*scale
 
             if(country){
                 val border=Path().apply{
@@ -720,14 +721,24 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
             }
 
             }
+            val labels=ArrayList<android.graphics.RectF>()
             fun label(x:Float,z:Float,title:String,color:Int){
                 val u=cx-x*scale
-                val v=cy-z*scale
+                var v=cy-z*scale
                 if(u<0 || u>size.width || v<0 || v>size.height)return
                 ink.textSize=if(overview)size.width*.028f else 10.dp.toPx()
                 val pad=ink.textSize*.7f
                 val half=ink.measureText(title)/2+pad*.65f
                 val left=u.coerceIn(half,size.width-half)
+                if(overview){
+                    val bounds=android.graphics.RectF(left-half,v-pad,left+half,v+pad)
+                    val shift=listOf(0,1,-1,2,-2,3,-3).firstOrNull{step->
+                        bounds.offsetTo(left-half,v-pad+step*pad*2.15f)
+                        bounds.top>=0 && bounds.bottom<size.height && labels.none{android.graphics.RectF.intersects(it,bounds)}
+                    }?:return
+                    labels.add(bounds)
+                    v+=shift*pad*2.15f
+                }
                 ink.color=color
                 drawContext.canvas.nativeCanvas.drawRoundRect(left-half,v-pad,left+half,v+pad,pad*.42f,pad*.42f,ink)
                 ink.color=android.graphics.Color.WHITE
@@ -755,7 +766,7 @@ private fun StreetMap(telemetry:HudTelemetry,buildings:List<MinimapBuilding>,ove
                         kotlin.math.abs(telemetry.playerZ-Streets.gasZ)<138f))
                 label(Streets.gasX,Streets.gasZ,if(overview)"پمپ بنزین" else "بنزین",0xffa32d67.toInt())
             label(40f,if(overview)-135f else -86f,"گاراژ",0xff9f5809.toInt())
-            if(!overview)for(t in Iran.towns.drop(1))label(t.x,t.z,t.name,0xff005c70.toInt())
+            if(!central)for(t in Iran.towns.drop(1))label(t.x,t.z,t.name,0xff005c70.toInt())
             }
             // Traffic dots
             for ((tx, tz) in telemetry.trafficDots) {

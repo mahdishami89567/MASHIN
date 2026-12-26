@@ -239,7 +239,7 @@ object CarCatalog {
         ),
         CarSpec(
             id = "drift_coupe_rwd",
-            nameFa = "کوپه دریفت R8",
+            nameFa = "داتسون ۲۴۰K دریفت",
             categoryFa = "مسابقه‌ای ژاپنی",
             bodyStyle = CarBodyStyle.SPORT_SEDAN,
             length = 4.46f,

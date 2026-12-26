@@ -188,6 +188,9 @@ data class CarCustomization(
     val twin: Boolean = false,
     val frontRideHeight: Float = 0.0f, // -0.09 (lowered) .. +0.08 (lifted)
     val rearRideHeight: Float = 0.0f,
+    val wheelOffset:Float=0f,
+    val tyreWidth:Float=1f,
+    val rimScale:Float=1f,
     val camberDeg: Float = 0f, // 0..10 negative camber
     val plateLeft: String = "۱۱",
     val plateLetter: String = "ب",

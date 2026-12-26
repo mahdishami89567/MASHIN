@@ -118,7 +118,15 @@ object CarMeshBuilder {
         }
 
         // Longitudinal profile zones (car faces +Z)
-        val (hoodStartZ, windBottomZ, windTopZ, roofBackZ, rearGlassBottomZ) = when (spec.bodyStyle) {
+        val (hoodStartZ, windBottomZ, windTopZ, roofBackZ, rearGlassBottomZ) = when(spec.id){
+            "pride_131"-> floatArrayOf(hl*.965f,hl*.38f,hl*.135f,-hl*.40f,-hl*.64f)
+            "pride_111"-> floatArrayOf(hl*.965f,hl*.41f,hl*.116f,-hl*.75f,-hl*.925f)
+            "tara_v4"-> floatArrayOf(hl*.97f,hl*.465f,hl*.074f,-hl*.42f,-hl*.74f)
+            "shahin"-> floatArrayOf(hl*.96f,hl*.44f,hl*.05f,-hl*.38f,-hl*.73f)
+            "tiba"-> floatArrayOf(hl*.958f,hl*.432f,hl*.085f,-hl*.36f,-hl*.676f)
+            "quick"-> floatArrayOf(hl*.96f,hl*.44f,hl*.093f,-hl*.655f,-hl*.913f)
+            "peugeot_207"-> floatArrayOf(hl*.94f,hl*.53f,hl*.025f,-hl*.65f,-hl*.914f)
+            else -> when (spec.bodyStyle) {
             CarBodyStyle.HATCHBACK -> floatArrayOf(hl * 0.96f, hl * 0.47f, hl * 0.055f, -hl * 0.72f, -hl * 0.92f)
             CarBodyStyle.PICKUP -> floatArrayOf(hl * 0.95f, hl * 0.38f, hl * 0.14f, -hl * 0.08f, -hl * 0.12f)
             CarBodyStyle.SUV_OFFROAD -> floatArrayOf(hl * 0.95f, hl * 0.38f, hl * 0.14f, -hl * 0.78f, -hl * 0.93f)
@@ -128,6 +136,7 @@ object CarMeshBuilder {
             else -> floatArrayOf(hl * 0.96f, hl * 0.425f, hl * 0.105f, -hl * 0.36f, -hl * 0.62f)
         }
 
+        }
         val body = MeshBuilder()
         val roof = MeshBuilder()
         val hood = MeshBuilder()
@@ -568,6 +577,20 @@ object CarMeshBuilder {
             taillights.trapezoid(lightY - .037f,lightY+rearH,
                 -hl*1.01f,-hl*.96f,wide*.43f,-hl*1.006f,-hl*.96f,wide*.48f,.54f,.034f,.041f,cx)
             indicator.box(cx+side*wide*.32f,lightY+.043f,-hl*1.014f,wide*.21f,.045f,.012f,.95f,.39f,.055f)
+        }
+        if(spec.id=="nissan_blue"){
+            for(k in -4..4)trim.box(k*.18f,beltY*.52f,-hl*.993f,.035f,.25f,.04f,.12f,.19f,.32f)
+            for(side in listOf(-1f,1f)){
+                trim.box(side*hw*.94f,beltY+.03f,-hl*.54f,.045f,.055f,hl*.82f,.24f,.33f,.44f)
+                for(k in 0..4)trim.box(side*hw*.975f,beltY*.76f,-hl*(.24f+.16f*k),.04f,.073f,.059f,.19f,.2f,.21f)
+            }
+        }
+        if(spec.id=="quick" || spec.id=="suv_alborz"){
+            for(side in listOf(-1f,1f)){
+                val x=side*hw*.6f
+                trim.box(x,roofY+.055f,-hl*.33f,.046f,.036f,hl*.57f,.36f,.38f,.4f)
+                for(z in listOf(-.59f,-.076f))trim.box(x,roofY+.01f,hl*z,.055f,.1f,.12f,.08f,.1f,.12f)
+            }
         }
         // Brake lights (center + outer high glow)
         brakeLights.box(hw * 0.69f, lightY + 0.02f, -hl * 0.99f, W * 0.22f, beltY * 0.14f, 0.06f, 1f, 0.06f, 0.06f)

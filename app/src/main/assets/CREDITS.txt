@@ -31,3 +31,8 @@ Peykan 3D Model Mohammad Rajabloo (https://sketchfab.com/Mohammad.Rajabloo) http
 *FREE* Lowpoly Generic SUV mk2design (https://sketchfab.com/mk2design) https://sketchfab.com/3d-models/free-lowpoly-generic-suv-edc994ad28ed438cb365c0e0389ac177
 Gallardo creator also credited as ALIEEEN. Atlas uses the generic SUV. Soren sport uses the previously credited Soren with revised tuning.
 Iran border simplified from Natural Earth 1:50m public domain Admin 0 Countries. www.naturalearthdata.com. Fictional routes.
+
+Drift coupe exterior: (FREE) 1972 Datsun 240k GT by Karol Miklas (https://sketchfab.com/karolmiklas).
+https://sketchfab.com/3d-models/free-1972-datsun-240k-gt-b2303a552b444e5b8637fdf5169b41cb
+Original and adapted mesh licensed CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Modified for mobile: reduced geometry, articulated panels, scaling, recoloring, replacement wheels, cabin and lighting. Adaptation available in tools/shells/drift_coupe_rwd.zip in https://github.com/mahdishami89567/MASHIN
