@@ -26,7 +26,7 @@ import re,subprocess,xml.etree.ElementTree as ET
 import time
 def open_panel(name,expected,filename):
     for v in ET.parse("screen.xml").iter("node"):
-        if name in v.get("text",""):
+        if name in (v.get("text","")+" "+v.get("content-desc","")):
             x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
             subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
             for _ in range(3):
@@ -61,11 +61,11 @@ def open_panel(name,expected,filename):
             return
     raise RuntimeError(filename)
 assert "بازی با دوستان" not in open("screen.xml").read()
-open_panel("جایزه","چرخاندن رایگان","rewards")
+open_panel("بازار","کارکرده","market")
 open_panel("شخصی‌سازی","بال عقب","parts")
 open_panel("تقویت","توربو","upgrades")
 open_panel("نمایشگاه","پایداری","picker")
-open_panel("＋ سکه","فروشگاه سکه","store")
+open_panel("خرید سکه","فروشگاه سکه","store")
 for v in ET.parse("screen.xml").iter("node"):
     if "ماشین بعدی" in (v.get("text","")+v.get("content-desc","")):
         x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))

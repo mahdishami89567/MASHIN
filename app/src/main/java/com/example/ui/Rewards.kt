@@ -20,6 +20,43 @@ import kotlinx.coroutines.launch
 @Composable
 fun Rewards(vm:GameEngineViewModel,close:()->Unit){
     val p by vm.profile.collectAsState()
+    var offers by remember { mutableStateOf(true) }
+    if (offers) {
+        Dialog(onDismissRequest=close, properties=DialogProperties(usePlatformDefaultWidth=false)) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Column(Modifier.fillMaxWidth(.88f).heightIn(max=440.dp)
+                    .background(Color(0xff101c2c),RoundedCornerShape(20.dp)).padding(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                        Text("کارکرده", color=Color(0xffffc12d),fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+                        TextButton(onClick={offers=false}) { Text("جایزه",color=Color.White) }
+                        Spacer(Modifier.weight(1f))
+                        Text(coins(p.cashToman),color=Color.White)
+                        TextButton(onClick=close){ Text("بازگشت",color=Color.White) }
+                    }
+                    Text("پیشنهاد امروز با ۲۰٪ تخفیف",color=Color.LightGray,fontSize=13.sp)
+                    Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())) {
+                        vm.usedToday().forEach { car ->
+                            val price=car.priceToman*4L/5L
+                            val owned=car.id in p.ownedCarIds
+                            Row(Modifier.fillMaxWidth().padding(vertical=3.dp), verticalAlignment=Alignment.CenterVertically) {
+                                Text(car.nameFa,Modifier.weight(1f),color=Color.White)
+                                Button(enabled=!owned && price<=p.cashToman,onClick={
+                                    if(vm.buyCar(car.id,used=true)) close()
+                                },colors=ButtonDefaults.buttonColors(containerColor=Color(0xffffc12d),contentColor=Color.Black,disabledContentColor=Color.LightGray)) {
+                                    Text(when {
+                                        owned -> "خریداری شده"
+                                        price>p.cashToman -> "کسری " + coins(price-p.cashToman)
+                                        else -> "خرید " + coins(price)
+                                    })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     val day=vm.rewardDay()
     val gold=Color(0xffffbc37)
     val ink=Color(0xff0e1521)
@@ -56,7 +93,7 @@ fun Rewards(vm:GameEngineViewModel,close:()->Unit){
                         Text(if(p.lastSpin<day)"چرخاندن رایگان" else if(rotation.isRunning)"در حال چرخش" else "گردونهٔ فردا")
                     }
                     Text(note.ifEmpty{"هر روز یک بار، بدون هزینه"},color=Color.White,fontSize=13.sp)
-                    TextButton(close){Text("بازگشت",color=gold)}
+                    TextButton(onClick={ offers=true }){Text("بازگشت به بازار",color=gold)}
                 }
                 Canvas(Modifier.weight(1f).fillMaxHeight()){
                     val r=size.minDimension*.44f

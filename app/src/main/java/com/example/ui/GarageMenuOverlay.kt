@@ -1,5 +1,9 @@
 package com.example.ui
 import com.example.data.motorHp
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.Add
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -142,86 +146,92 @@ fun GarageMenuOverlay(
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl){
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal=14.dp,vertical=8.dp)){
-                val small=maxWidth<620.dp || maxHeight<322.dp
-                val navHeight=if(small)54.dp else 64.dp
+                val small=maxWidth<720.dp || maxHeight<340.dp
+                val navHeight=if(small)56.dp else 68.dp
+                val tile=RoundedCornerShape(14.dp)
+                val surface=Color(0xEC131C28)
+                val line=Color(0x38CEE3FC)
+                val ready=profile.lastDaily<vm.rewardDay() || profile.lastSpin<vm.rewardDay()
+                @Composable fun tool(icon:ImageVector,name:String,accent:Boolean=false,press:()->Unit){
+                    Box(Modifier.size(48.dp).clip(tile).background(surface)
+                        .border(1.dp,line,tile).clickable(onClick=press),contentAlignment=Alignment.Center){
+                        Icon(icon,name,tint=if(accent)yellow else Color.White,modifier=Modifier.size(23.dp))
+                        if(accent)Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(6.dp).background(yellow,CircleShape))
+                    }
+                }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    Column(Modifier.weight(1f)){
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            Box(Modifier.size(4.dp,22.dp).background(yellow))
-                            Spacer(Modifier.width(8.dp))
-                            Text(title,color=Color.White,fontSize=if(small)18.sp else 23.sp,
-                                fontWeight=FontWeight.Black,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        Row(Modifier.height(48.dp).clip(tile).background(surface)
+                            .border(1.dp,line,tile).clickable{vm.openSheet(GarageSheet.STORE)}.padding(horizontal=9.dp),
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            Icon(Icons.Default.MonetizationOn,null,tint=yellow,modifier=Modifier.size(20.dp))
+                            Text(coins(profile.cashToman).removeSuffix(" سکه"),color=Color.White,fontSize=if(small)13.sp else 16.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                            Icon(Icons.Default.Add,"خرید سکه",tint=yellow,modifier=Modifier.size(19.dp))
                         }
-                        Text("${persian(effHp.toString())} اسب بخار    •    ${persian(effTop.toString())} کیلومتر بر ساعت",
-                            color=Color(0xFFE0E6ED),fontSize=if(small)11.sp else 13.sp,maxLines=1)
+                        tool(Icons.Default.Storefront,"بازار",ready){prizesOpen=true}
                     }
-                    Text("جایزه",color=yellow,modifier=Modifier.background(ink,RoundedCornerShape(10.dp)).clickable{prizesOpen=true}.padding(12.dp))
-                    Text("＋ سکه",color=ink,fontWeight=FontWeight.Bold,
-                        modifier=Modifier.padding(horizontal=6.dp).clip(RoundedCornerShape(13.dp)).background(yellow)
-                        .clickable{vm.openSheet(GarageSheet.STORE)}.padding(horizontal=12.dp,vertical=12.dp))
-                    if(!small){
-                        Text(coins(profile.cashToman),color=yellow,
-                            fontSize=14.sp,fontWeight=FontWeight.Bold)
-                        Spacer(Modifier.width(18.dp))
+                    Column(Modifier.weight(1.12f),horizontalAlignment=Alignment.CenterHorizontally){
+                        Text(title,color=Color.White,fontSize=if(small)19.sp else 24.sp,lineHeight=if(small)26.sp else 33.sp,
+                            fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text(persian(effHp.toString())+" اسب بخار   •   "+persian(effTop.toString())+" کیلومتر بر ساعت",
+                            color=Color(0xffd0dbea),fontSize=if(small)11.sp else 13.sp,lineHeight=18.sp,maxLines=1)
                     }
-                    Row(Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xD9202C3C))
-                        .clickable{vm.openSheet(GarageSheet.PROFILE)}.height(48.dp).padding(horizontal=12.dp),
-                        verticalAlignment=Alignment.CenterVertically){
-                        Icon(Icons.Default.Person,"پروفایل",tint=yellow,modifier=Modifier.size(22.dp))
+                    Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
+                        if(small)tool(Icons.Default.Person,"پروفایل"){vm.openSheet(GarageSheet.PROFILE)}
+                        else Row(Modifier.height(48.dp).clip(tile).background(surface).border(1.dp,line,tile)
+                            .clickable{vm.openSheet(GarageSheet.PROFILE)}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
+                            Icon(Icons.Default.Person,"پروفایل",tint=Color.White,modifier=Modifier.size(21.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Column{
+                                Text(profile.username.take(12),fontWeight=FontWeight.Medium,fontSize=13.sp,lineHeight=19.sp,color=Color.White,maxLines=1)
+                                Text("سطح "+persian(profile.level.toString()),fontSize=11.sp,lineHeight=15.sp,color=yellow)
+                            }
+                        }
                         Spacer(Modifier.width(6.dp))
-                        Column {
-                            if(!small)Text(profile.username.take(14),color=Color.White,fontSize=13.sp,maxLines=1)
-                            Text(if(small)coins(profile.cashToman) else
-                                "سطح ${persian(profile.level.toString())}",color=if(small)yellow else Color.LightGray,fontSize=12.sp)
-                        }
-                    }
-                    IconButton(onClick={spinning=!spinning;vm.renderer.garageTurntable=spinning}){
-                        Text("۳۶۰°",color=if(spinning)yellow else Color.White,fontWeight=FontWeight.Bold)
-                    }
-                    IconButton(onClick={vm.openSheet(GarageSheet.SETTINGS)}){
-                        Icon(Icons.Default.Settings,"تنظیمات",tint=Color.White)
+                        tool(Icons.Default.Settings,"تنظیمات"){vm.openSheet(GarageSheet.SETTINGS)}
                     }
                 }
                 if(activeSheet==GarageSheet.NONE){
+                    Text("۳۶۰°",color=if(spinning)yellow else Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold,
+                        modifier=Modifier.align(Alignment.BottomEnd).padding(bottom=navHeight+10.dp)
+                            .clip(tile).background(surface).border(1.dp,line,tile)
+                            .clickable{spinning=!spinning;vm.renderer.garageTurntable=spinning}.padding(horizontal=13.dp,vertical=8.dp))
                     if(cars.size>1){
                         for(next in listOf(true,false)){
                             Surface(modifier=Modifier.align(if(next)Alignment.CenterEnd else Alignment.CenterStart)
                                 .size(48.dp).clickable{cycle(if(next)1 else -1)},shape=CircleShape,
-                                border=BorderStroke(1.dp,Color(0x65FFFFFF)),color=Color(0xC4111C29)){
+                                border=BorderStroke(1.dp,line),color=Color(0xb6111925)){
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){
                                     Icon(if(next)Icons.AutoMirrored.Filled.KeyboardArrowLeft else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        if(next)"ماشین بعدی" else "ماشین قبلی",tint=Color.White,modifier=Modifier.padding(6.dp))
+                                        if(next)"ماشین بعدی" else "ماشین قبلی",tint=Color.White,modifier=Modifier.padding(8.dp))
                                 }
                             }
                         }
                     }
                     Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(navHeight),
-                        verticalAlignment=Alignment.CenterVertically){
-                        Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(15.dp))
-                            .background(ink.copy(alpha=.94f)),verticalAlignment=Alignment.CenterVertically){
-                            @Composable fun action(label:String,icon:ImageVector,sheet:GarageSheet){
-                                Column(Modifier.weight(1f).fillMaxHeight().clickable{vm.openSheet(sheet)},
-                                    verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-                                    Icon(icon,null,tint=yellow,modifier=Modifier.size(if(small)20.dp else 24.dp))
-                                    Text(label,color=Color.White,fontWeight=FontWeight.Medium,
-                                        fontSize=if(small)11.sp else 13.sp,maxLines=1)
-                                }
+                        horizontalArrangement=Arrangement.spacedBy(if(small)5.dp else 9.dp),verticalAlignment=Alignment.CenterVertically){
+                        @Composable fun action(label:String,icon:ImageVector,sheet:GarageSheet){
+                            Column(Modifier.weight(1f).fillMaxHeight().clip(tile).background(surface)
+                                .border(1.dp,line,tile).clickable{vm.openSheet(sheet)},
+                                verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+                                Icon(icon,null,tint=Color(0xffffc455),modifier=Modifier.size(if(small)20.dp else 24.dp))
+                                Spacer(Modifier.height(3.dp))
+                                Text(label,color=Color.White,fontWeight=FontWeight.Medium,lineHeight=19.sp,
+                                    fontSize=if(small)12.sp else 14.sp,maxLines=1)
                             }
-                            action("نمایشگاه",Icons.Default.DirectionsCar,GarageSheet.SHOWROOM)
-                            action("شخصی‌سازی",Icons.Default.Palette,GarageSheet.PARTS)
-                            action("تقویت",Icons.Default.Build,GarageSheet.UPGRADES)
-
-                            action("حالت بازی",Icons.Default.SportsScore,GarageSheet.MODES)
                         }
-                        Spacer(Modifier.width(6.dp))
-                        Row(Modifier.width(if(small)136.dp else 182.dp).fillMaxHeight()
-                            .clip(RoundedCornerShape(15.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFFA31D),yellow)))
+                        action("نمایشگاه",Icons.Default.DirectionsCar,GarageSheet.SHOWROOM)
+                        action("شخصی‌سازی",Icons.Default.Palette,GarageSheet.PARTS)
+                        action("تقویت",Icons.Default.Build,GarageSheet.UPGRADES)
+                        action("حالت بازی",Icons.Default.SportsScore,GarageSheet.MODES)
+                        Row(Modifier.weight(1.65f).fillMaxHeight().clip(tile)
+                            .background(Brush.horizontalGradient(listOf(Color(0xffffad27),Color(0xffffce58))))
                             .testTag("start_driving_button").clickable{vm.openSheet(GarageSheet.START)},
                             horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-                            Icon(Icons.Default.PlayArrow,null,tint=ink,modifier=Modifier.size(29.dp))
+                            if(!small) Icon(Icons.Default.PlayArrow,null,tint=ink,modifier=Modifier.size(if(small)22.dp else 32.dp))
                             Column(horizontalAlignment=Alignment.CenterHorizontally){
-                                Text("شروع رانندگی",color=ink,fontWeight=FontWeight.Black,fontSize=if(small)15.sp else 18.sp)
-                                Text(activeMode.titleFa,color=ink,fontSize=12.sp,maxLines=1)
+                                Text("شروع رانندگی",color=ink,fontWeight=FontWeight.Bold,fontSize=if(small)14.sp else 19.sp,lineHeight=24.sp,maxLines=1)
+                                Text(activeMode.titleFa,color=ink,fontSize=12.sp,lineHeight=17.sp,maxLines=1)
                             }
                         }
                     }

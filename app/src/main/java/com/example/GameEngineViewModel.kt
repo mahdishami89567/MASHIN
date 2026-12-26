@@ -382,18 +382,26 @@ class GameEngineViewModel(app: Application) : AndroidViewModel(app), SensorEvent
         _toastMessage.value = "${CarCatalog.byId(carId).nameFa} انتخاب شد"
     }
 
-    fun buyCar(carId: String): Boolean {
+    fun usedToday() = CarCatalog.cars.shuffled(kotlin.random.Random(rewardDay())).take(7)
+
+    fun buyCar(carId: String, used: Boolean = false): Boolean {
+        if (used && usedToday().none { it.id == carId }) {
+            _toastMessage.value = "پیشنهاد امروز تغییر کرده"
+            return false
+        }
         val spec = CarCatalog.byId(carId)
         val p = _profile.value
         if (carId in p.ownedCarIds) {
+            if (used) return false
             selectOwnedCar(carId); return true
         }
-        if (p.cashToman < spec.priceToman) {
+        val price = if (used) spec.priceToman * 4L / 5L else spec.priceToman
+        if (p.cashToman < price) {
             _toastMessage.value = "موجودی کافی نیست!"
             return false
         }
         val updated = p.copy(
-            cashToman = p.cashToman - spec.priceToman,
+            cashToman = p.cashToman - price,
             ownedCarIds = p.ownedCarIds + carId,
             selectedCarId = carId,
         )
