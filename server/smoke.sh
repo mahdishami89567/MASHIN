@@ -62,6 +62,7 @@ def open_panel(name,expected,filename):
     raise RuntimeError(filename)
 assert "بازی با دوستان" not in open("screen.xml").read()
 assert "حالت بازی" not in open("screen.xml").read()
+open_panel("تنظیمات","جزئیات بازی در مایکت","settings")
 open_panel("بازار","کارکرده","market")
 open_panel("شخصی‌سازی","بال عقب","parts")
 open_panel("تقویت","توربو","upgrades")

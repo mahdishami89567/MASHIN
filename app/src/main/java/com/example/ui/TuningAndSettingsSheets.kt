@@ -132,6 +132,12 @@ fun TuningSheet(vm: GameEngineViewModel, spec: CarSpec, tuning: TuningLevels, ca
 fun SettingsSheet(vm: GameEngineViewModel, s: GameSettings) {
     GarageSideSheetFrame("تنظیمات و آب‌وهوا", onClose = { vm.openSheet(GarageSheet.NONE) }) {
         Text("مدل‌های اقتباس‌شده • CC BY 4.0\nپژو ۴۰۵ • Mehrdad995    پژو ۲۰۶ • thcyrax",color=TextSecondary)
+        val activityContext = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.material3.OutlinedButton(
+            onClick = { com.example.MyketIntents.details(activityContext) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("جزئیات بازی در مایکت", color = AmberGauge) }
+
         Text("جای کنترل‌ها",color=AmberGauge)
         Text("ارتفاع سمت چپ",color=TextPrimary)
         Slider(value=s.leftLift,valueRange=0f..64f,onValueChange={v->vm.updateSettings{it.copy(leftLift=v)}})

@@ -32,10 +32,12 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
     private val vm: GameEngineViewModel by viewModels()
+    private var updateChecked = false
     private var glSurfaceView: GLSurfaceView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        updateChecked = savedInstanceState?.getBoolean("myketChecked") == true
         enableEdgeToEdge()
         hideSystemBars()
 
@@ -125,6 +127,19 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("myketChecked", updateChecked)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (!updateChecked && !isFinishing) {
+            updateChecked = true
+            MyketIntents.checkUpdate(this)
         }
     }
 

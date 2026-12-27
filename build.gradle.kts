@@ -6,3 +6,15 @@ plugins {
   alias(libs.plugins.secrets) apply false
   alias(libs.plugins.google.services) apply false
 }
+
+// Myket releases have their own version sequence, starting with the first store upload.
+project(":app") {
+    val app = this
+    pluginManager.withPlugin("com.android.application") {
+        app.extensions.getByType(com.android.build.api.variant.ApplicationAndroidComponentsExtension::class.java)
+            .finalizeDsl { android ->
+                android.defaultConfig.versionCode = 1
+                android.defaultConfig.versionName = "1.0"
+            }
+    }
+}
