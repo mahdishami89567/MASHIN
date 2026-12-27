@@ -2,7 +2,7 @@ package com.example.engine
 
 import android.opengl.GLES20
 
-class LitShaderProgram {
+class LitShaderProgram(studio:Boolean=false) {
     val programId: Int
 
     val uMvp: Int
@@ -335,7 +335,10 @@ class LitShaderProgram {
             }
         """.trimIndent()
 
-        programId = compileAndLink(vs, fs)
+        // Eliminate world-only sampling paths on the garage program at compile time.
+        val source=if(studio) fs.replace("uniform float uSurface, uClock;",
+            "const float uSurface=0.0; const float uClock=0.0;") else fs
+        programId = compileAndLink(vs, source)
         uMvp = GLES20.glGetUniformLocation(programId, "uMvp")
         uModel = GLES20.glGetUniformLocation(programId, "uModel")
         uColor = GLES20.glGetUniformLocation(programId, "uColor")

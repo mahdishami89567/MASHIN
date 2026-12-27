@@ -36,6 +36,9 @@ class GameRenderer(
 ) : GLSurfaceView.Renderer {
 
     private lateinit var litShader: LitShaderProgram
+    private lateinit var studio:LitShaderProgram
+    private lateinit var world:LitShaderProgram
+    private var studioFx=-1
     private lateinit var unlitShader: UnlitShaderProgram
     private val fleet=Fleet(assets)
     private lateinit var skyMesh:GpuMesh
@@ -142,7 +145,10 @@ class GameRenderer(
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
 
         onLoadProgress(0.18f, "آماده‌سازی موتور سه‌بعدی...")
-        litShader = LitShaderProgram()
+        studio=LitShaderProgram(true)
+        studioFx=GLES20.glGetUniformLocation(studio.programId,"uFx")
+        world=LitShaderProgram()
+        litShader=world
         cinema=Cinema(litShader.programId)
         unlitShader = UnlitShaderProgram()
 
@@ -273,11 +279,13 @@ class GameRenderer(
         }
 
         // Configure lighting & sky atmosphere
-        val env = computeLighting(isGarageMode, activeSettings.timeOfDay, activeSettings.weather, activeSettings.graphicsQuality.drawDistance)
+        val inGarage=isGarageMode
+        litShader=if(inGarage)studio else world
+        val env = computeLighting(inGarage, activeSettings.timeOfDay, activeSettings.weather, activeSettings.graphicsQuality.drawDistance)
         GLES20.glClearColor(env.skyR, env.skyG, env.skyB, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
-        if (isGarageMode) {
+        if (inGarage) {
             audioPlayer.update(false, 850f, 6800f, 0f, false, false, 0f, 0f, 0f)
             renderGarage(playerModel, cust, env, rawDt)
         } else {
@@ -1227,8 +1235,12 @@ class GameRenderer(
         hlOn: Boolean,
         wetness: Float,
     ) {
-        cinema.reset(!isGarageMode && activeSettings.timeOfDay==TimeOfDay.SUNSET,activeSettings.graphicsQuality.shadowsEnabled)
-        cinema.clock(animTimeSec)
+        if(litShader===studio){
+            GLES20.glUniform4f(studioFx,0f,0f,0f,if(activeSettings.graphicsQuality.shadowsEnabled)1f else 0f)
+        }else{
+            cinema.reset(activeSettings.timeOfDay==TimeOfDay.SUNSET,activeSettings.graphicsQuality.shadowsEnabled)
+            cinema.clock(animTimeSec)
+        }
         GLES20.glUniform3f(litShader.uLightDir, env.lightDirX, env.lightDirY, env.lightDirZ)
         GLES20.glUniform3f(litShader.uLightColor, env.lightR, env.lightG, env.lightB)
         GLES20.glUniform3f(litShader.uAmbientColor, env.ambR, env.ambG, env.ambB)

@@ -27,11 +27,13 @@ for v in ET.parse("initial.xml").iter("node"):
         subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
         break
 END
-sleep 3
-adb shell pidof ir.makoos.game
+for attempt in {1..15}; do
+    sleep 4
+    adb shell pidof ir.makoos.game
+    adb shell rm -f /sdcard/screen.xml
+    if adb shell uiautomator dump /sdcard/screen.xml && adb exec-out cat /sdcard/screen.xml > screen.xml && grep -q 'شروع رانندگی' screen.xml; then break; fi
+done
 adb exec-out screencap -p > garage.png
-adb shell uiautomator dump /sdcard/screen.xml || true
-adb exec-out cat /sdcard/screen.xml > screen.xml
 python3 - <<'PY'
 import re,subprocess,xml.etree.ElementTree as ET
 import time
@@ -52,9 +54,16 @@ def open_panel(name,expected,filename):
             if filename=="preview-settings":
                 # Exercise the reflection FBO and rain post-process on the emulator.
                 for label in ("تصویر و شهر","شب","بارانی"):
-                    subprocess.run(["adb","shell","uiautomator","dump","/sdcard/weather.xml"],check=True)
-                    tree=ET.fromstring(subprocess.check_output(["adb","exec-out","cat","/sdcard/weather.xml"]))
-                    node=next(v for v in tree.iter("node") if v.get("text")==label)
+                    for trial in range(9):
+                        time.sleep(4)
+                        subprocess.run(["adb","shell","rm","-f","/sdcard/weather.xml"])
+                        subprocess.run(["adb","shell","uiautomator","dump","/sdcard/weather.xml"])
+                        xml=subprocess.check_output(["adb","exec-out","cat","/sdcard/weather.xml"])
+                        if b"<hierarchy" not in xml: continue
+                        tree=ET.fromstring(xml)
+                        node=next((v for v in tree.iter("node") if v.get("text")==label),None)
+                        if node is not None:break
+                    else:raise AssertionError(label)
                     l,t,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
                     subprocess.run(["adb","shell","input","tap",str((l+r)//2),str((t+b)//2)],check=True)
                     time.sleep(3)
@@ -134,7 +143,7 @@ for v in ET.fromstring(labels).iter("node"):
         break
 else: raise RuntimeError("Single player missing")
 PY
-sleep 22
+sleep 40
 adb shell pidof ir.makoos.game
 adb exec-out screencap -p > drive.png
 python3 - <<'PY'
