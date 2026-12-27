@@ -1,13 +1,24 @@
 #!/bin/bash
 set -eu
+diagnostics(){
+    adb logcat -d -b crash -t 80 || true
+    adb logcat -d -t 800 | grep -Ei 'AndroidRuntime|Fatal signal|GL shader|ANR in ir.makoos|GL program|EGL_BAD' | tail -65 || true
+    adb exec-out screencap -p > preview-error.png || true
+}
+trap diagnostics ERR
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell wm size 720x1560
 adb shell wm density 280
 adb install apk/Makoos.apk
 adb shell am start -W -n ir.makoos.game/com.example.MainActivity
 sleep 20
-adb shell uiautomator dump /sdcard/initial.xml || true
-adb exec-out cat /sdcard/initial.xml > initial.xml
+for attempt in {1..10}; do
+    adb shell pidof ir.makoos.game
+    if adb shell uiautomator dump /sdcard/initial.xml && adb exec-out cat /sdcard/initial.xml > initial.xml && grep -q '<hierarchy' initial.xml; then
+        break
+    fi
+    sleep 5
+done
 python3 - <<'END'
 import re,subprocess,xml.etree.ElementTree as ET
 for v in ET.parse("initial.xml").iter("node"):
