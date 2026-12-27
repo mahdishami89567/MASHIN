@@ -98,6 +98,8 @@ fun GarageMenuOverlay(
     tuning: TuningLevels,
     activeSheet: GarageSheet,
 ) {
+    if(activeSheet==GarageSheet.SETTINGS){SettingsSheet(vm,settings);return}
+    if(activeSheet==GarageSheet.PROFILE){ProfileSheet(vm,profile);return}
     var spinning by remember { mutableStateOf(vm.renderer.garageTurntable) }
     val carSpec = CarCatalog.byId(previewCarId)
     val effHp = customization.motorHp(carSpec,tuning)
@@ -127,8 +129,6 @@ fun GarageMenuOverlay(
         val title=carSpec.nameFa
         var prizesOpen by androidx.compose.runtime.remember{androidx.compose.runtime.mutableStateOf(false)}
         if(prizesOpen)Rewards(vm){prizesOpen=false}
-        if(activeSheet==GarageSheet.SETTINGS){SettingsSheet(vm,settings);return@Box}
-        if(activeSheet==GarageSheet.PROFILE){ProfileSheet(vm,profile);return@Box}
         if(activeSheet==GarageSheet.START){DriveChoice(vm,previewCarId,activeMode,settings);return@Box}
         if(activeSheet==GarageSheet.PARTS){PartMap(vm,carSpec,profile.cashToman);return@Box}
         if(activeSheet==GarageSheet.UPGRADES){UpgradeBay(vm,carSpec,tuning,profile.cashToman);return@Box}

@@ -70,6 +70,13 @@ def open_panel(name,expected,filename):
                     time.sleep(3)
                 with open("preview-weather.png","wb") as shot:
                     subprocess.run(["adb","exec-out","screencap","-p"],stdout=shot,check=True)
+            if filename in ("preview-settings","preview-profile"):
+                subprocess.run(["adb","shell","wm","size","600x1320"],check=True)
+                time.sleep(5)
+                with open(filename+"-compact.png","wb") as shot:
+                    subprocess.run(["adb","exec-out","screencap","-p"],stdout=shot,check=True)
+                subprocess.run(["adb","shell","wm","size","720x1560"],check=True)
+                time.sleep(5)
             if filename=="picker":
                 targets={"نیسان آبی":"nissan","پژو ۲۰۶":"206","تارا":"tara","کوییک":"quick","تیبا":"tiba","شاهین":"shahin"}
                 for direction in [1,-1,-1,-1]:
