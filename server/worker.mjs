@@ -3,6 +3,19 @@ const cars = new Set("pride_131 pride_111 peykan_classic nissan_blue peugeot_206
 const bad = status => new Response(null,{status});
 const hex=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,"0")).join("");
 const json=data=>Response.json(data,{headers:{"Cache-Control":"no-store"}});
+const defaultPromos={revision:0,links:[{title:"آیروان | دستیار هوش مصنوعی",id:"irovan.ir"}]};
+function parseLinks(links){
+ if(!Array.isArray(links)||links.length>5)return null;
+ const result=[];
+ for(const item of links){
+   if(typeof item?.title!=="string"||typeof item?.url!=="string")return null;
+   const title=item.title.trim(), id=item.url.trim().replace(/^https:\/\/myket[.]ir\/app\//i,"").replace(/\/$/,"");
+   if(!title||title.length>48||/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(title)||
+      id.length>150||!/^[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+$/.test(id)||result.some(x=>x.id===id))return null;
+   result.push({title,id});
+ }
+ return result;
+}
 function panel(){
  const nonce=crypto.randomUUID();
  return new Response(`<!doctype html><html lang=fa dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>کنترل معکوس</title>
@@ -12,6 +25,7 @@ main{max-width:760px;margin:auto;padding:24px 16px}header,article{display:flex;a
 h1{font-size:24px}h2{font-size:18px;margin:0}small,p{color:#9eb5cd}section{background:#131f30;border:1px solid #26364b;border-radius:20px;padding:20px;margin:16px 0}
 button,input{font:inherit;border:0;border-radius:11px;padding:11px 15px}input{display:block;width:100%;background:#08111d;color:white;border:1px solid #394b61;margin:6px 0 16px;direction:ltr}
 button{cursor:pointer;background:#ffba46;color:#131a22;font-weight:bold}button.alt{color:#a1eee3;background:#204148}button:disabled{opacity:.5}b,output{color:#64e4cc}article{border-top:1px solid #304056;padding:12px 0;font-size:14px}code{color:#ffce79;direction:ltr}output{position:sticky;top:0;background:#09121e;display:block}button:focus,input:focus{outline:2px solid #65e3c8}
+#links fieldset{margin:12px 0;border:1px solid #394b61;border-radius:12px;min-width:0}#links input[name=title]{direction:rtl}#links button{background:#462532;color:#ffb5b5}#promoStatus{display:block}
 </style><main><header><h1>معکوس <small> / مدیریت بازی</small></h1><button id=out class=alt hidden>خروج</button></header><output role=status id=msg></output>
 <section id=login><form id=auth><label>کلید مدیریت<input id=key type=password required autocomplete=off></label><button>ورود به پنل</button></form></section>
 <div id=desk hidden><section><header><h2>اتاق‌های آنلاین</h2><b id=mode></b><button class=alt id=toggle></button></header><small>اتاق‌های فعال تا زمان خروج بازیکنان باز می‌مانند.</small></section>
@@ -19,16 +33,50 @@ button{cursor:pointer;background:#ffba46;color:#131a22;font-weight:bold}button.a
 <form id=policy><label>ظرفیت<input id=cap required type=number min=2 max=8></label>
 <label><input id=chat type=checkbox>گفت‌وگوی متنی</label><label><input id=voice type=checkbox>صدای گروهی</label>
 <label>پیام هنگام ورود به بازی<input maxlength=100 id=notice></label><button>ذخیره تنظیمات</button></form></section>
+<section><header><h2>پیشنهادهای مایکت</h2><button class=alt id=addPromo>افزودن لینک</button></header>
+<p>تا ۵ برنامه در تنظیمات بازی نمایش داده می‌شود. برای مخفی کردن این بخش همهٔ موارد را حذف و ذخیره کنید.</p>
+<form id=promos><div id=links></div><button id=savePromo>ذخیره لینک‌ها</button> <output id=promoStatus></output></form></section>
 <section><h2>هدیه به راننده</h2><p>شناسه را از پروفایل بازی بگیر. هر سکه معادل یک میلیون تومان در بازی است.</p>
 <form id=gift><label>شناسه ۱۶ رقمی بازیکن<input id=driver required maxlength=16 pattern="[0-9a-fA-F]{16}"></label><label>تعداد سکه<input type=number min=1 max=10000 step=1 required id=qty></label><button id=send>ارسال سکه</button></form></section>
 <section><h2>۵۰ خرید تأییدشدهٔ اخیر مایکت</h2><div id=sales></div></section><section><header><h2>آخرین هدیه‌ها</h2><button id=refresh class=alt>به‌روزرسانی</button></header><input id=filter placeholder="جست‌وجوی شناسه"><p id=stats></p><button id=csv>خروجی CSV</button><div id=history></div></section></div></main>
 <script nonce="${nonce}">
 const el=id=>document.getElementById(id);
 let token='',paused=false,op=null;
+let revision=0,dirty=false;
+function markDirty(){dirty=true;el('promoStatus').textContent='تغییرات ذخیره نشده است'}
+function addRow(item={}){
+ const box=document.createElement('fieldset');
+ for(const [name,label,max] of [['title','نام نمایشی',48],['url','لینک مایکت یا شناسهٔ بسته',180]]){
+  const field=document.createElement('label'),input=document.createElement('input');
+  field.textContent=label;input.name=name;input.maxLength=max;input.required=true;
+  input.value=name==='title'?(item.title||''):(item.id?'https://myket.ir/app/'+item.id:'');
+  input.placeholder=name==='title'?'نام برنامه':'https://myket.ir/app/irovan.ir';
+  field.append(input);box.append(field)
+ }
+ const del=document.createElement('button');del.type='button';del.textContent='حذف';
+ del.onclick=()=>{box.remove();markDirty();el('addPromo').disabled=false};
+ box.append(del);el('links').append(box);el('addPromo').disabled=el('links').childElementCount>=5
+}
+el('addPromo').onclick=()=>{if(el('links').childElementCount<5){addRow();markDirty()}};
+el('promos').oninput=markDirty;
+el('promos').onsubmit=async e=>{
+ e.preventDefault();
+ const links=[...el('links').children].map(box=>({title:box.querySelector('[name=title]').value,url:box.querySelector('[name=url]').value}));
+ if(!links.length&&!confirm('همهٔ لینک‌ها از بازی حذف شوند؟'))return;
+ el('savePromo').disabled=true;
+ try{await call({action:'promotions',revision,links});el('promoStatus').textContent='لینک‌ها ذخیره شدند'}
+ catch(e){el('promoStatus').textContent=e.message}finally{el('savePromo').disabled=false}
+};
 async function call(body={}){
  const r=await fetch('/manage',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(body.action==='promotions'&&r.status===400)throw Error('نام و لینک مایکت را بررسی کنید. لینک تکراری مجاز نیست.');
+ if(body.action==='promotions'&&r.status===409)throw Error('فهرست تغییر کرده است. صفحه را دوباره باز کنید.');
  if(!r.ok)throw Error(r.status===403?'کلید اشتباه است':r.status===429?'یک دقیقه صبر کن':'عملیات انجام نشد');
  const d=await r.json();paused=d.paused;
+ if(!dirty||body.action==='promotions'){
+  dirty=false;revision=d.promotions.revision;el('links').replaceChildren();el('addPromo').disabled=false;
+  d.promotions.links.forEach(addRow)
+ }
  el('desk').hidden=el('out').hidden=false;el('login').hidden=true;
  el('mode').textContent=paused?'ساخت اتاق متوقف است':'ساخت اتاق فعال است';
  el('toggle').textContent=paused?'فعال‌سازی':'توقف ساخت اتاق';
@@ -104,11 +152,21 @@ async function verifyPurchase(db,req,env){
  return ok?json({coins}):bad(409)
 }
 async function control(db,req,path){
+ if(path==="/promotions")return json({links:((await db.get("promotions"))??defaultPromos).links});
  const policy=await db.get("policy")||{cap:8,chat:true,voice:true,notice:""};
  if(path==="/gate")return json({policy,paused:!!await db.get("paused")});
  if(path.startsWith("/balance/"))return json({notice:policy.notice,total:await db.get("gift:"+path.slice(9))||0});
  const p=await req.json();
- if(p.action==="policy"){
+ if(p.action==="promotions"){
+   const links=parseLinks(p.links);
+   if(!links||!Number.isSafeInteger(p.revision))return bad(400);
+   const saved=await db.transaction(async tx=>{
+     const prior=(await tx.get("promotions"))??defaultPromos;
+     if(prior.revision!==p.revision)return false;
+     await tx.put("promotions",{revision:prior.revision+1,links});return true;
+   });
+   if(!saved)return bad(409);
+ }else if(p.action==="policy"){
    const {cap,chat,voice,notice}=p;
    if(!Number.isInteger(cap)||cap<2||cap>8||typeof chat!=="boolean"||typeof voice!=="boolean"||typeof notice!=="string"||notice.length>100)return bad(400);
    await db.put("policy",{cap,chat,voice,notice:notice.trim()});
@@ -129,7 +187,7 @@ async function control(db,req,path){
    });
    if(!success)return bad(409);
  }
- return json({sales:await db.get("sales")||[],policy:await db.get("policy")||policy,paused:!!await db.get("paused"),history:await db.get("history")||[]});
+ return json({promotions:(await db.get("promotions"))??defaultPromos,sales:await db.get("sales")||[],policy:await db.get("policy")||policy,paused:!!await db.get("paused"),history:await db.get("history")||[]});
 }
 
 export default {
@@ -138,6 +196,10 @@ export default {
     if(path==="/health") return Response.json({version:2});
     if(path==="/admin")return panel();
     const store=()=>env.ROOM.get(env.ROOM.idFromName("management-v1"));
+    if(path==="/promotions" && req.method==="GET"){
+      if(!(await env.LIMIT.limit({key:"promos:"+(req.headers.get("CF-Connecting-IP")||"local")})).success)return bad(429);
+      return store().fetch("https://internal/promotions");
+    }
     if(path==="/manage"||path==="/wallet"||path==="/myket"){
       const ip=req.headers.get("CF-Connecting-IP")||"local";
       if(!(await env.LIMIT.limit({key:path+ip})).success)return bad(429);
@@ -152,7 +214,7 @@ export default {
       }
       if(path==="/wallet" && req.method==="GET" && /^[a-f0-9-]{36}$/.test(auth.slice(7)))return store().fetch("https://internal/balance/"+digest.slice(0,16).toUpperCase());
       if(path!=="/manage"||req.method!=="POST"||digest!==env.ADMIN_HASH)return bad(403);
-      if(!req.headers.get("Content-Type")?.startsWith("application/json")||Number(req.headers.get("content-length")||9999)>512)return bad(400);
+      if(!req.headers.get("Content-Type")?.startsWith("application/json")||Number(req.headers.get("content-length")||9999)>4096)return bad(400);
       const body=await req.json().catch(()=>null);
       if(!body || typeof body!=="object")return bad(400);
       return store().fetch("https://internal/manage",{method:"POST",body:JSON.stringify(body)});
