@@ -127,6 +127,8 @@ fun GarageMenuOverlay(
         val title=carSpec.nameFa
         var prizesOpen by androidx.compose.runtime.remember{androidx.compose.runtime.mutableStateOf(false)}
         if(prizesOpen)Rewards(vm){prizesOpen=false}
+        if(activeSheet==GarageSheet.SETTINGS){SettingsSheet(vm,settings);return@Box}
+        if(activeSheet==GarageSheet.PROFILE){ProfileSheet(vm,profile);return@Box}
         if(activeSheet==GarageSheet.START){DriveChoice(vm,previewCarId,activeMode,settings);return@Box}
         if(activeSheet==GarageSheet.PARTS){PartMap(vm,carSpec,profile.cashToman);return@Box}
         if(activeSheet==GarageSheet.UPGRADES){UpgradeBay(vm,carSpec,tuning,profile.cashToman);return@Box}
@@ -250,8 +252,7 @@ fun GarageMenuOverlay(
                 GarageSheet.SHOWROOM -> {}
                 GarageSheet.CUSTOMIZE -> CustomizeSheet(vm, customization)
                 GarageSheet.TUNING -> TuningSheet(vm, carSpec, tuning, profile.cashToman)
-                GarageSheet.SETTINGS -> SettingsSheet(vm, settings)
-                GarageSheet.PROFILE -> ProfileSheet(vm, profile)
+                GarageSheet.SETTINGS, GarageSheet.PROFILE -> Unit
                 GarageSheet.ONLINE_INFO -> OnlineInfoSheet(vm)
                 GarageSheet.NONE,GarageSheet.START,GarageSheet.PARTS,GarageSheet.UPGRADES,GarageSheet.STORE -> {}
             }

@@ -129,87 +129,6 @@ fun TuningSheet(vm: GameEngineViewModel, spec: CarSpec, tuning: TuningLevels, ca
 }
 
 @Composable
-fun SettingsSheet(vm: GameEngineViewModel, s: GameSettings) {
-    GarageSideSheetFrame("تنظیمات و آب‌وهوا", onClose = { vm.openSheet(GarageSheet.NONE) }) {
-        Text("مدل‌های اقتباس‌شده • CC BY 4.0\nپژو ۴۰۵ • Mehrdad995    پژو ۲۰۶ • thcyrax",color=TextSecondary)
-        val activityContext = androidx.compose.ui.platform.LocalContext.current
-        val promos = androidx.compose.runtime.produceState<List<Pair<String,String>>>(initialValue = emptyList()) {
-            value = com.example.MyketIntents.promotions()
-        }
-        if (promos.value.isNotEmpty()) {
-            Text("پیشنهادهای مایکت", color = AmberGauge)
-            promos.value.forEach { (title, id) ->
-                androidx.compose.material3.OutlinedButton(
-                    onClick = { com.example.MyketIntents.details(activityContext, id) },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(title, color = TextPrimary, maxLines = 2) }
-            }
-        }
-
-        Text("جای کنترل‌ها",color=AmberGauge)
-        Text("ارتفاع سمت چپ",color=TextPrimary)
-        Slider(value=s.leftLift,valueRange=0f..64f,onValueChange={v->vm.updateSettings{it.copy(leftLift=v)}})
-        Text("ارتفاع سمت راست",color=TextPrimary)
-        Slider(value=s.rightLift,valueRange=0f..64f,onValueChange={v->vm.updateSettings{it.copy(rightLift=v)}})
-        Text("فاصله از لبه",color=TextPrimary)
-        Slider(value=s.inset,valueRange=0f..32f,onValueChange={v->vm.updateSettings{it.copy(inset=v)}})
-        Text("زمان روز", style = MaterialTheme.typography.labelLarge.copy(color = AmberGauge))
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TimeOfDay.entries.forEach { t ->
-                ToggleChip(t.titleFa, s.timeOfDay == t) { vm.updateSettings { it.copy(timeOfDay = t) } }
-            }
-        }
-
-        Text("آب‌وهوا", style = MaterialTheme.typography.labelLarge.copy(color = AmberGauge))
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            WeatherType.entries.forEach { w ->
-                ToggleChip(w.titleFa, s.weather == w) { vm.updateSettings { it.copy(weather = w) } }
-            }
-        }
-
-        Text("روش کنترل خودرو", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ControlType.entries.forEach { ct ->
-                ToggleChip(ct.titleFa, s.controlType == ct) { vm.updateSettings { it.copy(controlType = ct) } }
-            }
-        }
-
-        Text("گیربکس", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            GearboxMode.entries.forEach { gb ->
-                ToggleChip(gb.titleFa, s.gearboxMode == gb) { vm.updateSettings { it.copy(gearboxMode = gb) } }
-            }
-        }
-
-        Text("کیفیت گرافیک", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            GraphicsQuality.entries.forEach { q ->
-                ToggleChip(q.titleFa, s.graphicsQuality == q) { vm.updateSettings { it.copy(graphicsQuality = q) } }
-            }
-        }
-
-        Text("حساسیت فرمان  "+(s.steeringSensitivity*100).toInt()+"٪",color=TextPrimary)
-        Slider(value=s.steeringSensitivity,valueRange=.6f..1.6f,onValueChange={v->vm.updateSettings{it.copy(steeringSensitivity=v)}})
-        Text("تراکم ترافیک: ${(s.trafficDensity * 100).toInt()}%", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
-        Slider(value = s.trafficDensity, onValueChange = { v -> vm.updateSettings { it.copy(trafficDensity = v) } })
-
-        Text("صدای موتور: ${(s.engineVolume * 100).toInt()}%", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
-        Slider(value = s.engineVolume, onValueChange = { v -> vm.updateSettings { it.copy(engineVolume = v) } })
-
-        Text("صدای جلوه‌ها و بوق: ${(s.sfxVolume * 100).toInt()}%", style = MaterialTheme.typography.labelLarge.copy(color = TextPrimary))
-        Slider(value = s.sfxVolume, onValueChange = { v -> vm.updateSettings { it.copy(sfxVolume = v) } })
-
-        SettingSwitch("ترمز ضدقفل (ABS)", s.absEnabled) { v -> vm.updateSettings { it.copy(absEnabled = v) } }
-        SettingSwitch("کنترل کشش (TCS)", s.tcsEnabled) { v -> vm.updateSettings { it.copy(tcsEnabled = v) } }
-        SettingSwitch("کنترل پایداری (ESC)", s.escEnabled) { v -> vm.updateSettings { it.copy(escEnabled = v) } }
-        SettingSwitch("مصرف سوخت واقعی", s.fuelEnabled) { v -> vm.updateSettings { it.copy(fuelEnabled = v) } }
-        SettingSwitch("آسیب‌دیدگی برخورد", s.damageEnabled) { v -> vm.updateSettings { it.copy(damageEnabled = v) } }
-        SettingSwitch("لرزش هنگام تصادف", s.vibrateOnCrash) { v -> vm.updateSettings { it.copy(vibrateOnCrash = v) } }
-        SettingSwitch("چیدمان چپ‌دست", s.flipControls) { v -> vm.updateSettings { it.copy(flipControls = v) } }
-    }
-}
-
-@Composable
 private fun MiniStat(label: String, value: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
@@ -217,14 +136,3 @@ private fun MiniStat(label: String, value: String, color: Color) {
     }
 }
 
-@Composable
-private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary))
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-}

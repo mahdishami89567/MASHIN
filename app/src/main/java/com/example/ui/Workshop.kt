@@ -26,7 +26,7 @@ fun coins(cash:Long):String=java.text.NumberFormat.getNumberInstance(java.util.L
 }.format(cash/1000000.0)+" سکه"
 
 @Composable
-private fun FleetImage(id:String,m:Modifier){
+internal fun FleetImage(id:String,m:Modifier){
     val assets=LocalContext.current.assets
     val bmp=remember(id){assets.open("thumbnails/$id.png").use{BitmapFactory.decodeStream(it).asImageBitmap()}}
     Image(bmp,null,m)
@@ -77,6 +77,7 @@ fun DriveChoice(vm:GameEngineViewModel,id:String,mode:GameMode,settings:GameSett
                     }
                 }
             }
+            PromoStrip(small)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                 Text("سبک رانندگی",color=Color(0xffc7d4e5),fontSize=13.sp)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){

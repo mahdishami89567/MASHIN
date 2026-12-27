@@ -336,53 +336,6 @@ fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
 }
 
 @Composable
-fun ProfileSheet(vm: GameEngineViewModel, profile: PlayerProfile) {
-    var nameInput by remember(profile.username) { mutableStateOf(profile.username) }
-    GarageSideSheetFrame("پروفایل و رکوردها", onClose = { vm.openSheet(GarageSheet.NONE) }) {
-        OutlinedTextField(
-            value = nameInput,
-            onValueChange = { nameInput = it },
-            label = { Text("نام کاربری") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Button(
-            onClick = { vm.updateUsername(nameInput) },
-            colors = ButtonDefaults.buttonColors(containerColor = CrimsonRedline),
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-            Text("ذخیره نام")
-        }
-        val clipboard=androidx.compose.ui.platform.LocalClipboardManager.current
-        OutlinedButton(onClick={clipboard.setText(androidx.compose.ui.text.AnnotatedString(vm.giftId))},
-            modifier=Modifier.fillMaxWidth()){
-            Text("کپی شناسه هدیه  "+vm.giftId)
-        }
-        Button(onClick={vm.checkGifts()},modifier=Modifier.fillMaxWidth()){Text("دریافت هدیه • "+profile.giftTotal+" سکه دریافت شده")}
-        Text("هر سکه یک میلیون تومان به موجودی بازی اضافه می‌کند",color=TextSecondary)
-        Text("پاداش مسافت • "+profile.totalDistanceKm.toInt()+" کیلومتر",color=AmberGauge)
-        vm.milestones.chunked(2).forEach{pair->
-            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                pair.forEach{km->
-                    val taken=profile.claimedKm>=km
-                    OutlinedButton(modifier=Modifier.weight(1f),enabled=!taken && profile.totalDistanceKm>=km,onClick={vm.claimKm(km)}){
-                        Text("$km کیلومتر\n"+if(taken)"دریافت شد" else "$km سکه")
-                    }
-                }
-            }
-        }
-        Text("رکوردهای شخصی", style = MaterialTheme.typography.titleMedium.copy(color = AmberGauge, fontWeight = FontWeight.Bold))
-        StatRow("سطح بازیکن", "${profile.level} (تجربه ${profile.xp}/۵۰۰)")
-        StatRow("موجودی", "${formatToman(profile.cashToman)} تومان")
-        StatRow("تعداد خودروها", "${profile.ownedCarIds.size} از ${CarCatalog.cars.size}")
-        StatRow("مسافت کل", String.format("%.1f کیلومتر", profile.totalDistanceKm))
-        StatRow("بهترین امتیاز دریفت", "${profile.bestDriftScore}")
-        StatRow("بهترین امتیاز ترافیک", "${profile.bestTrafficScore}")
-        StatRow("بهترین زمان چک‌پوینت", if (profile.bestTimeTrialSec > 0f) String.format("%.1f ثانیه", profile.bestTimeTrialSec) else "ثبت نشده")
-    }
-}
-
-@Composable
 fun ToggleChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(10.dp),
@@ -427,15 +380,3 @@ fun ColorSwatch(rgb: Int, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun StatRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary))
-        Text(value, style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.SemiBold))
-    }
-}
