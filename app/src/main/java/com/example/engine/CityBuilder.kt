@@ -6,6 +6,11 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 data class AabbCollider(val minX: Float, val maxX: Float, val minZ: Float, val maxZ: Float)
+// Only the ground footprint blocks a car. Keep arms and lamps above the road clear.
+internal fun MutableList<AabbCollider>.postBase(x:Float,z:Float,halfWidth:Float) {
+    add(AabbCollider(x-halfWidth,x+halfWidth,z-halfWidth,z+halfWidth))
+}
+
 data class CylinderCollider(val cx: Float, val cz: Float, val radius: Float)
 data class SignPlacement(val x: Float, val y: Float, val z: Float, val yawDeg: Float, val w: Float, val h: Float, val texIndex: Int, val isRoadSign: Boolean = false)
 data class LampPosition(val x: Float, val y: Float, val z: Float)
@@ -70,6 +75,7 @@ object CityBuilder {
         val lamps = MeshBuilder()
 
         val colliders = mutableListOf<AabbCollider>()
+        val posts = mutableListOf<AabbCollider>()
         val miniBlds = mutableListOf<MinimapBuilding>()
         val signs = mutableListOf<SignPlacement>()
 
@@ -215,10 +221,11 @@ object CityBuilder {
                     addBuilding(bldB,roofs,colliders,miniBlds,signs,side*146f,c,24f,28f,rng.nextInt(12,34).toFloat(),5,if(side>0)-90f else 90f)
             }
         }
-        Districts.build(sidewalks,markings,props,lamps,signs)
-        Iran.build(roads,markings,props,bldA,bldB,lamps,signs,colliders,miniBlds)
+        Districts.build(sidewalks,markings,props,lamps,signs,posts)
+        Iran.build(roads,markings,props,bldA,bldB,lamps,signs,colliders,miniBlds,posts)
         for(sig in Districts.signals){
             val x=sig.x;val z=sig.z
+            posts.postBase(x,z,.21f)
             props.box(x,.09f,z,.42f,.18f,.42f,.44f,.45f,.45f)
             props.cylinderY(x,0f,3.3f,z,0.09f,0.07f,8,0.22f,0.23f,0.25f)
             props.box(x,3.8f,z,0.42f,1.35f,0.42f,0.06f,0.065f,0.07f)
@@ -255,7 +262,7 @@ object CityBuilder {
                     markings.planeY(x,.033f,z+row,55f,.13f,.91f,.92f,.9f)
                 addBuilding(bldB,roofs,colliders,miniBlds,signs,x+23f,z-18f,4f,5f,3.8f,9,180f)
                 for(side in listOf(-1f,1f))for(k in listOf(-18f,0f,18f)){
-                    addStreetLamp(props,lamps,x+side*29f,z+k)
+                    addStreetLamp(posts,props,lamps,x+side*29f,z+k)
                 }
                 continue
             }
@@ -290,16 +297,16 @@ object CityBuilder {
             }
         // Street lights along main boulevards
         for (p in listOf(-85f, -55f, 55f, 85f)) {
-            addStreetLamp(props, lamps, ROAD_HALF_W + 1.2f, p)
-            addStreetLamp(props, lamps, -ROAD_HALF_W - 1.2f, p)
-            addStreetLamp(props, lamps, p, ROAD_HALF_W + 1.2f)
-            addStreetLamp(props, lamps, p, -ROAD_HALF_W - 1.2f)
+            addStreetLamp(posts,props, lamps, ROAD_HALF_W + 1.2f, p)
+            addStreetLamp(posts,props, lamps, -ROAD_HALF_W - 1.2f, p)
+            addStreetLamp(posts,props, lamps, p, ROAD_HALF_W + 1.2f)
+            addStreetLamp(posts,props, lamps, p, -ROAD_HALF_W - 1.2f)
         }
         for (p in listOf(-70f, 0f, 70f)) {
-            addStreetLamp(props, lamps, RING_OFFSET + ROAD_HALF_W + 1.2f, p)
-            addStreetLamp(props, lamps, -RING_OFFSET - ROAD_HALF_W - 1.2f, p)
-            addStreetLamp(props, lamps, p, RING_OFFSET + ROAD_HALF_W + 1.2f)
-            addStreetLamp(props, lamps, p, -RING_OFFSET - ROAD_HALF_W - 1.2f)
+            addStreetLamp(posts,props, lamps, RING_OFFSET + ROAD_HALF_W + 1.2f, p)
+            addStreetLamp(posts,props, lamps, -RING_OFFSET - ROAD_HALF_W - 1.2f, p)
+            addStreetLamp(posts,props, lamps, p, RING_OFFSET + ROAD_HALF_W + 1.2f)
+            addStreetLamp(posts,props, lamps, p, -RING_OFFSET - ROAD_HALF_W - 1.2f)
         }
 
         // Speed bumps along main avenues for visual richness
@@ -395,7 +402,7 @@ object CityBuilder {
             checkpointArchMesh = cpArch.buildGpuMesh(),
             garageRoomMesh = gRoom.buildGpuMesh(),
             garageFloorMesh = gFloor.buildGpuMesh(),
-            colliders = colliders,
+            colliders = colliders + posts,
             minimapBuildings = miniBlds,
             roundabout = CylinderCollider(0f, 0f, rInner + 0.5f),
             worldHalfSize = WORLD_HALF,
@@ -545,7 +552,8 @@ object CityBuilder {
         }
     }
 
-    private fun addStreetLamp(props: MeshBuilder, lamps: MeshBuilder, x: Float, z: Float) {
+    private fun addStreetLamp(posts: MutableList<AabbCollider>, props: MeshBuilder, lamps: MeshBuilder, x: Float, z: Float) {
+        posts.postBase(x,z,.16f)
         props.cylinderY(x, 0f, 6.8f, z, 0.16f, 0.10f, 6, 0.30f, 0.33f, 0.38f)
         val armDir = if (x > 0) -1f else 1f
         props.box(x + armDir * 0.9f, 6.7f, z, 1.8f, 0.16f, 0.18f, 0.30f, 0.33f, 0.38f)

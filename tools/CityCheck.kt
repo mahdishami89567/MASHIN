@@ -8,6 +8,7 @@ fun cityCheck() {
     check(Iran.nearAhar(Iran.towns.last().x,Iran.towns.last().z))
     contactCheck()
     val scene=CityBuilder.buildCity()
+    poleCheck(scene.colliders)
     check(Iran.towns.drop(1).all { t -> Iran.segments.any { it.a==t || it.b==t } })
     check(scene.colliders.none { it.minX<=40f && it.maxX>=40f && it.minZ < -75f && it.maxZ > -103f })
     check(scene.worldHalfSize==9200f)
@@ -48,4 +49,33 @@ fun contactCheck(){
         check(!p.hitCar(car,settings))
     }
     println("PASS head-on, crossing, coincident body, mountain and bridge contacts for every vehicle")
+}
+
+private fun poleCheck(boxes:List<AabbCollider>) {
+    fun base(x:Float,z:Float,r:Float) = boxes.first { b ->
+        kotlin.math.abs(b.minX-(x-r))<.001f && kotlin.math.abs(b.maxX-(x+r))<.001f &&
+        kotlin.math.abs(b.minZ-(z-r))<.001f && kotlin.math.abs(b.maxZ-(z+r))<.001f
+    }
+    Districts.signals.forEach { base(it.x,it.z,.21f) }
+    base(-136f,-285f,.16f)
+    val x=CityBuilder.ROAD_HALF_W+1.2f
+    val z=55f
+    val lamp=base(x,z,.16f)
+    check(boxes.count { kotlin.math.abs(it.maxX-it.minX-.26f)<.001f }>400)
+    for (spec in com.example.data.CarCatalog.cars) {
+        val car=VehiclePhysics(spec,com.example.data.TuningLevels())
+        fun run(offset:Float,speed:Float) {
+            car.resetToRoad(x+offset,z-spec.length*.5f-.55f,0f)
+            car.vz=speed
+            car.step(.05f,com.example.data.ControlInput(),com.example.data.GameSettings(),
+                listOf(lamp),CylinderCollider(0f,0f,10f),9200f)
+        }
+        for(speed in listOf(16f,88f)){
+            run(0f,speed)
+            check(car.crashedThisFrame && car.z+spec.length*.5f<=lamp.minZ+.01f) { "Lamp contact: "+spec.id }
+        }
+        run(spec.width*.5f+.25f,88f)
+        check(!car.crashedThisFrame && car.z+spec.length*.5f>z) { "Side clearance: "+spec.id }
+    }
+    println("Lamp contacts and clearance passed for all 20 cars")
 }

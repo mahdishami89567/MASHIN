@@ -77,7 +77,7 @@ object Iran {
         }
     }
     fun build(road:MeshBuilder,paint:MeshBuilder,props:MeshBuilder,a:MeshBuilder,b:MeshBuilder,
-        lamps:MeshBuilder,signs:MutableList<SignPlacement>,walls:MutableList<AabbCollider>,map:MutableList<MinimapBuilding>){
+        lamps:MeshBuilder,signs:MutableList<SignPlacement>,walls:MutableList<AabbCollider>,map:MutableList<MinimapBuilding>,posts:MutableList<AabbCollider>){
         fun solid(x:Float,z:Float,w:Float,d:Float){
             walls.add(AabbCollider(x-w/2,x+w/2,z-d/2,z+d/2))
             map.add(MinimapBuilding(x-w/2,x+w/2,z-d/2,z+d/2))
@@ -101,6 +101,7 @@ object Iran {
             if(index%2==0){
                 val x=seg.a.x+u*length/2-v*12
                 val z=seg.a.z+v*length/2+u*12
+                posts.postBase(x,z,.09f)
                 props.box(x,3f,z,.18f,6f,.18f,.31f,.34f,.38f)
                 lamps.box(x,6f,z,1.2f,.21f,.85f,1f,.88f,.6f)
             }
@@ -108,6 +109,7 @@ object Iran {
                 if(t.name.isEmpty())continue
                 val x=t.x+dir*(u*45-v*11)
                 val z=t.z+dir*(v*45+u*11)
+                posts.postBase(x,z,.1f)
                 props.box(x,1.7f,z,.2f,3.4f,.2f,.5f,.5f,.5f)
                 signs.add(SignPlacement(x,3.8f,z,atan2(u*dir,v*dir)*57.29578f,5f,1.7f,43+towns.indexOf(t),true))
             }

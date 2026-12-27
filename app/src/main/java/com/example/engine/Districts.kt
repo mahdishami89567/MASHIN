@@ -30,9 +30,10 @@ object Districts {
     }
 
     /** Pavements, directional signs, public transport, road safety and district landmarks. */
-    fun build(sidewalk:MeshBuilder,lines:MeshBuilder,props:MeshBuilder,lamps:MeshBuilder,signs:MutableList<SignPlacement>){
+    fun build(sidewalk:MeshBuilder,lines:MeshBuilder,props:MeshBuilder,lamps:MeshBuilder,signs:MutableList<SignPlacement>,posts:MutableList<AabbCollider>){
         val axes=CityBuilder.axes
         fun post(x:Float,z:Float,yaw:Float,index:Int,w:Float,h:Float,height:Float=2.7f){
+            posts.postBase(x,z,.06f)
             props.cylinderY(x,0f,height+h/2,z,.06f,.06f,8,.35f,.38f,.4f)
             val alongZ=yaw==0f||yaw==180f
             props.box(x,height,z,if(alongZ)w+.07f else .1f,h+.07f,if(alongZ).1f else w+.07f,.31f,.34f,.36f)
@@ -57,11 +58,11 @@ object Districts {
             // Stone edging, drainage and street lights on both sides of the block.
             for(x in listOf(l+.15f,r-.15f))for(z in listOf(b+12f,t-12f)){
                 if(abs(x)<17f && z in 239f..330f)continue
-                lamp(props,lamps,x,z,if(x<cx)-1f else 1f,0f)
+                lamp(posts,props,lamps,x,z,if(x<cx)-1f else 1f,0f)
             }
             for(z in listOf(b+.15f,t-.15f))for(x in listOf(l+12f,r-12f)){
                 if(abs(x-350f)<20f && abs(z)<95f)continue
-                lamp(props,lamps,x,z,0f,if(z<cz)-1f else 1f)
+                lamp(posts,props,lamps,x,z,0f,if(z<cz)-1f else 1f)
             }
             // Street name plates on every block's two approach corners.
             if(!(abs(cx)<105f && abs(cz)<105f)){
@@ -132,7 +133,8 @@ object Districts {
         }
     }
 
-    private fun lamp(props:MeshBuilder,lamps:MeshBuilder,x:Float,z:Float,dx:Float,dz:Float){
+    private fun lamp(posts:MutableList<AabbCollider>,props:MeshBuilder,lamps:MeshBuilder,x:Float,z:Float,dx:Float,dz:Float){
+        posts.postBase(x,z,.13f)
         props.cylinderY(x,0f,6.65f,z,.13f,.073f,7,.36f,.39f,.42f)
         props.box(x+dx*.85f,6.59f,z+dz*.85f,if(dx==0f).13f else 1.7f,.13f,if(dz==0f).13f else 1.7f,.36f,.39f,.42f)
         props.box(x+dx*1.63f,6.55f,z+dz*1.63f,if(dx==0f).38f else .7f,.19f,if(dz==0f).38f else .7f,.30f,.34f,.38f)
