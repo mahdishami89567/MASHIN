@@ -43,8 +43,34 @@ internal object MyketIntents {
         }
     }
 
-    fun details(context: Context) {
-        val id = context.packageName
+    private val packagePattern = Regex("[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+")
+    private val http by lazy {
+        okhttp3.OkHttpClient.Builder().callTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+            .followRedirects(false).build()
+    }
+
+    suspend fun promotions(): List<Pair<String, String>> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val request = okhttp3.Request.Builder()
+                .url("https://nabzekhiaban-rooms.sititehran73.workers.dev/promotions").build()
+            try {
+                http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use emptyList<Pair<String,String>>()
+                    val data = org.json.JSONObject(response.body!!.string()).getJSONArray("links")
+                    (0 until minOf(data.length(), 5)).mapNotNull { index ->
+                        val entry = data.optJSONObject(index) ?: return@mapNotNull null
+                        val title = entry.optString("title").trim()
+                        val id = entry.optString("id")
+                        if (title.length in 1..48 && id.length <= 150 && packagePattern.matches(id))
+                            title to id else null
+                    }
+                }
+            } catch (_: java.io.IOException) { emptyList() }
+              catch (_: org.json.JSONException) { emptyList() }
+        }
+
+    fun details(context: Context, id: String) {
+        if (!packagePattern.matches(id)) return
         if (supports(context, 10_004_003) && launch(context, "myket://modal?id=$id", true)) return
         if (!launch(context, "https://myket.ir/app/$id", false)) {
             Toast.makeText(context, "برای دیدن صفحهٔ بازی، مایکت یا مرورگر نصب کنید.", Toast.LENGTH_SHORT).show()
