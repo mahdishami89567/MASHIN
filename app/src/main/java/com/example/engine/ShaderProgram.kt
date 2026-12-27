@@ -2,7 +2,7 @@ package com.example.engine
 
 import android.opengl.GLES20
 
-class LitShaderProgram(studio:Boolean=false) {
+class LitShaderProgram(studio:Boolean=false,compact:Boolean=false) {
     val programId: Int
 
     val uMvp: Int
@@ -336,7 +336,70 @@ class LitShaderProgram(studio:Boolean=false) {
         """.trimIndent()
 
         // Eliminate world-only sampling paths on the garage program at compile time.
-        val source=if(studio) fs.replace("uniform float uSurface, uClock;",
+        // A small two-sampler program for CPU rasterizers and low texture budgets.
+        val mobile="""
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
+            precision mediump float;
+            #endif
+            uniform sampler2D uTexture,uEnv;
+            uniform vec3 uColor,uCameraPos,uLightDir,uLightColor,uAmbientColor,uGroundBounceColor;
+            uniform vec3 uFogColor,uHeadlightPos,uHeadlightDir,uEmissive;
+            uniform float uUseTexture,uUseVertexColor,uBackdrop,uSpecularStrength,uShininess,uMetallic;
+            uniform float uFogStart,uFogEnd,uHeadlightOn,uWetness,uAlpha,uSurface;
+            varying vec3 vWorldPos,vWorldNormal,vVertColor;
+            varying vec2 vUv;
+            vec2 pano(vec3 d){
+                return vec2(.5+atan(d.z,d.x)*.15915494,.5-asin(clamp(d.y,-1.,1.))*.31831);
+            }
+            void main(){
+                vec3 ray=uCameraPos-vWorldPos;
+                vec3 V=normalize(ray);
+                if(uBackdrop>.5){
+                    vec2 coord=pano(-V);
+                    if(uBackdrop<1.5)coord.y=clamp(coord.y-.032,.002,.473);
+                    vec3 bg=texture2D(uEnv,coord).rgb;
+                    if(uBackdrop>1.5)bg*=vec3(.48,.52,.59);
+                    else bg=mix(bg*min(vec3(1.1),uFogColor*1.4),uFogColor,.24+.34*uWetness);
+                    gl_FragColor=vec4(bg,1.);return;
+                }
+                vec3 N=normalize(vWorldNormal);
+                vec3 L=normalize(uLightDir);
+                vec4 tex=vec4(1.);
+                if(uUseTexture>.5)tex=texture2D(uTexture,vUv);
+                vec3 base=tex.rgb*uColor*mix(vec3(1.),vVertColor,uUseVertexColor);
+                float rough=0.;
+                if(uSurface==2.||uSurface==1.){
+                    vec2 p=vWorldPos.xz;
+                    float patchiness=.5+.27*sin(.87*p.x+.63*p.y)+.23*cos(p.y*1.95-p.x*.87);
+                    rough=uWetness*smoothstep(.54,.7,patchiness);
+                    base*=.91+.16*patchiness-.28*rough;
+                }
+                float ao=uSurface==4.?.55+.45*smoothstep(.1,2.,vWorldPos.y):1.;
+                vec3 sky=mix(uGroundBounceColor,uAmbientColor,N.y*.5+.5);
+                vec3 lit=base*(sky*ao+uLightColor*max(0.,dot(N,L)));
+                vec3 R=reflect(-V,N);
+                float rim=1.-max(0.,dot(N,V));
+                float gloss=uSurface==2.?(.09+.6*rough):uSpecularStrength;
+                float shine=pow(max(0.,dot(R,L)),max(4.,uShininess*.6));
+                lit+=gloss*shine*uLightColor*mix(vec3(1.),base,uMetallic);
+                if(gloss>.34){
+                    vec3 env=texture2D(uEnv,pano(R)).rgb*min(vec3(1.08),uAmbientColor*2.15);
+                    lit=mix(lit,env,min(.64,gloss*(.12+.14*uMetallic+.56*rim*rim*rim)));
+                }
+                if(uHeadlightOn>.5){
+                    vec3 delta=vWorldPos-uHeadlightPos;
+                    float cone=smoothstep(.68,.94,dot(normalize(delta),normalize(uHeadlightDir)));
+                    float fall=max(0.,1.-length(delta)/42.);
+                    lit+=base*vec3(1.,.95,.82)*cone*fall*fall*1.45;
+                }
+                lit+=uShininess<0.?base*uEmissive:uEmissive;
+                float fog=smoothstep(uFogStart,uFogEnd,length(ray));
+                gl_FragColor=vec4(mix(lit,uFogColor,fog),tex.a*uAlpha);
+            }
+        """.trimIndent()
+        val source=if(compact)mobile else if(studio) fs.replace("uniform float uSurface, uClock;",
             "const float uSurface=0.0; const float uClock=0.0;") else fs
         programId = compileAndLink(vs, source)
         uMvp = GLES20.glGetUniformLocation(programId, "uMvp")

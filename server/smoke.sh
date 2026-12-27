@@ -33,6 +33,7 @@ for attempt in {1..15}; do
     adb shell rm -f /sdcard/screen.xml
     if adb shell uiautomator dump /sdcard/screen.xml && adb exec-out cat /sdcard/screen.xml > screen.xml && grep -q 'شروع رانندگی' screen.xml; then break; fi
 done
+adb logcat -d -s MakoosGL:I | tail -3
 adb exec-out screencap -p > garage.png
 python3 - <<'PY'
 import re,subprocess,xml.etree.ElementTree as ET
@@ -143,7 +144,7 @@ for v in ET.fromstring(labels).iter("node"):
         break
 else: raise RuntimeError("Single player missing")
 PY
-sleep 40
+sleep 28
 adb shell pidof ir.makoos.game
 adb exec-out screencap -p > drive.png
 python3 - <<'PY'

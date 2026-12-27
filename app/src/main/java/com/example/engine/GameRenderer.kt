@@ -39,6 +39,7 @@ class GameRenderer(
     private lateinit var studio:LitShaderProgram
     private lateinit var world:LitShaderProgram
     private var studioFx=-1
+    private var software=false
     private lateinit var unlitShader: UnlitShaderProgram
     private val fleet=Fleet(assets)
     private lateinit var skyMesh:GpuMesh
@@ -145,9 +146,12 @@ class GameRenderer(
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
 
         onLoadProgress(0.18f, "آماده‌سازی موتور سه‌بعدی...")
-        studio=LitShaderProgram(true)
+        val device=GLES20.glGetString(GLES20.GL_RENDERER).orEmpty().lowercase()
+        software=listOf("swiftshader","llvmpipe","softpipe","software rasterizer").any{device.contains(it)}
+        android.util.Log.i("MakoosGL","Renderer: $device, software=$software")
+        world=LitShaderProgram(compact=software)
+        studio=if(software)world else LitShaderProgram(true)
         studioFx=GLES20.glGetUniformLocation(studio.programId,"uFx")
-        world=LitShaderProgram()
         litShader=world
         cinema=Cinema(litShader.programId)
         unlitShader = UnlitShaderProgram()
@@ -544,7 +548,7 @@ class GameRenderer(
         }
         val dusk=settings.timeOfDay==TimeOfDay.SUNSET
         val puddles=wetness>0f && cameraMode!=CameraMode.COCKPIT
-        if(settings.graphicsQuality.shadowsEnabled && (dusk||puddles)){
+        if(!software && settings.graphicsQuality.shadowsEnabled && (dusk||puddles)){
             auxiliary=true
             cinema.passes(vpMatrix,physics.x,physics.y,physics.z,env.lightDirX,env.lightDirY,env.lightDirZ,dusk,puddles,{
                 Matrix.setIdentityM(modelMatrix,0)
@@ -568,7 +572,7 @@ class GameRenderer(
         drawLitMesh(city.markingsMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.15f, 8f, 0f, 0f, 0f, 0f, 1f)
         drawLitMesh(city.sidewalksMesh, modelMatrix, 1f, 1f, 1f, false, textures.sidewalkTex, 0.08f, 6f, 0f, 0f, 0f, 0f, 1f)
 
-        if(settings.graphicsQuality.shadowsEnabled && settings.timeOfDay==TimeOfDay.MORNING){
+        if(settings.graphicsQuality.shadowsEnabled && (settings.timeOfDay==TimeOfDay.MORNING || (software && dusk))){
             GLES20.glDepthMask(false)
             GLES20.glDisable(GLES20.GL_CULL_FACE)
             drawLitMesh(city.shadeMesh,modelMatrix,0.04f,0.06f,0.11f,false,0,0f,1f,0f,0f,0f,0f,0.33f)
@@ -653,7 +657,7 @@ class GameRenderer(
             drawSimpleTrafficCar(tModel, tc, effectiveHeadlights)
         }
 
-        val quality=settings.graphicsQuality.shadowsEnabled
+        val quality=!software && settings.graphicsQuality.shadowsEnabled
         val wet=settings.weather==WeatherType.RAIN
         if(quality && (nightBoost>0f || wet || settings.weather==WeatherType.FOG)){
             GLES20.glDepthMask(false)
@@ -1235,7 +1239,9 @@ class GameRenderer(
         hlOn: Boolean,
         wetness: Float,
     ) {
-        if(litShader===studio){
+        if(software){
+            cinema.material(0)
+        }else if(litShader===studio){
             GLES20.glUniform4f(studioFx,0f,0f,0f,if(activeSettings.graphicsQuality.shadowsEnabled)1f else 0f)
         }else{
             cinema.reset(activeSettings.timeOfDay==TimeOfDay.SUNSET,activeSettings.graphicsQuality.shadowsEnabled)
