@@ -296,16 +296,24 @@ class LitShaderProgram {
                 col = mix(col, uFogColor, fogFactor * fogFactor * 0.85 + fogFactor * 0.15);
 
                 if(uFx.w>.5 && uSurface>0. && (uSurface==3. || uFx.x>.5 || uWetness>.1)){
-                    float scattering=0.;
+                    float scattering=0., shafts=0.;
                     float reach=min(distEye,180.);
                     for(int k=0;k<5;k++){
                         vec3 sampleP=uCameraPos-V*reach*(float(k)+.5)*.2;
                         float density=texture2D(uDetail,sampleP.xz*.009+uClock*.0007).a;
-                        scattering+=density*exp(-.052*max(0.,sampleP.y))*.2;
+                        float haze=density*exp(-.052*max(0.,sampleP.y))*.2;
+                        scattering+=haze;
+                        if(uFx.y>.5){
+                            vec3 uvz=(uSunVP*vec4(sampleP,1.)).xyz*.5+.5;
+                            vec2 depth=texture2D(uShadows,uvz.xy).rg;
+                            float visible=step(uvz.z,dot(depth,vec2(1.,1./255.))+.001);
+                            shafts+=haze*visible*(1.-smoothstep(.42,.5,max(abs(uvz.x-.5),abs(uvz.y-.5))));
+                        }
                     }
                     float ray=pow(max(dot(-V,L),0.),18.);
                     float mist=1.-exp(-scattering*reach*(uSurface==3.?.015:.005));
                     col=mix(col,uFogColor+uLightColor*ray*1.55,mist);
+                    col+=uLightColor*shafts*ray*min(reach*.014,.73);
                 }
                 if(uSurface==2. && pool>.01 && uFx.z>.5){
                     vec2 coord=gl_FragCoord.xy*uPixel+ripple+(N.xz*.012);

@@ -498,43 +498,41 @@ class GameRenderer(
 
         val blinkOn=((animTimeSec*2.4f).toInt()%2==0)
         fun player(){
-        drawCar(
-            model = model,
-            cust = cust,
-            worldX = physics.x, worldY = physics.y, worldZ = physics.z,
-            yawRad = physics.yawRad,
-            pitchDeg = physics.pitchDeg,
-            rollDeg = physics.rollDeg,
-            wheelSpinDeg = physics.wheelSpinDeg,
-            steerRad = physics.steerVisualRad,
-            lightsOn = effectiveHeadlights,
-            highBeam = highBeamOn && effectiveHeadlights,
-            braking = physics.isBraking,
-            reversing = physics.gear == -1,
-            leftSig = (leftSignal || hazardOn) && blinkOn,
-            rightSig = (rightSignal || hazardOn) && blinkOn,
-            wiperDeg = wiperAngle,
-            isGarage = false,
-        )
-
+            drawCar(
+                model = model,
+                cust = cust,
+                worldX = physics.x, worldY = physics.y, worldZ = physics.z,
+                yawRad = physics.yawRad,
+                pitchDeg = physics.pitchDeg,
+                rollDeg = physics.rollDeg,
+                wheelSpinDeg = physics.wheelSpinDeg,
+                steerRad = physics.steerVisualRad,
+                lightsOn = effectiveHeadlights,
+                highBeam = highBeamOn && effectiveHeadlights,
+                braking = physics.isBraking,
+                reversing = physics.gear == -1,
+                leftSig = (leftSignal || hazardOn) && blinkOn,
+                rightSig = (rightSignal || hazardOn) && blinkOn,
+                wiperDeg = wiperAngle,
+                isGarage = false,
+            )
         }
         fun signs(){
-        // Persian shopfront & road signs
-        for (sp in city.signs) {
-            val sx=camX-sp.x
-            val sz=camZ-sp.z
-            val signDistance=minOf(settings.graphicsQuality.drawDistance,if(sp.w>6f)240f else 130f)
-            if(sx*sx+sz*sz>signDistance*signDistance)continue
-            if(when(sp.yawDeg){180f->sz>0f;0f->sz<0f;90f->sx<0f;else->sx>0f})continue
-            Matrix.setIdentityM(modelMatrix, 0)
-            Matrix.translateM(modelMatrix, 0, sp.x, sp.y, sp.z)
-            Matrix.rotateM(modelMatrix, 0, sp.yawDeg, 0f, 1f, 0f)
-            Matrix.scaleM(modelMatrix, 0, sp.w, sp.h, 1f)
-            val tex = if (sp.isRoadSign) textures.roadSignTex[sp.texIndex] else textures.shopSigns[sp.texIndex % textures.shopSigns.size]
-            val sigGlow = if (settings.timeOfDay == TimeOfDay.NIGHT) 0.72f else 0.46f
-            drawLitMesh(city.signQuadMesh, modelMatrix, 1f, 1f, 1f, false, tex, 0.08f, -1f, 0f, sigGlow, sigGlow, sigGlow, 1f)
-        }
-
+            // Persian shopfront & road signs
+            for (sp in city.signs) {
+                val sx=camX-sp.x
+                val sz=camZ-sp.z
+                val signDistance=minOf(settings.graphicsQuality.drawDistance,if(sp.w>6f)240f else 130f)
+                if(sx*sx+sz*sz>signDistance*signDistance)continue
+                if(when(sp.yawDeg){180f->sz>0f;0f->sz<0f;90f->sx<0f;else->sx>0f})continue
+                Matrix.setIdentityM(modelMatrix, 0)
+                Matrix.translateM(modelMatrix, 0, sp.x, sp.y, sp.z)
+                Matrix.rotateM(modelMatrix, 0, sp.yawDeg, 0f, 1f, 0f)
+                Matrix.scaleM(modelMatrix, 0, sp.w, sp.h, 1f)
+                val tex = if (sp.isRoadSign) textures.roadSignTex[sp.texIndex] else textures.shopSigns[sp.texIndex % textures.shopSigns.size]
+                val sigGlow = if (settings.timeOfDay == TimeOfDay.NIGHT) 0.72f else 0.46f
+                drawLitMesh(city.signQuadMesh, modelMatrix, 1f, 1f, 1f, false, tex, 0.08f, -1f, 0f, sigGlow, sigGlow, sigGlow, 1f)
+            }
         }
         val dusk=settings.timeOfDay==TimeOfDay.SUNSET
         val puddles=wetness>0f && cameraMode!=CameraMode.COCKPIT

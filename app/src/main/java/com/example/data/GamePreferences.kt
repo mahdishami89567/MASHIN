@@ -28,7 +28,6 @@ class GamePreferences(context: Context) {
                 }
             }
             if (ownedSet.isEmpty()) ownedSet.add("peugeot_405")
-            ownedSet.add("peykan_classic")
             PlayerProfile(
                 lastDaily=j.optLong("lastDaily",-1L),lastSpin=j.optLong("lastSpin",-1L),
                 claimedKm=j.optInt("claimedKm",0),

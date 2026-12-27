@@ -38,6 +38,17 @@ def open_panel(name,expected,filename):
             else:
                 subprocess.run(["adb","logcat","-d","-b","crash","-t","50"])
                 raise AssertionError(filename)
+            if filename=="preview-settings":
+                # Exercise the reflection FBO and rain post-process on the emulator.
+                for label in ("تصویر و شهر","شب","بارانی"):
+                    subprocess.run(["adb","shell","uiautomator","dump","/sdcard/weather.xml"],check=True)
+                    tree=ET.fromstring(subprocess.check_output(["adb","exec-out","cat","/sdcard/weather.xml"]))
+                    node=next(v for v in tree.iter("node") if v.get("text")==label)
+                    l,t,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
+                    subprocess.run(["adb","shell","input","tap",str((l+r)//2),str((t+b)//2)],check=True)
+                    time.sleep(3)
+                with open("preview-weather.png","wb") as shot:
+                    subprocess.run(["adb","exec-out","screencap","-p"],stdout=shot,check=True)
             if filename=="picker":
                 targets={"نیسان آبی":"nissan","پژو ۲۰۶":"206","تارا":"tara","کوییک":"quick","تیبا":"tiba","شاهین":"shahin"}
                 for direction in [1,-1,-1,-1]:
