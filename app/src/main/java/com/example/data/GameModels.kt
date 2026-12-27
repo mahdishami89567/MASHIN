@@ -8,7 +8,6 @@ enum class AppScreen {
 
 enum class GarageSheet {
     NONE,
-    MODES,
     SHOWROOM,
     CUSTOMIZE,
     TUNING,

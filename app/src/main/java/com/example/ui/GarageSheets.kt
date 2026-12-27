@@ -109,61 +109,6 @@ fun GarageSideSheetFrame(
 }
 
 @Composable
-fun ModesSheet(vm: GameEngineViewModel, activeMode: GameMode) {
-    GarageSideSheetFrame("انتخاب حالت بازی", onClose = { vm.openSheet(GarageSheet.NONE) }) {
-        val drift=vm.settings.collectAsState().value.driftStyle
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Button(onClick={vm.renderer.arrival=0;vm.startDriving(GameMode.FREE_DRIVE)}){Text("تک‌نفره • اهر")}
-            Button(onClick={vm.openSheet(GarageSheet.ONLINE_INFO)}){Text("چندنفره")}
-        }
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            ToggleChip("طبیعی",!drift){vm.updateSettings{it.copy(driftStyle=false)}}
-            ToggleChip("دریفت",drift){vm.updateSettings{it.copy(driftStyle=true)}}
-        }
-        GameMode.entries.forEach { mode ->
-            val selected = mode == activeMode
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = if (selected) CrimsonRedline.copy(alpha = 0.22f) else ElevatedGunmetal.copy(alpha = 0.72f),
-                border = BorderStroke(1.dp, if (selected) CrimsonRedline else GlassBorder),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { vm.selectMode(mode) },
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = mode.titleFa,
-                            style = MaterialTheme.typography.titleMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold),
-                        )
-                        if (selected) {
-                            Text("فعال", style = MaterialTheme.typography.labelMedium.copy(color = AmberGauge))
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(mode.descFa, style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary))
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Button(
-            onClick = { vm.startDriving(activeMode) },
-            colors = ButtonDefaults.buttonColors(containerColor = CrimsonRedline),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-        ) {
-            Text("شروع ${activeMode.titleFa}", fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
 fun CustomizeSheet(vm: GameEngineViewModel, cust: CarCustomization) {
     GarageSideSheetFrame(vm.partGroup, onClose = { vm.openSheet(GarageSheet.PARTS) }) {
         if(vm.partGroup=="صدا"){

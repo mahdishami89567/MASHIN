@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
                             if (garageSheet != GarageSheet.NONE) vm.openSheet(when(garageSheet){
                                     GarageSheet.CUSTOMIZE->GarageSheet.PARTS
                                     GarageSheet.TUNING->GarageSheet.UPGRADES
+                                    GarageSheet.ONLINE_INFO->GarageSheet.START
                                     else->GarageSheet.NONE
                                 })
                             else finish()

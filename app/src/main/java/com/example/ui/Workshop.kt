@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -34,8 +35,25 @@ private fun FleetImage(id:String,m:Modifier){
 @Composable
 fun DriveChoice(vm:GameEngineViewModel,id:String,mode:GameMode,settings:GameSettings){
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){
-        Column(Modifier.fillMaxSize().background(Color(0xdd060a11)).windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp)){
-            Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)){
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xf309101b)).windowInsetsPadding(WindowInsets.safeDrawing)){
+            val small=maxHeight<350.dp || maxWidth<660.dp
+            val gap=if(small)6.dp else 10.dp
+            Column(Modifier.fillMaxSize().padding(horizontal=gap*1.5f,vertical=gap),verticalArrangement=Arrangement.spacedBy(gap)){
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(gap)){
+                        GameMode.entries.forEach { option ->
+                            val chosen=mode==option
+                            Row(Modifier.weight(1f).height(if(small)44.dp else 50.dp)
+                                .clip(shape).background(if(chosen)gold else Color(0xff1a293b))
+                                .then(Modifier.selectable(selected=chosen,role=androidx.compose.ui.semantics.Role.RadioButton,onClick={vm.selectMode(option)})),
+                                horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+                                Text(option.titleFa,color=if(chosen)Color(0xff101722) else Color.White,
+                                    fontSize=if(small)12.sp else 15.sp,fontWeight=if(chosen)FontWeight.Bold else FontWeight.Medium,maxLines=1)
+                            }
+                        }
+                    }
+                }
+            Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(gap)){
                 for(multi in listOf(false,true)){
                     Box(Modifier.weight(1f).fillMaxHeight().clip(shape)
                         .background(Brush.verticalGradient(if(multi)listOf(Color(0xff442837),Color(0xffed9d5e),Color(0xff26333e)) else listOf(Color(0xff102131),Color(0xff65869c),Color(0xff1c2932))))
@@ -52,19 +70,21 @@ fun DriveChoice(vm:GameEngineViewModel,id:String,mode:GameMode,settings:GameSett
                             drawOval(Color(0xaa05070a),Offset(w*.1f,h*.78f),androidx.compose.ui.geometry.Size(w*.78f,h*.1f))
                         }
                         if(multi)FleetImage(if(id=="shahin")"peugeot_206" else "shahin",Modifier.align(Alignment.CenterEnd).fillMaxWidth(.52f).fillMaxHeight(.4f).graphicsLayer{scaleX=-1f})
-                        FleetImage(id,Modifier.align(if(multi)Alignment.BottomStart else Alignment.BottomCenter).padding(bottom=26.dp).fillMaxWidth(if(multi).67f else .85f).fillMaxHeight(.65f))
-                        Text(if(multi)"چند نفره" else "یک نفره",Modifier.align(Alignment.TopCenter).padding(10.dp),color=Color.White,fontWeight=FontWeight.Black,fontSize=23.sp)
-                        Text(if(multi)"ساخت اتاق یا ورود با کد" else mode.titleFa,Modifier.align(Alignment.BottomCenter).padding(5.dp),color=gold,fontWeight=FontWeight.Bold,fontSize=13.sp)
+                        FleetImage(id,Modifier.align(if(multi)Alignment.BottomStart else Alignment.BottomCenter).padding(bottom=if(small)22.dp else 30.dp).fillMaxWidth(if(multi).67f else .85f).fillMaxHeight(.65f))
+                        Text(if(multi)"چند نفره" else "یک نفره",Modifier.align(Alignment.TopCenter).padding(if(small)4.dp else 9.dp),color=Color.White,fontWeight=FontWeight.Bold,fontSize=if(small)17.sp else 22.sp)
+                        Text(if(multi)"اتاق عمومی یا خصوصی" else "شروع " + mode.titleFa,
+                            Modifier.align(Alignment.BottomCenter).padding(bottom=gap),color=gold,fontWeight=FontWeight.Bold,fontSize=if(small)12.sp else 15.sp,maxLines=1)
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                TextButton(onClick={vm.openSheet(GarageSheet.MODES)}){Text("حالت بازی",color=Color.White)}
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                Text("سبک رانندگی",color=Color(0xffc7d4e5),fontSize=13.sp)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     ToggleChip("طبیعی",!settings.driftStyle){vm.updateSettings{it.copy(driftStyle=false)}}
                     ToggleChip("دریفت",settings.driftStyle){vm.updateSettings{it.copy(driftStyle=true)}}
                 }
                 Button(onClick={vm.openSheet(GarageSheet.NONE)},colors=ButtonDefaults.buttonColors(containerColor=gold)){Text("بازگشت",color=Color.Black)}
+            }
             }
         }
     }

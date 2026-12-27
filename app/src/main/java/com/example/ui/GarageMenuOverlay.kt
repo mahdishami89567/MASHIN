@@ -49,7 +49,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.SportsScore
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -223,15 +222,13 @@ fun GarageMenuOverlay(
                         action("نمایشگاه",Icons.Default.DirectionsCar,GarageSheet.SHOWROOM)
                         action("شخصی‌سازی",Icons.Default.Palette,GarageSheet.PARTS)
                         action("تقویت",Icons.Default.Build,GarageSheet.UPGRADES)
-                        action("حالت بازی",Icons.Default.SportsScore,GarageSheet.MODES)
                         Row(Modifier.weight(1.65f).fillMaxHeight().clip(tile)
                             .background(Brush.horizontalGradient(listOf(Color(0xffffad27),Color(0xffffce58))))
                             .testTag("start_driving_button").clickable{vm.openSheet(GarageSheet.START)},
                             horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-                            if(!small) Icon(Icons.Default.PlayArrow,null,tint=ink,modifier=Modifier.size(if(small)22.dp else 32.dp))
+                            Icon(Icons.Default.PlayArrow,null,tint=ink,modifier=Modifier.size(if(small)22.dp else 32.dp))
                             Column(horizontalAlignment=Alignment.CenterHorizontally){
-                                Text("شروع رانندگی",color=ink,fontWeight=FontWeight.Bold,fontSize=if(small)14.sp else 19.sp,lineHeight=24.sp,maxLines=1)
-                                Text(activeMode.titleFa,color=ink,fontSize=12.sp,lineHeight=17.sp,maxLines=1)
+                                Text("شروع رانندگی",color=ink,fontWeight=FontWeight.Bold,fontSize=if(small)15.sp else 19.sp,lineHeight=24.sp,maxLines=1)
                             }
                         }
                     }
@@ -250,7 +247,6 @@ fun GarageMenuOverlay(
                 .padding(top = 64.dp, bottom = 12.dp, end = 12.dp),
         ) {
             when (activeSheet) {
-                GarageSheet.MODES -> ModesSheet(vm, activeMode)
                 GarageSheet.SHOWROOM -> {}
                 GarageSheet.CUSTOMIZE -> CustomizeSheet(vm, customization)
                 GarageSheet.TUNING -> TuningSheet(vm, carSpec, tuning, profile.cashToman)

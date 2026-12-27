@@ -61,6 +61,7 @@ def open_panel(name,expected,filename):
             return
     raise RuntimeError(filename)
 assert "بازی با دوستان" not in open("screen.xml").read()
+assert "حالت بازی" not in open("screen.xml").read()
 open_panel("بازار","کارکرده","market")
 open_panel("شخصی‌سازی","بال عقب","parts")
 open_panel("تقویت","توربو","upgrades")
@@ -90,7 +91,18 @@ time.sleep(7)
 subprocess.run(["adb","shell","uiautomator","dump","/sdcard/start.xml"],check=True)
 labels=subprocess.check_output(["adb","exec-out","cat","/sdcard/start.xml"]).decode()
 with open("start.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
-assert "چند نفره" in labels and "دریفت" in labels
+assert all(x in labels for x in ["چند نفره","ترافیک و سبقت","مسابقه دریفت","مسابقه زمانی","رانندگی آزاد"])
+def choose(label):
+    global labels
+    v=next(v for v in ET.fromstring(labels).iter("node") if v.get("text")==label)
+    x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
+    subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
+    time.sleep(3)
+    subprocess.run(["adb","shell","uiautomator","dump","/sdcard/start.xml"],check=True)
+    labels=subprocess.check_output(["adb","exec-out","cat","/sdcard/start.xml"]).decode()
+    assert "شروع "+label in labels
+choose("مسابقه زمانی")
+choose("رانندگی آزاد")
 for v in ET.fromstring(labels).iter("node"):
     if "یک نفره" in v.get("text",""):
         x,y,a,b=map(int,re.findall(r'\d+',v.get("bounds")))
@@ -122,17 +134,9 @@ def press(label):
             subprocess.run(["adb","shell","input","tap",str((x+a)//2),str((y+b)//2)],check=True)
             return
     raise AssertionError(label)
-press("سفر به اهر")
-time.sleep(10)
-with open("ahar.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
-subprocess.run(tap,check=True)
-time.sleep(6)
-subprocess.run(["adb","shell","uiautomator","dump","/sdcard/ahar.xml"],check=True)
-labels=subprocess.check_output(["adb","exec-out","cat","/sdcard/ahar.xml"]).decode()
-with open("ahar-map.png","wb") as f:subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
-press("بازگشت به تهران")
-time.sleep(6)
-time.sleep(2)
+assert "سفر به اهر" not in labels and "بازگشت به اهر" not in labels
+subprocess.run(["adb","shell","input","keyevent","KEYCODE_BACK"],check=True)
+time.sleep(3)
 x,y=str(int(width*0.936)),str(int(height*0.785))
 subprocess.run(["adb","shell","input","swipe",x,y,x,y,"3000"],check=True)
 PY

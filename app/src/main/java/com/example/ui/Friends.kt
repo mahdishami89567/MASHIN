@@ -27,7 +27,7 @@ fun OnlineInfoSheet(vm:GameEngineViewModel){
         room.host=host.trim()
         room.join(c){prefs.edit().putString("server",room.host).apply();vm.startDriving(GameMode.FREE_DRIVE)}
     }
-    GarageSideSheetFrame("بازی با دوستان",onClose={room.leave();vm.openSheet(GarageSheet.NONE)}){
+    GarageSideSheetFrame("بازی با دوستان",onClose={vm.openSheet(GarageSheet.START)}){
         if(!link.busy && link.message.isNotEmpty())
             OutlinedTextField(host,{host=it},label={Text("نشانی سرور workers.dev")},singleLine=true)
         Text("شهر مشترک  •  تا ۸ نفر",color=Color.White)

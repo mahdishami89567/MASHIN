@@ -547,11 +547,9 @@ fun DrivingHudOverlay(
                 Button(onClick={country=!country},modifier=Modifier.align(Alignment.TopStart).padding(12.dp)){
                     Text(if(country)"نقشه اطراف" else "نقشه ایران")
                 }
-                if(activeMode==GameMode.FREE_DRIVE){
-                    val here=Iran.nearAhar(telemetry.playerX,telemetry.playerZ)
-                    Column(Modifier.align(Alignment.CenterStart).padding(10.dp).width(158.dp).fillMaxHeight(.60f).verticalScroll(rememberScrollState())){
-                        Button(onClick={vm.renderer.arrival=if(here)-1 else 0;overview=false}){Text(if(here)"بازگشت به تهران" else "سفر به اهر")}
-                    }
+                if(activeMode==GameMode.FREE_DRIVE && Iran.nearAhar(telemetry.playerX,telemetry.playerZ)){
+                    Button(onClick={vm.renderer.arrival=-1;overview=false},
+                        modifier=Modifier.align(Alignment.CenterStart).padding(10.dp)){Text("بازگشت به تهران")}
                 }
                 if(!country && kotlin.math.abs(telemetry.playerX)<750 && kotlin.math.abs(telemetry.playerZ)<650)Text("گاراژ کنار پمپ بنزین • از سمت جنوب وارد شوید",color=Color.White,
                     fontSize=12.sp,modifier=Modifier.align(Alignment.BottomCenter).background(Color(0xE5101922)).padding(6.dp))
