@@ -71,6 +71,27 @@ class LitShaderProgram {
             precision mediump float;
             #endif
             uniform sampler2D uEnv;
+            uniform sampler2D uDetail, uMirror, uShadows;
+            uniform vec2 uPixel;
+            uniform vec4 uFx;
+            uniform float uSurface, uClock;
+            uniform mat4 uSunVP;
+            vec3 film(vec3 c){
+                vec3 x=max(c,vec3(0.0));
+                x=x*(x*.78+.22);
+                return sqrt(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.));
+            }
+            float sunMask(vec3 p){
+                vec3 q=(uSunVP*vec4(p,1.)).xyz*.5+.5;
+                float edge=max(abs(q.x-.5),abs(q.y-.5));
+                if(edge>.499||q.z<0.||q.z>1.)return 1.;
+                float o=0.;
+                for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+                    vec2 t=texture2D(uShadows,q.xy+vec2(float(i),float(j))*.00115).rg;
+                    o+=step(dot(t,vec2(1.,1./255.))+.0028,q.z);
+                }
+                return 1.-o*.093*(1.-smoothstep(.38,.49,edge));
+            }
             uniform float uBackdrop;
             vec2 pano(vec3 d){
                 return vec2(0.5+atan(d.z,d.x)*0.15915494,0.5-asin(clamp(d.y,-1.0,1.0))*0.31831);
@@ -103,6 +124,11 @@ class LitShaderProgram {
             varying vec3 vVertColor;
 
             void main() {
+                if(uSurface<-.5){
+                    float z=gl_FragCoord.z;
+                    float low=fract(z*255.);
+                    gl_FragColor=vec4(z-low/255.,low,0.,1.);return;
+                }
                 vec3 N = normalize(vWorldNormal);
                 vec3 V = normalize(uCameraPos - vWorldPos);
                 if(uBackdrop>0.5){
@@ -111,6 +137,12 @@ class LitShaderProgram {
                     vec3 backdrop=texture2D(uEnv,uv).rgb;
                     if(uBackdrop<1.5) backdrop=mix(backdrop*min(vec3(1.15),uFogColor*vec3(1.62,1.34,1.12)),uFogColor,0.16+0.56*uWetness);
                     if(uBackdrop>1.5)backdrop*=vec3(0.48,0.52,0.59);
+                    if(uFx.x>.5){
+                        float alignment=max(dot(-V,normalize(uLightDir)),0.);
+                        backdrop=mix(backdrop,vec3(1.,.53,.25),.43*exp(-abs(V.y)*5.));
+                        backdrop+=vec3(1.,.59,.26)*(.55*pow(alignment,16.)+2.4*smoothstep(.9993,.99992,alignment));
+                        backdrop=film(backdrop);
+                    }
                     gl_FragColor=vec4(backdrop,1.0);
                     return;
                 }
@@ -127,6 +159,70 @@ class LitShaderProgram {
                     opacity *= texel.a;
                 }
 
+                float distEye=length(uCameraPos-vWorldPos);
+                float pool=0.,rough=.85,ao=1.;
+                vec2 ripple=vec2(0.);
+                vec2 world=vWorldPos.xz;
+                if(uSurface==1.||uSurface==2.){
+                    vec4 pebble=texture2D(uDetail,world*.39);
+                    float patchiness=texture2D(uDetail,world*.046).a;
+                    float speck=pebble.b-.5;
+                    if(uSurface==1.){
+                        baseColor=mix(baseColor,vec3(.39,.31,.20),smoothstep(.3,.78,patchiness)*.78);
+                        baseColor*=.82+.36*pebble.a+.53*speck;
+                    }else{
+                        float moisture=texture2D(uDetail,world*vec2(.072,.044)).a;
+                        pool=smoothstep(.54,.62,moisture+.08*speck)*min(1.,uWetness*1.4);
+                        rough=mix(.88,.065,pool);
+                        baseColor*=(.92+.51*speck+.28*(patchiness-.4))*(1.-pool*.43);
+                        if(pool>.01 && distEye<42.){
+                            vec2 grid=world*1.45;
+                            vec2 q=fract(grid)-.5;
+                            float seed=texture2D(uDetail,(floor(grid)+.5)/256.).b;
+                            float age=fract(uClock*1.65+seed*19.);
+                            float ring=length(q)-age*.45;
+                            ripple=q*(1.-age)*exp(-abs(ring)*53.)*.058;
+                        }
+                        N=normalize(N+vec3(speck,.0,pebble.a-.5)*rough*.13+vec3(ripple.x,0.,ripple.y));
+                    }
+                }
+                if(uSurface==3.){
+                    vec3 T=normalize(cross(abs(N.y)>.93?vec3(1.,0.,0.):vec3(0.,1.,0.),N));
+                    vec3 B=cross(N,T);
+                    vec2 coord=vec2(dot(vWorldPos,T),dot(vWorldPos,B));
+                    vec4 rock=texture2D(uDetail,coord*.095);
+                    vec2 slope=(rock.rg-.5)*1.8;
+                    N=normalize(N+T*slope.x+B*slope.y);
+                    baseColor*=.68+.5*rock.a+.25*(rock.b-.5)-.23*length(slope);
+                    ao=.55+.45*smoothstep(0.,2.,vWorldPos.y);
+                }
+                if(uSurface==4.){
+                    vec2 uv=fract(vUv*4.);
+                    vec2 windowUV=(uv-vec2(.5,.515625))/vec2(.625,.59375);
+                    ao=.52+.48*smoothstep(.1,1.85,vWorldPos.y);
+                    if(max(abs(windowUV.x),abs(windowUV.y))<.5){
+                        vec3 ray=vec3(dot(-V,vec3(N.z,0.,-N.x)),V.y,max(.01,dot(N,V)));
+                        vec3 hit=(.5*sign(ray)-vec3(windowUV,0.))/(ray+vec3(.0001));
+                        vec3 room=vec3(windowUV,0.)+ray*min(min(hit.x,hit.y),hit.z);
+                        float side=step(.498,max(abs(room.x),abs(room.y)));
+                        baseColor*=.96-.29*side-.24*step(.34,abs(room.x));
+                        if(uFogColor.b<.2&&baseColor.r>.32)baseColor*=2.75;
+                    }else{
+                        vec2 brick=vec2(dot(vWorldPos,vec3(N.z,0.,-N.x))*2.4,vWorldPos.y*5.6);
+                        brick.x+=.5*mod(floor(brick.y),2.);
+                        vec2 gap=abs(fract(brick)-.5);
+                        float grout=smoothstep(.436,.495,max(gap.x,gap.y));
+                        float grit=texture2D(uDetail,brick*.024).b;
+                        baseColor*=1.-(.19*grout+.15*(grit-.5))*(1.-smoothstep(8.,30.,distEye));
+                    }
+                }
+                if(uSurface==5. && distEye<25. && abs(N.y)<.9){
+                    vec2 st=vec2(dot(vWorldPos,vec3(N.z,0.,-N.x)),vWorldPos.y);
+                    vec4 patina=texture2D(uDetail,st*vec2(.18,.065));
+                    float rust=smoothstep(.64,.78,patina.a)*(1.-smoothstep(.1,1.7,st.y));
+                    baseColor=mix(baseColor,vec3(.38,.145,.055),rust*.72);
+                    baseColor*=1.-.19*smoothstep(.77,.87,texture2D(uDetail,st*vec2(.03,.55)).b);
+                }
                 // Hemisphere ambient (sky top + warm asphalt bounce bottom)
                 float hemi = N.y * 0.5 + 0.5;
                 vec3 ambient = mix(uGroundBounceColor, uAmbientColor, hemi) * baseColor;
@@ -137,8 +233,8 @@ class LitShaderProgram {
 
                 // Blinn-Phong specular + wet road boost
                 vec3 H = normalize(L + V);
-                float effectiveSpec = uSpecularStrength + uWetness * (1.0 - step(0.1, abs(N.x) + abs(N.z))) * 0.55;
-                float effectiveShine = max(uShininess, 4.0);
+                float effectiveSpec = uSurface==2.?mix(.09,.82,1.-rough):uSpecularStrength;
+                float effectiveShine = uSurface==2.?mix(124.,6.,rough):max(uShininess,4.);
                 float specPow = pow(max(dot(N, H), 0.0), effectiveShine);
                 vec3 specTint = mix(vec3(1.0), baseColor, uMetallic);
                 vec3 specular = uLightColor * specPow * effectiveSpec * specTint;
@@ -160,6 +256,16 @@ class LitShaderProgram {
                     ambient*=1.0-coat;
                     diffuse*=1.0-coat;
                     envTerm+=refl*coat*1.18;
+                }
+                if(uMetallic>.2 && uShininess>=45.){
+                    float varnish=.04+.96*pow(1.-nv,5.);
+                    diffuse*=1.-varnish;
+                    envTerm+=varnish*(.32*env+uLightColor*pow(max(dot(H,N),0.),220.)*4.);
+                }
+                ambient*=ao;
+                if(uFx.y>.5 && uSurface>0. && distEye<65.){
+                    float light=sunMask(vWorldPos+N*.045);
+                    diffuse*=light;specular*=light;ambient*=.71+.29*light;
                 }
                 diffuse *= 1.0 - uMetallic * 0.22;
                 // Very subtle paint grain, only on glossy surfaces.
@@ -189,6 +295,34 @@ class LitShaderProgram {
                 float fogFactor = clamp((camDist - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);
                 col = mix(col, uFogColor, fogFactor * fogFactor * 0.85 + fogFactor * 0.15);
 
+                if(uFx.w>.5 && uSurface>0. && (uSurface==3. || uFx.x>.5 || uWetness>.1)){
+                    float scattering=0.;
+                    float reach=min(distEye,180.);
+                    for(int k=0;k<5;k++){
+                        vec3 sampleP=uCameraPos-V*reach*(float(k)+.5)*.2;
+                        float density=texture2D(uDetail,sampleP.xz*.009+uClock*.0007).a;
+                        scattering+=density*exp(-.052*max(0.,sampleP.y))*.2;
+                    }
+                    float ray=pow(max(dot(-V,L),0.),18.);
+                    float mist=1.-exp(-scattering*reach*(uSurface==3.?.015:.005));
+                    col=mix(col,uFogColor+uLightColor*ray*1.55,mist);
+                }
+                if(uSurface==2. && pool>.01 && uFx.z>.5){
+                    vec2 coord=gl_FragCoord.xy*uPixel+ripple+(N.xz*.012);
+                    vec4 reflected=texture2D(uMirror,coord);
+                    col=mix(col,reflected.rgb,pool*reflected.a*(.54+.42*fresnel));
+                }
+                if(uSurface==6.){
+                    float width=.055+.42*vUv.y;
+                    float r=abs(vUv.x-.5)/width;
+                    opacity*=exp(-r*r*3.)*(1.-smoothstep(.02,1.,vUv.y));
+                }
+                if(uSurface==7.)opacity*=1.-smoothstep(.08,.5,length(vUv-.5));
+                if(uSurface==8.)opacity*=1.-smoothstep(0.,.5,abs(vUv.y-.5));
+                if(uFx.w>.5){
+                    col*=mix(vec3(.94,.995,1.075),vec3(1.055,1.01,.925),smoothstep(.15,.78,col.r));
+                    col=film(col)+(grain-.5)*.009;
+                }
                 gl_FragColor = vec4(col, opacity);
             }
         """.trimIndent()
@@ -265,7 +399,7 @@ class UnlitShaderProgram {
     }
 }
 
-private fun compileAndLink(vsCode: String, fsCode: String): Int {
+internal fun compileAndLink(vsCode: String, fsCode: String): Int {
     val vs = compileShader(GLES20.GL_VERTEX_SHADER, vsCode)
     val fs = compileShader(GLES20.GL_FRAGMENT_SHADER, fsCode)
     val program = GLES20.glCreateProgram()

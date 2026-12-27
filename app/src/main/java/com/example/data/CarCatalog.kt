@@ -14,7 +14,7 @@ object CarCatalog {
             wheelRadius = 0.30f,
             wheelWidth = 0.17f,
             clearance = 0.19f,
-            defaultColorRgb = 0x26A69A,
+            defaultColorRgb = 0x1263CC,
             baseHp = 76f,
             baseTorqueNm = 122f,
             weightKg = 980f,

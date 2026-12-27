@@ -3,7 +3,10 @@ fun cityCheck() {
     for(v in listOf(2f,20f)){val p=Walker(0f,0f,0f,0);p.step(.016f,0f,-6f,0f,6f,0f,2f,4f,v);check(p.down>0 && p.dead==(v>10));p.step(4f,10f,0f,10f,0f,0f,2f,4f,0f);check((p.down>0)==p.dead)}
     val stock=com.example.data.CarCatalog.cars
     check(stock.size==20 && stock.none{it.id in setOf("super_azar","suv_alborz")})
-    check(stock.count{it.priceToman<=80_000_000L && it.id !in com.example.data.PlayerProfile().ownedCarIds}>=5)
+    val start=com.example.data.PlayerProfile()
+    check(start.selectedCarId=="peykan_classic" && start.selectedCarId in start.ownedCarIds)
+    check(stock.count{it.priceToman<=80_000_000L && (it.id !in start.ownedCarIds || it.id==start.selectedCarId)}>=5)
+    check(start.ownedCarIds.containsAll(listOf("peugeot_405","peugeot_206","peugeot_pars","samand")))
     check(com.example.data.TuningLevels().costOf("engine")==3000000L)
     check(Iran.nearAhar(Iran.towns.last().x,Iran.towns.last().z))
     contactCheck()

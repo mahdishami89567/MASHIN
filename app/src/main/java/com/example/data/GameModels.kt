@@ -229,7 +229,7 @@ data class GameSettings(
     val steeringSensitivity:Float=1f,
     val trafficDensity: Float = 0.65f,
     val graphicsQuality: GraphicsQuality = GraphicsQuality.MEDIUM,
-    val timeOfDay: TimeOfDay = TimeOfDay.MORNING,
+    val timeOfDay: TimeOfDay = TimeOfDay.SUNSET,
     val weather: WeatherType = WeatherType.CLEAR,
     val leftLift: Float = 0f,
     val rightLift: Float = 0f,
@@ -256,8 +256,8 @@ data class PlayerProfile(
     val bestDriftScore: Int = 0,
     val bestTrafficScore: Int = 0,
     val bestTimeTrialSec: Float = 0f,
-    val ownedCarIds: Set<String> = setOf("samand","peugeot_405","peugeot_206","peugeot_pars"),
-    val selectedCarId: String = "peugeot_405",
+    val ownedCarIds: Set<String> = setOf("peykan_classic","samand","peugeot_405","peugeot_206","peugeot_pars"),
+    val selectedCarId: String = "peykan_classic",
 )
 
 data class HudTelemetry(

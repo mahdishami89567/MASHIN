@@ -18,6 +18,7 @@ data class CheckpointGate(val x: Float, val z: Float, val yawDeg: Float)
 data class MinimapBuilding(val minX: Float, val maxX: Float, val minZ: Float, val maxZ: Float)
 
 class CityScene(
+    val lampCenters:List<LampPosition>,
     val shadeMesh: GpuMesh,
     val groundGrassMesh: GpuMesh,
     val roadsMesh: GpuMesh,
@@ -76,6 +77,7 @@ object CityBuilder {
 
         val colliders = mutableListOf<AabbCollider>()
         val posts = mutableListOf<AabbCollider>()
+        val lampCenters=mutableListOf<LampPosition>()
         val miniBlds = mutableListOf<MinimapBuilding>()
         val signs = mutableListOf<SignPlacement>()
 
@@ -236,7 +238,7 @@ object CityBuilder {
             }
         }
 
-        Routes.build(roads,props)
+        Routes.build(roads,props,mountains)
         // Outer boulevard, local streets and the north tunnel.
         for(axis in listOf(-500f,-350f,-220f,220f,350f,500f)){
             val width=Streets.width(axis)
@@ -262,7 +264,7 @@ object CityBuilder {
                     markings.planeY(x,.033f,z+row,55f,.13f,.91f,.92f,.9f)
                 addBuilding(bldB,roofs,colliders,miniBlds,signs,x+23f,z-18f,4f,5f,3.8f,9,180f)
                 for(side in listOf(-1f,1f))for(k in listOf(-18f,0f,18f)){
-                    addStreetLamp(posts,props,lamps,x+side*29f,z+k)
+                    addStreetLamp(lampCenters,posts,props,lamps,x+side*29f,z+k)
                 }
                 continue
             }
@@ -297,16 +299,16 @@ object CityBuilder {
             }
         // Street lights along main boulevards
         for (p in listOf(-85f, -55f, 55f, 85f)) {
-            addStreetLamp(posts,props, lamps, ROAD_HALF_W + 1.2f, p)
-            addStreetLamp(posts,props, lamps, -ROAD_HALF_W - 1.2f, p)
-            addStreetLamp(posts,props, lamps, p, ROAD_HALF_W + 1.2f)
-            addStreetLamp(posts,props, lamps, p, -ROAD_HALF_W - 1.2f)
+            addStreetLamp(lampCenters,posts,props, lamps, ROAD_HALF_W + 1.2f, p)
+            addStreetLamp(lampCenters,posts,props, lamps, -ROAD_HALF_W - 1.2f, p)
+            addStreetLamp(lampCenters,posts,props, lamps, p, ROAD_HALF_W + 1.2f)
+            addStreetLamp(lampCenters,posts,props, lamps, p, -ROAD_HALF_W - 1.2f)
         }
         for (p in listOf(-70f, 0f, 70f)) {
-            addStreetLamp(posts,props, lamps, RING_OFFSET + ROAD_HALF_W + 1.2f, p)
-            addStreetLamp(posts,props, lamps, -RING_OFFSET - ROAD_HALF_W - 1.2f, p)
-            addStreetLamp(posts,props, lamps, p, RING_OFFSET + ROAD_HALF_W + 1.2f)
-            addStreetLamp(posts,props, lamps, p, -RING_OFFSET - ROAD_HALF_W - 1.2f)
+            addStreetLamp(lampCenters,posts,props, lamps, RING_OFFSET + ROAD_HALF_W + 1.2f, p)
+            addStreetLamp(lampCenters,posts,props, lamps, -RING_OFFSET - ROAD_HALF_W - 1.2f, p)
+            addStreetLamp(lampCenters,posts,props, lamps, p, RING_OFFSET + ROAD_HALF_W + 1.2f)
+            addStreetLamp(lampCenters,posts,props, lamps, p, -RING_OFFSET - ROAD_HALF_W - 1.2f)
         }
 
         // Speed bumps along main avenues for visual richness
@@ -377,6 +379,7 @@ object CityBuilder {
         )
 
         return CityScene(
+            lampCenters=lampCenters,
             shadeMesh = MeshBuilder().apply {
                 for(b in miniBlds){
                     val dx=-(b.maxX-b.minX)*0.48f
@@ -552,11 +555,12 @@ object CityBuilder {
         }
     }
 
-    private fun addStreetLamp(posts: MutableList<AabbCollider>, props: MeshBuilder, lamps: MeshBuilder, x: Float, z: Float) {
+    private fun addStreetLamp(centers:MutableList<LampPosition>,posts: MutableList<AabbCollider>, props: MeshBuilder, lamps: MeshBuilder, x: Float, z: Float) {
         posts.postBase(x,z,.16f)
         props.cylinderY(x, 0f, 6.8f, z, 0.16f, 0.10f, 6, 0.30f, 0.33f, 0.38f)
         val armDir = if (x > 0) -1f else 1f
         props.box(x + armDir * 0.9f, 6.7f, z, 1.8f, 0.16f, 0.18f, 0.30f, 0.33f, 0.38f)
+        centers.add(LampPosition(x+armDir*1.6f,6.55f,z))
         lamps.box(x + armDir * 1.6f, 6.55f, z, 0.65f, 0.18f, 0.36f, 1.0f, 0.88f, 0.62f)
     }
 }

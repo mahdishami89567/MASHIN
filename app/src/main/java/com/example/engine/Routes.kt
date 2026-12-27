@@ -14,7 +14,7 @@ object Routes {
         val slope=(1f-((abs(z-passZ(x))-7f)/13f).coerceIn(0f,1f))
         return passY(x)*slope
     }
-    fun build(road:MeshBuilder,props:MeshBuilder){
+    fun build(road:MeshBuilder,props:MeshBuilder,rocks:MeshBuilder){
         for(i in -88 until 88 step 2){
             val z=i.toFloat();val y=bridge(z)+0.024f;val h=bridge(z+2f)+0.024f
             road.quad(342f,h,z+2f,358f,h,z+2f,358f,y,z,342f,y,z,1f,1f,1f,0f,1f,1f,0f)
@@ -30,7 +30,7 @@ object Routes {
                 props.quadDoubleSided(a,h,z+7*s,b,k,w+7*s,b,-0.02f,w+20*s,a,-0.02f,z+20*s,0.38f,0.34f,0.26f)
                 if(i%12==0)props.box(a,h+0.35f,z+6.9f*s,0.18f,0.7f,0.2f,0.9f,0.76f,0.33f)
             }
-            if(i%20==0)props.cylinderY(a,0f,h+10f+6f*sin(a),z+27f,16f,3f,8,0.38f,0.33f,0.3f)
+            if(i%20==0)rocks.cylinderY(a,0f,h+10f+6f*sin(a),z+27f,16f,3f,8,0.38f,0.33f,0.3f)
         }
     }
 }

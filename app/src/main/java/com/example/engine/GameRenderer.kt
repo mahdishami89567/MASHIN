@@ -88,6 +88,8 @@ class GameRenderer(
     // Physics & animation state (GL thread only)
     val physics = VehiclePhysics(CarCatalog.cars.first(), TuningLevels())
     private var lastFrameMs = 0L
+    private lateinit var cinema:Cinema
+    private var auxiliary=false
     private var animTimeSec = 0f
     private var camX = 0f; private var camY = 3.2f; private var camZ = -72f
     private var camLookX = 0f; private var camLookY = 1.1f; private var camLookZ = -65f
@@ -141,6 +143,7 @@ class GameRenderer(
 
         onLoadProgress(0.18f, "آماده‌سازی موتور سه‌بعدی...")
         litShader = LitShaderProgram()
+        cinema=Cinema(litShader.programId)
         unlitShader = UnlitShaderProgram()
 
         onLoadProgress(0.42f, "تولید بافت‌های آسفالت، ساختمان و تابلوها...")
@@ -179,6 +182,7 @@ class GameRenderer(
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
+        cinema.size(width,height)
         aspectRatio = width.toFloat() / height.coerceAtLeast(1).toFloat()
         Matrix.perspectiveM(projMatrix, 0, currentFov, aspectRatio, 0.18f, activeSettings.graphicsQuality.drawDistance + 160f)
     }
@@ -428,7 +432,7 @@ class GameRenderer(
                 if (physics.nosActive) {
                     val exX = physics.x + fwdX * model.exhaustZ + leftX * model.exhaustX
                     val exZ = physics.z + fwdZ * model.exhaustZ + leftZ * model.exhaustX
-                    particles.emit(exX, model.spec.clearance + 0.16f, exZ, -fwdX * 5f, 0.2f, -fwdZ * 5f, 0.20f, 0.12f, 0.85f, 1.0f, 0.24f)
+                    particles.emit(exX, physics.y + model.spec.clearance + 0.16f, exZ, -fwdX * 5f, 0.2f, -fwdZ * 5f, 0.20f, 0.12f, 0.85f, 1.0f, 0.24f)
                 }
             }
 
@@ -492,10 +496,69 @@ class GameRenderer(
             wetness = wetness,
         )
 
+        val blinkOn=((animTimeSec*2.4f).toInt()%2==0)
+        fun player(){
+        drawCar(
+            model = model,
+            cust = cust,
+            worldX = physics.x, worldY = physics.y, worldZ = physics.z,
+            yawRad = physics.yawRad,
+            pitchDeg = physics.pitchDeg,
+            rollDeg = physics.rollDeg,
+            wheelSpinDeg = physics.wheelSpinDeg,
+            steerRad = physics.steerVisualRad,
+            lightsOn = effectiveHeadlights,
+            highBeam = highBeamOn && effectiveHeadlights,
+            braking = physics.isBraking,
+            reversing = physics.gear == -1,
+            leftSig = (leftSignal || hazardOn) && blinkOn,
+            rightSig = (rightSignal || hazardOn) && blinkOn,
+            wiperDeg = wiperAngle,
+            isGarage = false,
+        )
+
+        }
+        fun signs(){
+        // Persian shopfront & road signs
+        for (sp in city.signs) {
+            val sx=camX-sp.x
+            val sz=camZ-sp.z
+            val signDistance=minOf(settings.graphicsQuality.drawDistance,if(sp.w>6f)240f else 130f)
+            if(sx*sx+sz*sz>signDistance*signDistance)continue
+            if(when(sp.yawDeg){180f->sz>0f;0f->sz<0f;90f->sx<0f;else->sx>0f})continue
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, sp.x, sp.y, sp.z)
+            Matrix.rotateM(modelMatrix, 0, sp.yawDeg, 0f, 1f, 0f)
+            Matrix.scaleM(modelMatrix, 0, sp.w, sp.h, 1f)
+            val tex = if (sp.isRoadSign) textures.roadSignTex[sp.texIndex] else textures.shopSigns[sp.texIndex % textures.shopSigns.size]
+            val sigGlow = if (settings.timeOfDay == TimeOfDay.NIGHT) 0.72f else 0.46f
+            drawLitMesh(city.signQuadMesh, modelMatrix, 1f, 1f, 1f, false, tex, 0.08f, -1f, 0f, sigGlow, sigGlow, sigGlow, 1f)
+        }
+
+        }
+        val dusk=settings.timeOfDay==TimeOfDay.SUNSET
+        val puddles=wetness>0f && cameraMode!=CameraMode.COCKPIT
+        if(settings.graphicsQuality.shadowsEnabled && (dusk||puddles)){
+            auxiliary=true
+            cinema.passes(vpMatrix,physics.x,physics.y,physics.z,env.lightDirX,env.lightDirY,env.lightDirZ,dusk,puddles,{
+                Matrix.setIdentityM(modelMatrix,0)
+                fun caster(mesh:GpuMesh)=drawLitMesh(mesh,modelMatrix,1f,1f,1f,false,0,0f,1f,0f,0f,0f,0f,1f)
+                caster(city.buildingsMeshA);caster(city.buildingsMeshB);caster(city.propsMesh)
+                caster(city.mountainMesh);caster(city.foliageMesh)
+                player()
+            },{
+                signs()
+                player()
+            })
+            auxiliary=false
+        }
         // Draw Iranian city environment
         Matrix.setIdentityM(modelMatrix, 0)
+        cinema.material(1)
         drawLitMesh(city.groundGrassMesh, modelMatrix, 1f, 1f, 1f, false, textures.grassTex, 0.04f, 4f, 0f, 0f, 0f, 0f, 1f)
+        cinema.material(2)
         drawLitMesh(city.roadsMesh, modelMatrix, 1f, 1f, 1f, false, textures.roadTex, 0.18f + wetness * 0.45f, 14f, 0f, 0f, 0f, 0f, 1f)
+        cinema.material(9)
         drawLitMesh(city.markingsMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.15f, 8f, 0f, 0f, 0f, 0f, 1f)
         drawLitMesh(city.sidewalksMesh, modelMatrix, 1f, 1f, 1f, false, textures.sidewalkTex, 0.08f, 6f, 0f, 0f, 0f, 0f, 1f)
 
@@ -509,12 +572,17 @@ class GameRenderer(
         val bTexA = if (settings.timeOfDay == TimeOfDay.NIGHT) textures.buildingNightTexA else textures.buildingDayTexA
         val bTexB = if (settings.timeOfDay == TimeOfDay.NIGHT) textures.buildingNightTexB else textures.buildingDayTexB
         val bEmissive = if (settings.timeOfDay == TimeOfDay.NIGHT) 0.30f else 0.0f
+        cinema.material(4)
         drawLitMesh(city.buildingsMeshA, modelMatrix, 1f, 1f, 1f, false, bTexA, 0.10f, 10f, 0f, bEmissive * 0.9f, bEmissive * 0.8f, bEmissive * 0.5f, 1f)
         drawLitMesh(city.buildingsMeshB, modelMatrix, 1f, 1f, 1f, false, bTexB, 0.12f, 12f, 0f, bEmissive * 0.8f, bEmissive * 0.85f, bEmissive * 0.9f, 1f)
+        cinema.material(5)
         drawLitMesh(city.roofsAndTrimMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.12f, 8f, 0f, 0f, 0f, 0f, 1f)
         drawLitMesh(city.propsMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.16f, 10f, 0f, 0f, 0f, 0f, 1f)
+        cinema.material(9)
         drawLitMesh(city.foliageMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.04f, 4f, 0f, 0f, 0f, 0f, 1f)
+        cinema.material(3)
         drawLitMesh(city.mountainMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.02f, 4f, 0f, 0f, 0f, 0f, 1f)
+        cinema.material(0)
         drawLitMesh(
             city.lampBulbsMesh, modelMatrix, 1f, 1f, 1f, true, 0, 0.2f, 8f, 0f,
             nightBoost * 1.0f, nightBoost * 0.82f, nightBoost * 0.45f, 1f,
@@ -533,22 +601,7 @@ class GameRenderer(
                 if(phase<=1)1f else .02f,if(phase==2)1f else if(phase==1).64f else .02f,.025f,1f)
         }
 
-        // Persian shopfront & road signs
-        for (sp in city.signs) {
-            val sx=camX-sp.x
-            val sz=camZ-sp.z
-            val signDistance=minOf(settings.graphicsQuality.drawDistance,if(sp.w>6f)240f else 130f)
-            if(sx*sx+sz*sz>signDistance*signDistance)continue
-            if(when(sp.yawDeg){180f->sz>0f;0f->sz<0f;90f->sx<0f;else->sx>0f})continue
-            Matrix.setIdentityM(modelMatrix, 0)
-            Matrix.translateM(modelMatrix, 0, sp.x, sp.y, sp.z)
-            Matrix.rotateM(modelMatrix, 0, sp.yawDeg, 0f, 1f, 0f)
-            Matrix.scaleM(modelMatrix, 0, sp.w, sp.h, 1f)
-            val tex = if (sp.isRoadSign) textures.roadSignTex[sp.texIndex] else textures.shopSigns[sp.texIndex % textures.shopSigns.size]
-            val sigGlow = if (settings.timeOfDay == TimeOfDay.NIGHT) 0.72f else 0.46f
-            drawLitMesh(city.signQuadMesh, modelMatrix, 1f, 1f, 1f, false, tex, 0.08f, -1f, 0f, sigGlow, sigGlow, sigGlow, 1f)
-        }
-
+        signs()
         // Active Time-Trial Checkpoint Arch
         if (activeMode == GameMode.TIME_TRIAL && !modeFinished && checkpointIdx < city.checkpoints.size) {
             val cp = city.checkpoints[checkpointIdx]
@@ -594,26 +647,51 @@ class GameRenderer(
             drawSimpleTrafficCar(tModel, tc, effectiveHeadlights)
         }
 
-        // Draw Player car (skip outer shell clipping inside cockpit? keep interior visible!)
-        val blinkOn = ((animTimeSec * 2.4f).toInt() % 2 == 0)
-        drawCar(
-            model = model,
-            cust = cust,
-            worldX = physics.x, worldY = physics.y, worldZ = physics.z,
-            yawRad = physics.yawRad,
-            pitchDeg = physics.pitchDeg,
-            rollDeg = physics.rollDeg,
-            wheelSpinDeg = physics.wheelSpinDeg,
-            steerRad = physics.steerVisualRad,
-            lightsOn = effectiveHeadlights,
-            highBeam = highBeamOn && effectiveHeadlights,
-            braking = physics.isBraking,
-            reversing = physics.gear == -1,
-            leftSig = (leftSignal || hazardOn) && blinkOn,
-            rightSig = (rightSignal || hazardOn) && blinkOn,
-            wiperDeg = wiperAngle,
-            isGarage = false,
-        )
+        val quality=settings.graphicsQuality.shadowsEnabled
+        val wet=settings.weather==WeatherType.RAIN
+        if(quality && (nightBoost>0f || wet || settings.weather==WeatherType.FOG)){
+            GLES20.glDepthMask(false)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE)
+            for(lamp in city.lampCenters){
+                val dx=camX-lamp.x;val dz=camZ-lamp.z
+                if(dx*dx+dz*dz>62f*62f)continue
+                Matrix.setIdentityM(modelMatrix,0)
+                Matrix.translateM(modelMatrix,0,lamp.x,lamp.y,lamp.z)
+                Matrix.rotateM(modelMatrix,0,atan2(dx,dz)*57.29578f,0f,1f,0f)
+                Matrix.scaleM(modelMatrix,0,1.45f,1.45f,1f)
+                cinema.material(7)
+                drawLitMesh(city.signQuadMesh,modelMatrix,0f,0f,0f,false,0,0f,1f,0f,1f,.65f,.23f,.52f)
+                Matrix.translateM(modelMatrix,0,0f,-2.21f,0f)
+                Matrix.scaleM(modelMatrix,0,3.6f,4.42f,1f)
+                cinema.material(6)
+                drawLitMesh(city.signQuadMesh,modelMatrix,0f,0f,0f,false,0,0f,1f,0f,.96f,.62f,.35f,if(wet||settings.weather==WeatherType.FOG).25f else .085f)
+            }
+            cinema.material(0)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            GLES20.glDepthMask(true)
+        }
+        cinema.motion(abs(speedKmh),physics.yawRad,quality)
+        player()
+        if(physics.nosActive && quality){
+            GLES20.glDepthMask(false)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE)
+            Matrix.setIdentityM(modelMatrix,0)
+            Matrix.translateM(modelMatrix,0,physics.x,physics.y+model.spec.clearance+model.exhaustY,physics.z)
+            Matrix.rotateM(modelMatrix,0,physics.yawRad*57.29578f,0f,1f,0f)
+            Matrix.translateM(modelMatrix,0,model.exhaustX,0f,model.exhaustZ)
+            cinema.material(7)
+            for(i in 0..7){
+                val t=i/7f
+                modelMatrix.copyInto(subMatrix)
+                Matrix.translateM(subMatrix,0,0f,.035f*t,-t*(.71f+.12f*sin(animTimeSec*56)))
+                val r=if(i==0).72f else .25f-.16f*t
+                Matrix.scaleM(subMatrix,0,r,r,1f)
+                drawLitMesh(city.signQuadMesh,subMatrix,0f,0f,0f,false,0,0f,1f,0f,.12f+t,.64f,3f,if(i==0).42f else .98f)
+            }
+            cinema.material(0)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            GLES20.glDepthMask(true)
+        }
 
         // Particles & Rain
         if (settings.graphicsQuality.particlesEnabled) {
@@ -623,6 +701,8 @@ class GameRenderer(
             particles.drawRain(unlitShader, vpMatrix, physics.x, physics.z, settings.graphicsQuality.rainCount, rawDt)
         }
 
+        if(quality && (wet || physics.nosActive || settings.timeOfDay==TimeOfDay.NIGHT))
+            cinema.finish(animTimeSec,wet)
         // Emit HUD telemetry at ~20Hz so UI stays buttery smooth
         hudEmitAccum += rawDt
         if (hudEmitAccum >= 0.05f) {
@@ -870,13 +950,13 @@ class GameRenderer(
         Matrix.rotateM(modelMatrix, 0, Math.toDegrees(yawRad.toDouble()).toFloat(), 0f, 1f, 0f)
 
         // Contact Shadow
-        if (activeSettings.graphicsQuality.shadowsEnabled || isGarage) {
+        if (!auxiliary && (activeSettings.graphicsQuality.shadowsEnabled || isGarage)) {
             GLES20.glDepthMask(false)
             drawLitMesh(model.shadowQuad, modelMatrix, 0f, 0f, 0f, false, textures.softShadowTex, 0f, 1f, 0f, 0f, 0f, 0f, 0.78f)
             GLES20.glDepthMask(true)
         }
         // Neon underglow
-        if (cust.neonEnabled) {
+        if (!auxiliary && cust.neonEnabled) {
             drawLitMesh(
                 model.neonQuad, modelMatrix,
                 neonCol[0], neonCol[1], neonCol[2], false, 0,
@@ -1149,6 +1229,8 @@ class GameRenderer(
         hlOn: Boolean,
         wetness: Float,
     ) {
+        cinema.reset(!isGarageMode && activeSettings.timeOfDay==TimeOfDay.SUNSET,activeSettings.graphicsQuality.shadowsEnabled)
+        cinema.clock(animTimeSec)
         GLES20.glUniform3f(litShader.uLightDir, env.lightDirX, env.lightDirY, env.lightDirZ)
         GLES20.glUniform3f(litShader.uLightColor, env.lightR, env.lightG, env.lightB)
         GLES20.glUniform3f(litShader.uAmbientColor, env.ambR, env.ambG, env.ambB)
@@ -1208,7 +1290,7 @@ class GameRenderer(
         val base = when (time) {
             TimeOfDay.MORNING -> SceneLighting(0.62f, 0.76f, 0.92f, 0.7f, 0.55f, 0.4f, 0.95f, 0.90f, 0.82f, 0.45f, 0.50f, 0.60f, 0.24f, 0.22f, 0.20f, drawDist * 0.45f, drawDist)
             TimeOfDay.NOON -> SceneLighting(0.46f, 0.72f, 0.96f, 0.3f, 0.95f, 0.25f, 1.05f, 1.03f, 0.98f, 0.48f, 0.56f, 0.66f, 0.28f, 0.26f, 0.24f, drawDist * 0.52f, drawDist)
-            TimeOfDay.SUNSET -> SceneLighting(0.86f, 0.48f, 0.32f, -0.78f, 0.28f, 0.55f, 1.05f, 0.66f, 0.42f, 0.42f, 0.34f, 0.42f, 0.24f, 0.16f, 0.14f, drawDist * 0.38f, drawDist * 0.95f)
+            TimeOfDay.SUNSET -> SceneLighting(0.86f, 0.55f, 0.42f, -0.48f, 0.225f, 0.85f, 1.32f, 0.84f, 0.54f, 0.51f, 0.45f, 0.49f, 0.24f, 0.16f, 0.14f, drawDist * 0.38f, drawDist * 0.95f)
             TimeOfDay.NIGHT -> SceneLighting(0.04f, 0.06f, 0.12f, -0.3f, 0.85f, 0.45f, 0.26f, 0.32f, 0.46f, 0.16f, 0.19f, 0.28f, 0.08f, 0.08f, 0.10f, drawDist * 0.28f, drawDist * 0.80f)
         }
         return when (weather) {
