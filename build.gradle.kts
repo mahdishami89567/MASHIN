@@ -13,8 +13,8 @@ project(":app") {
     pluginManager.withPlugin("com.android.application") {
         app.extensions.getByType(com.android.build.api.variant.ApplicationAndroidComponentsExtension::class.java)
             .finalizeDsl { android ->
-                android.defaultConfig.versionCode = 4
-                android.defaultConfig.versionName = "1.3"
+                android.defaultConfig.versionCode = 5
+                android.defaultConfig.versionName = "1.4"
             }
     }
 }

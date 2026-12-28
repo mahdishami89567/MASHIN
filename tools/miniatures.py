@@ -7,6 +7,9 @@ for stale in out.glob("*.png"): stale.unlink()
 W,H=352,160
 def chunk(tag,b):
  return struct.pack('>I',len(b))+tag+b+struct.pack('>I',zlib.crc32(tag+b))
+paint={'nissan_blue':(.08,.39,.87),'peykan_classic':(.08,.39,.87),
+       'peugeot_207':(.22,.46,.64),'tara_v4':(.32,.42,.48),
+       'shahin':(.39,.44,.5),'quick':(.78,.81,.85),'tiba':(.67,.56,.50)}
 def render(path):
  raw=path.read_bytes()
  n=struct.unpack_from('<I',raw,12)[0]
@@ -22,11 +25,11 @@ def render(path):
   dx,dy,dz=node['translation']
   for x,y,z,a,b,c,_,__,r,g,t in struct.iter_unpack('<11f',raw[off:off+view['byteLength']]):
    x+=dx;y+=dy;z+=dz
-   if path.stem in ("nissan_blue","peykan_classic") and name in ("bodyMesh","roofMesh","rightDoorMesh","leftDoorMesh","trunkMesh","hoodMesh"):r,g,t=r*.08,g*.39,t*.87
+   if path.stem in paint and name in ("bodyMesh","roofMesh","rightDoorMesh","leftDoorMesh","trunkMesh","hoodMesh"):r,g,t=(v*k for v,k in zip((r,g,t),paint[path.stem]))
    if 'glass' in name.lower():r,g,t=.13,.18,.24
    if 'tire' in name.lower():r,g,t=.095,.10,.12
    if name.lower().startswith('rim'):r,g,t=.82,.85,.89
-   shade=125+90*max(0,b)+65*abs(a)+32*abs(c)
+   shade=125+90*(abs(b) if name=="roofMesh" else max(0,b))+65*abs(a)+32*abs(c)
    pts.append((.77*x-.638*z,-.986*y+.16*(.638*x+.77*z),.638*x+.77*z+.16*y,
      bytes([min(255,max(0,int(ch*shade))) for ch in (r,g,t)])+b'\xff'))
  xmin=min(p[0] for p in pts);xmax=max(p[0] for p in pts)

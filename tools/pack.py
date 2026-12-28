@@ -16,8 +16,12 @@ for file in files:
         shell=shell.with_name('peugeot_405.zip')
     # Newer shells are stored base64-encoded (<name>.zip.b64) so they can be
     # published through text-only tooling; decode transparently here.
+    # The 207i shares the downloaded 206 platform. Use purpose-built panels
+    # on the five Iranian chassis, without importing unrelated donor bodies.
+    if d.name=='peugeot_207':shell=shell.with_name('peugeot_206.zip')
     encoded=shell.with_name(shell.name+'.b64')
     has_shell=shell.exists() or encoded.exists()
+    if d.name in ('quick','tiba','nissan_blue','tara_v4','shahin'):has_shell=False
     if has_shell:
         source=shell if shell.exists() else io.BytesIO(base64.b64decode(encoded.read_text()))
         with zipfile.ZipFile(source) as f:
@@ -26,9 +30,9 @@ for file in files:
                 (d/name).write_bytes(f.read(name))
     wb,w,ww,r,c=map(float,file.read_text().split())
     import coachwork
-    if not has_shell or d.name=='peugeot_206':
+    if not has_shell or d.name in ('peugeot_206','peugeot_207'):
         coachwork.build(d,wb,w,ww,r,c)
-    if d.name in ('drift_coupe_rwd','peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','r8_track','paykan_deluxe','atlas_4x4','nissan_blue','tara_v4','peugeot_207','quick','tiba','shahin'):
+    if d.name in ('drift_coupe_rwd','peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','r8_track','paykan_deluxe','atlas_4x4'):
         # Build active emitters from the real lens surfaces rather than leaving generic
         # floating blocks from the procedural rig. Preserve the signals and brake functions.
         def light_overlay(source,predicate,color):
@@ -67,7 +71,7 @@ for file in files:
         for k in range(0,len(raw),44):
             x,y,z,a,b,e=struct.unpack_from('<6f',raw,k)
             # Match the replacement bumpers and keep the cabin inside the narrow rally shell.
-            if has_shell and d.name in ('peugeot_pars','pars_turbo','peugeot_405','peugeot_206'):
+            if has_shell and d.name in ('peugeot_pars','pars_turbo','peugeot_405','peugeot_206','peugeot_207'):
                 sedan=pars or d.name=='peugeot_405'
                 if pars and name in ('headlightsMesh','bodyMesh','trimMesh','hoodMesh','plateFrontMesh'):
                     # Work in chassis coordinates so adjoining hood and fender edges stay aligned.
@@ -94,7 +98,7 @@ for file in files:
                     if name=='interiorMesh' and abs(x)>.56:
                         x=math.copysign(.56+(abs(x)-.56)*.46,x)
                 struct.pack_into('<3f',raw,k,x,y,z)
-            if d.name in ('drift_coupe_rwd','peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','r8_track','paykan_deluxe','atlas_4x4','nissan_blue','tara_v4','peugeot_207','quick','tiba','shahin'):
+            if d.name in ('drift_coupe_rwd','peykan_classic','dena_plus_turbo','samand','samand_soren','gallardo','r8_v10','r8_track','paykan_deluxe','atlas_4x4'):
                 lengths={'drift_coupe_rwd':4.46,'peykan_classic':4.28,'dena_plus_turbo':4.56,'samand':4.502,'samand_soren':4.502,'gallardo':4.34,'r8_v10':4.43,'r8_track':4.43,'atlas_4x4':4.75,'paykan_deluxe':4.32,'nissan_blue':4.69,'tara_v4':4.51,'peugeot_207':3.872,'quick':3.989,'tiba':4.105,'shahin':4.446}
                 if name in ('plateFrontMesh','plateRearMesh'):
                     front=name=='plateFrontMesh'

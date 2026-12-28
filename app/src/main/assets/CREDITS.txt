@@ -46,11 +46,12 @@ Car Engine from behind (Megane Renault) — erwil, CC0 https://freesound.org/peo
 Audi R8 Idling Reving Backfire.wav — Jonas_Jocys, CC BY 4.0 https://freesound.org/people/Jonas_Jocys/sounds/457733/
 https://creativecommons.org/licenses/by/4.0/ • https://creativecommons.org/publicdomain/zero/1.0/
 
-Downloaded exteriors for the remaining fleet, CC BY 4.0
+The 207i uses the credited thcyrax 206 above with custom grille, headlights,
+bumper inserts and taillights. The five other local vehicles use custom
+coachwork generated for MAKOOS. All six are artistic approximations.
+
+Archived donor models in tools/shells (unused in this release), CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/ , via AllenAI Objaverse.
-No freely downloadable CC-licensed model of the IKCO Tara, Saipa Shahin, Saipa Quick
-or Saipa Tiba was found, so the closest licensed equivalent bodies below are
-used as approximations to those in-game names, not precise scans:
 Nissan Abi (nissan_blue): Toyota Hilux Low Poly by sebodeweb
 https://sketchfab.com/3d-models/87dc5e8d45724fe6b4b68b1f432976fc
 Tara (tara_v4): Honda City RS by 3DHA
