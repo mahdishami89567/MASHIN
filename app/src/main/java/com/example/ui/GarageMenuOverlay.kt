@@ -153,10 +153,17 @@ fun GarageMenuOverlay(
                 val surface=Color(0xEC131C28)
                 val line=Color(0x38CEE3FC)
                 val ready=profile.lastDaily<vm.rewardDay() || profile.lastSpin<vm.rewardDay()
+                // Labelled pill buttons: icon-only controls are hard to guess,
+                // so every top-bar action carries its Persian name.
                 @Composable fun tool(icon:ImageVector,name:String,accent:Boolean=false,press:()->Unit){
-                    Box(Modifier.size(48.dp).clip(tile).background(surface)
+                    Box(Modifier.height(48.dp).clip(tile).background(surface)
                         .border(1.dp,line,tile).clickable(onClick=press),contentAlignment=Alignment.Center){
-                        Icon(icon,name,tint=if(accent)yellow else Color.White,modifier=Modifier.size(23.dp))
+                        Row(Modifier.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                            Icon(icon,name,tint=if(accent)yellow else Color.White,modifier=Modifier.size(22.dp))
+                            if(!small)Text(name,color=Color.White,fontSize=13.sp,lineHeight=18.sp,
+                                fontWeight=FontWeight.Medium,maxLines=1)
+                        }
                         if(accent)Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(6.dp).background(yellow,CircleShape))
                     }
                 }
@@ -174,8 +181,10 @@ fun GarageMenuOverlay(
                     Column(Modifier.weight(1.12f),horizontalAlignment=Alignment.CenterHorizontally){
                         Text(title,color=Color.White,fontSize=if(small)19.sp else 24.sp,lineHeight=if(small)26.sp else 33.sp,
                             fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        Text(persian(effHp.toString())+" اسب بخار   •   "+persian(effTop.toString())+" کیلومتر بر ساعت",
+                        Text(carSpec.categoryFa+"  •  "+persian(effHp.toString())+" اسب بخار   •   "+persian(effTop.toString())+" کیلومتر بر ساعت",
                             color=Color(0xffd0dbea),fontSize=if(small)11.sp else 13.sp,lineHeight=18.sp,maxLines=1)
+                        if(cars.size>1)Text("ماشین "+persian((current+1).toString())+" از "+persian(cars.size.toString())+"  •  با فلش‌ها عوض کن",
+                            color=yellow,fontSize=11.sp,lineHeight=16.sp,fontWeight=FontWeight.Medium,maxLines=1)
                     }
                     Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
                         if(small)tool(Icons.Default.Person,"پروفایل"){vm.openSheet(GarageSheet.PROFILE)}
@@ -193,6 +202,10 @@ fun GarageMenuOverlay(
                     }
                 }
                 if(activeSheet==GarageSheet.NONE){
+                    Text("برای چرخاندن ماشین بکشید",color=Color(0xffd0dbea),fontSize=11.sp,lineHeight=16.sp,
+                        modifier=Modifier.align(Alignment.BottomStart).padding(bottom=navHeight+10.dp)
+                            .clip(tile).background(surface).border(1.dp,line,tile)
+                            .padding(horizontal=10.dp,vertical=7.dp))
                     Text("۳۶۰°",color=if(spinning)yellow else Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold,
                         modifier=Modifier.align(Alignment.BottomEnd).padding(bottom=navHeight+10.dp)
                             .clip(tile).background(surface).border(1.dp,line,tile)
@@ -228,9 +241,10 @@ fun GarageMenuOverlay(
                             .background(Brush.horizontalGradient(listOf(Color(0xffffad27),Color(0xffffce58))))
                             .testTag("start_driving_button").clickable{vm.openSheet(GarageSheet.START)},
                             horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-                            Icon(Icons.Default.PlayArrow,null,tint=ink,modifier=Modifier.size(if(small)22.dp else 32.dp))
+                            Icon(Icons.Default.PlayArrow,null,tint=ink,modifier=Modifier.size(if(small)24.dp else 34.dp))
                             Column(horizontalAlignment=Alignment.CenterHorizontally){
-                                Text("شروع رانندگی",color=ink,fontWeight=FontWeight.Bold,fontSize=if(small)15.sp else 19.sp,lineHeight=24.sp,maxLines=1)
+                                Text("شروع رانندگی",color=ink,fontWeight=FontWeight.Bold,fontSize=if(small)16.sp else 20.sp,lineHeight=24.sp,maxLines=1)
+                                if(!small)Text(activeMode.titleFa,color=ink.copy(alpha=0.72f),fontSize=11.sp,lineHeight=15.sp,maxLines=1)
                             }
                         }
                     }

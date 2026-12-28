@@ -45,3 +45,26 @@ engine_idle_loop_2.wav — RichieMcMullen, CC0 https://freesound.org/people/Rich
 Car Engine from behind (Megane Renault) — erwil, CC0 https://freesound.org/people/erwil/sounds/545829/
 Audi R8 Idling Reving Backfire.wav — Jonas_Jocys, CC BY 4.0 https://freesound.org/people/Jonas_Jocys/sounds/457733/
 https://creativecommons.org/licenses/by/4.0/ • https://creativecommons.org/publicdomain/zero/1.0/
+
+Downloaded exteriors for the remaining fleet, CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/ , via AllenAI Objaverse.
+No freely downloadable CC-licensed model of the IKCO Tara, Saipa Shahin, Saipa Quick
+or Saipa Tiba was found, so the closest licensed equivalent bodies below are
+used as approximations to those in-game names, not precise scans:
+Nissan Abi (nissan_blue): Toyota Hilux Low Poly by sebodeweb
+https://sketchfab.com/3d-models/87dc5e8d45724fe6b4b68b1f432976fc
+Tara (tara_v4): Honda City RS by 3DHA
+https://sketchfab.com/3d-models/1d5a7dc0b3674e779bf88afdd2f4fd46
+Peugeot 207 (peugeot_207): peugeot 208 low poly by muha692
+https://sketchfab.com/3d-models/1acd0a4c70ea47888040f0c2cda3f408
+Quick (quick): Volkswagen Polo by mak3r
+https://sketchfab.com/3d-models/666485ffbfdf4c03a2a05627eddbe89c
+Tiba (tiba): Dacia Logan Low Poly by solid3DDD
+https://sketchfab.com/3d-models/aedc2d2f43fb40639d17b77f3f5c8d47
+Shahin (shahin): Volkswagen Polo sedan by poormancantaffordto3dmodels
+https://sketchfab.com/3d-models/004bef020bb34445b2b31e97552cd421
+Modified by Makoos (tools/adapt_downloaded.py): rescaled to each car's
+dimensions, decimated for mobile, materials baked into vertex colours,
+split into hinged body/roof/hood/trunk/door panels, and combined with the
+game's interior, wheels, plates and accessories. Adapted shells are in
+tools/shells/ in https://github.com/mahdishami89567/MASHIN

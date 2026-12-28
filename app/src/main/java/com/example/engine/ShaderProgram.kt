@@ -235,9 +235,19 @@ class LitShaderProgram(studio:Boolean=false,compact:Boolean=false) {
                 vec3 H = normalize(L + V);
                 float effectiveSpec = uSurface==2.?mix(.09,.82,1.-rough):uSpecularStrength;
                 float effectiveShine = uSurface==2.?mix(124.,6.,rough):max(uShininess,4.);
-                float specPow = pow(max(dot(N, H), 0.0), effectiveShine);
+                // GGX microfacet specular: shininess maps to roughness, so paint
+                // and glass get a tight sun glint plus a soft shoulder instead
+                // of the old uniform Blinn-Phong blob.
+                float rough2 = clamp(2.0 / (effectiveShine + 2.0), 0.015, 0.85);
+                float ndh = max(dot(N, H), 0.0);
+                float ggxDenom = ndh * ndh * (rough2 - 1.0) + 1.0;
+                float ggx = rough2 / max(3.14159 * ggxDenom * ggxDenom, 1e-4);
+                float ndv = max(dot(N, V), 0.001);
+                float ndl2 = max(dot(N, L), 0.001);
+                float vis = 0.5 / max(ndl2 * sqrt(rough2 + (1.0 - rough2) * ndv * ndv)
+                    + ndv * sqrt(rough2 + (1.0 - rough2) * ndl2 * ndl2), 1e-4);
                 vec3 specTint = mix(vec3(1.0), baseColor, uMetallic);
-                vec3 specular = uLightColor * specPow * effectiveSpec * specTint;
+                vec3 specular = uLightColor * ggx * vis * ndl * effectiveSpec * specTint * 3.14159;
 
                 // Analytic environment reflection: horizon, sky, ground and soft highlight bands.
                 vec3 R = reflect(-V, N);
@@ -263,6 +273,9 @@ class LitShaderProgram(studio:Boolean=false,compact:Boolean=false) {
                     envTerm+=varnish*(.32*env+uLightColor*pow(max(dot(H,N),0.),220.)*4.);
                 }
                 ambient*=ao;
+                // Contact grounding: darken ambient low on the bodywork so cars
+                // sit on the road instead of floating above their shadow quad.
+                if(uSurface==0.)ambient*=0.62+0.38*smoothstep(0.02,0.85,vWorldPos.y);
                 if(uFx.y>.5 && uSurface>0. && distEye<65.){
                     float light=sunMask(vWorldPos+N*.045);
                     diffuse*=light;specular*=light;ambient*=.71+.29*light;
@@ -383,11 +396,13 @@ class LitShaderProgram(studio:Boolean=false,compact:Boolean=false) {
                 float rim=1.-max(0.,dot(N,V));
                 float gloss=uSurface==2.?(.09+.6*rough):uSpecularStrength;
                 float shine=pow(max(0.,dot(R,L)),max(4.,uShininess*.6));
-                lit+=gloss*shine*uLightColor*mix(vec3(1.),base,uMetallic);
+                float fres=.055+.945*pow(rim,5.);
+                lit+=gloss*(shine+2.6*pow(max(0.,dot(R,L)),220.))*uLightColor*mix(vec3(1.),base,uMetallic);
                 if(gloss>.34){
                     vec3 env=texture2D(uEnv,pano(R)).rgb*min(vec3(1.08),uAmbientColor*2.15);
-                    lit=mix(lit,env,min(.64,gloss*(.12+.14*uMetallic+.56*rim*rim*rim)));
+                    lit=mix(lit,env,min(.72,gloss*(.10+.16*uMetallic+.85*fres)));
                 }
+                if(uSurface==0.)lit*=0.80+0.20*smoothstep(0.02,0.85,vWorldPos.y);
                 if(uHeadlightOn>.5){
                     vec3 delta=vWorldPos-uHeadlightPos;
                     float cone=smoothstep(.68,.94,dot(normalize(delta),normalize(uHeadlightDir)));

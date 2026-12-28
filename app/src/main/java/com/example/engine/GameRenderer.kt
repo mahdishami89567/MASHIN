@@ -1002,7 +1002,7 @@ class GameRenderer(
         // Separate roof (dual-tone)
         drawLitMesh(model.roofMesh, subMatrix, roofCol[0], roofCol[1], roofCol[2], true, 0, f.specular, f.shininess, f.metallic, 0f, 0f, 0f, 1f)
         // Dark trim, bumpers, grilles, pillars, exhaust
-        drawLitMesh(model.trimMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.25f, 14f, 0.2f, 0f, 0f, 0f, 1f)
+        drawLitMesh(model.trimMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.34f, 26f, 0.35f, 0f, 0f, 0f, 1f)
 
         GLES20.glUniform1f(litShader.uDent,0f)
         if(cust.twin){
@@ -1138,7 +1138,7 @@ class GameRenderer(
         GLES20.glDepthMask(false)
         val tintAlpha = if(!isGarage && cameraMode==CameraMode.COCKPIT) 0.12f else (0.73f + cust.windowTint * 0.25f).coerceIn(0.60f, 0.94f)
         val glassDark = (0.12f - cust.windowTint * 0.08f).coerceAtLeast(0.03f)
-        drawLitMesh(model.glassMesh, subMatrix, glassDark, glassDark + 0.04f, glassDark + 0.08f, false, 0, 1.1f, 88f, 0.5f, 0f, 0f, 0f, tintAlpha)
+        drawLitMesh(model.glassMesh, subMatrix, glassDark, glassDark + 0.04f, glassDark + 0.08f, false, 0, 1.3f, 140f, 0.65f, 0f, 0f, 0f, tintAlpha)
         GLES20.glDepthMask(true)
     }
 
@@ -1155,8 +1155,8 @@ class GameRenderer(
         }
         System.arraycopy(modelMatrix, 0, subMatrix, 0, 16)
         Matrix.translateM(subMatrix, 0, 0f, model.spec.clearance, 0f)
-        drawLitMesh(model.bodyMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
-        drawLitMesh(model.roofMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.55f, 36f, 0.25f, 0f, 0f, 0f, 1f)
+        drawLitMesh(model.bodyMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.72f, 64f, 0.35f, 0f, 0f, 0f, 1f)
+        drawLitMesh(model.roofMesh, subMatrix, c[0], c[1], c[2], false, 0, 0.72f, 64f, 0.35f, 0f, 0f, 0f, 1f)
         if(model.spec.id in Fleet.externalBodies){
             fun panel(mesh:GpuMesh,x:Float,y:Float,z:Float){
                 System.arraycopy(subMatrix,0,wheelMatrix,0,16)
@@ -1169,7 +1169,7 @@ class GameRenderer(
             panel(model.rightDoorMesh,-model.doorPivotX,model.doorPivotY,model.doorPivotZ)
         }
         drawLitMesh(model.trimMesh, subMatrix, 1f, 1f, 1f, true, 0, 0.2f, 10f, 0f, 0f, 0f, 0f, 1f)
-        drawLitMesh(model.glassMesh, subMatrix, 0.08f, 0.11f, 0.15f, false, 0, 0.9f, 64f, 0.4f, 0f, 0f, 0f, 0.85f)
+        drawLitMesh(model.glassMesh, subMatrix, 0.08f, 0.11f, 0.15f, false, 0, 1.25f, 130f, 0.6f, 0f, 0f, 0f, 0.85f)
         val optics=when(model.spec.id){
             "peugeot_pars","pars_turbo"->textures.parsLens
             "peugeot_405"->textures.lamps405
